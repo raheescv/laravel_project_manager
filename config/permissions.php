@@ -163,7 +163,7 @@ return [
     'tailoring job completion' => ['view', 'create', 'edit', 'delete'],
 
     // School: student cards & parent portal
-    'student' => ['create', 'view', 'edit', 'delete', 'import', 'export'],
+    'student' => ['create', 'view', 'edit', 'delete', 'delete with transactions', 'import', 'export'],
     'student card' => ['assign', 'block', 'unblock'],
     'student topup' => ['view', 'create', 'refund', 'release'],
     'student guardian' => ['view', 'invite'],

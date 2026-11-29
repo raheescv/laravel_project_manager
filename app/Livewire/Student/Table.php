@@ -53,13 +53,14 @@ class Table extends Component
     public function delete()
     {
         abort_unless(auth()->user()?->can('student.delete'), 403);
+        $deleteTransactions = (bool) auth()->user()?->can('student.delete with transactions');
         try {
             DB::beginTransaction();
             if (! count($this->selected)) {
                 throw new \Exception('Please select any student to delete.', 1);
             }
             foreach ($this->selected as $id) {
-                $response = (new DeleteAction())->execute((int) $id, Auth::id());
+                $response = (new DeleteAction())->execute((int) $id, Auth::id(), $deleteTransactions);
                 if (! $response['success']) {
                     throw new \Exception($response['message'], 1);
                 }

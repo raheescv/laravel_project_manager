@@ -20,7 +20,7 @@
                     @endcan
                     @can('student.delete')
                         <button class="btn btn-danger btn-sm d-flex align-items-center" title="Delete Selected" wire:click="delete()"
-                            wire:confirm="Delete the selected students? Students with card history cannot be deleted.">
+                            wire:confirm="{{ auth()->user()->can('student.delete with transactions') ? 'Delete the selected students? Their top-ups, refunds and card entries will be deleted from the ledger too. Students with card purchases cannot be deleted.' : 'Delete the selected students? Students with card history cannot be deleted.' }}">
                             <i class="fa fa-trash me-md-1 fs-5"></i><span class="d-none d-md-inline">Delete</span>
                         </button>
                     @endcan

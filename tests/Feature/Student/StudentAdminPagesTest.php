@@ -76,6 +76,20 @@ it('says how many students the default active filter hides and shows them on req
         ->assertSee('Sara Ahmed');
 });
 
+it('deletes a topped-up student and their ledger entries only with the transactions ability', function (): void {
+    StudentWorld::topUp($this->world, $this->student, 10);
+    $this->world->user->revokePermissionTo('student.delete with transactions');
+
+    Livewire::test(Table::class)->set('selected', [$this->student->id])->call('delete')->assertDispatched('error');
+    expect(Account::find($this->student->id))->not->toBeNull();
+
+    $this->world->user->givePermissionTo('student.delete with transactions');
+
+    Livewire::test(Table::class)->set('selected', [$this->student->id])->call('delete')->assertDispatched('success');
+    expect(Account::find($this->student->id))->toBeNull()
+        ->and(JournalEntry::where('account_id', $this->student->id)->exists())->toBeFalse();
+});
+
 it('creates a student with parents from the form', function (): void {
     Livewire::test(Page::class)
         ->set('student.name', 'Yusuf Khan')

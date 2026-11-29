@@ -7,6 +7,7 @@ use App\Actions\Student\DeleteAction as StudentDeleteAction;
 use App\Actions\Student\GetBalanceAction;
 use App\Models\Account;
 use App\Models\Guardian;
+use App\Models\Journal;
 use App\Models\JournalEntry;
 use App\Models\Sale;
 use App\Models\StudentDetail;
@@ -190,4 +191,30 @@ it('will not delete a student who has card history', function (): void {
 
     expect($response['success'])->toBeFalse()
         ->and(StudentDetail::where('account_id', $this->student->id)->exists())->toBeTrue();
+});
+
+it('deletes a student with their top-up journals, both legs, when asked to', function (): void {
+    StudentWorld::topUp($this->world, $this->student, 10);
+    $journalId = JournalEntry::where('account_id', $this->student->id)->value('journal_id');
+
+    $response = (new StudentDeleteAction())->execute($this->student->id, $this->world->user->id, deleteTransactions: true);
+
+    expect($response['success'])->toBeTrue($response['message'])
+        ->and(Account::find($this->student->id))->toBeNull()
+        ->and(StudentDetail::where('account_id', $this->student->id)->exists())->toBeFalse()
+        ->and(Journal::find($journalId))->toBeNull()
+        ->and(JournalEntry::where('journal_id', $journalId)->exists())->toBeFalse()
+        ->and(JournalEntry::withTrashed()->where('journal_id', $journalId)->whereNotNull('deleted_by')->count())->toBe(2);
+});
+
+it('still refuses a student with card purchases even when deleting transactions', function (): void {
+    StudentWorld::topUp($this->world, $this->student, 100);
+    $sale = (new SaleCreateAction())->execute(StudentWorld::salePayload($this->world, $this->student->id, 50, 50), $this->world->user->id);
+    expect($sale['success'])->toBeTrue($sale['message']);
+
+    $response = (new StudentDeleteAction())->execute($this->student->id, $this->world->user->id, deleteTransactions: true);
+
+    expect($response['success'])->toBeFalse()
+        ->and($response['message'])->toContain('1 card purchase(s): '.$sale['data']->invoice_no)
+        ->and(JournalEntry::where('account_id', $this->student->id)->exists())->toBeTrue();
 });
