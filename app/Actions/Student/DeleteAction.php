@@ -33,6 +33,7 @@ class DeleteAction
             $invoiceNumbers = Sale::withoutGlobalScopes()
                 ->where('tenant_id', $account->tenant_id)
                 ->where('account_id', $account->id)
+                ->where('status','=','completed')
                 ->whereNull('deleted_at')
                 ->orderBy('id')
                 ->pluck('invoice_no');
