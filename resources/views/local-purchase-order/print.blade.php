@@ -268,7 +268,7 @@
             <div class="panel-head">Deliver To</div>
             <div class="panel-body">
                 <div class="panel-name">{{ strtoupper($companyName) }}</div>
-                <div class="kv"><span class="kk">Location</span><span class="vv">{{ strtoupper($order->branch?->name ?? '—') }}</span></div>
+                <div class="kv"><span class="kk">Location</span><span class="vv">{{ $order->branch?->location ?: ($companyAddress ?: '—') }}</span></div>
                 <div class="kv"><span class="kk">Branch</span><span class="vv">{{ strtoupper($order->branch?->name ?? '—') }}</span></div>
                 <div class="kv"><span class="kk">Prepared By</span><span class="vv">{{ strtoupper($order->creator?->name ?? '—') }}</span></div>
                 <div class="kv"><span class="kk">Date</span><span class="vv">{{ $orderDate->format('d M Y') }}</span></div>
