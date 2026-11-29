@@ -4,6 +4,7 @@ namespace App\Support\Student;
 
 use App\Models\Branch;
 use App\Models\Configuration;
+use App\Support\RichText;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
@@ -70,6 +71,8 @@ final class StudentSettings
         public readonly ?int $preOrderBranchId = null,
         /** The user recorded on pre-order sales; empty = the tenant's System user. */
         public readonly ?int $preOrderUserId = null,
+        /** The school's terms for pre-orders (sanitised HTML), shown once to each parent on the Meals page. Empty = the short built-in notice. */
+        public readonly string $preOrderTerms = '',
     ) {}
 
     public static function current(): self
@@ -104,6 +107,7 @@ final class StudentSettings
             preOrderSummaryEmails: self::emailsFrom($config['pre_order_summary_emails'] ?? []),
             preOrderBranchId: ((int) ($config['pre_order_branch_id'] ?? 0)) ?: null,
             preOrderUserId: ((int) ($config['pre_order_user_id'] ?? 0)) ?: null,
+            preOrderTerms: RichText::isBlank((string) ($config['pre_order_terms'] ?? '')) ? '' : RichText::sanitize((string) $config['pre_order_terms']),
         );
     }
 
@@ -154,6 +158,7 @@ final class StudentSettings
             'pre_order_summary_emails' => $this->preOrderSummaryEmails,
             'pre_order_branch_id' => $this->preOrderBranchId,
             'pre_order_user_id' => $this->preOrderUserId,
+            'pre_order_terms' => $this->preOrderTerms,
             'school_days' => $this->schoolDays,
         ];
     }

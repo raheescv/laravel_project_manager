@@ -46,7 +46,22 @@ class RentOutTableExport implements FromQuery, WithHeadings, WithMapping
 
     public function headings(): array
     {
-        return ['#', 'Customer', 'Group/Project', 'Building', 'Property/Unit', 'Start Date', 'End Date', 'Rent', 'Status'];
+        return ['#', 'Customer', 'Group/Project', 'Building', 'Property/Unit', 'Start Date', 'End Date', $this->isSale() ? 'Sales' : 'Rent', 'Status'];
+    }
+
+    /**
+     * Download name — sale agreements export as a Sales Report, rentals keep the rent-out name.
+     */
+    public function fileName(): string
+    {
+        $prefix = $this->isSale() ? 'sales-report' : 'rent-out-'.AgreementType::Rental->value;
+
+        return $prefix.'-'.now()->format('Y-m-d').'.xlsx';
+    }
+
+    protected function isSale(): bool
+    {
+        return AgreementType::from($this->filters['agreementType'] ?? 'lease') === AgreementType::Lease;
     }
 
     public function map($row): array

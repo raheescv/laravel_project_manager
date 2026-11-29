@@ -47,6 +47,9 @@ class StudentConfiguration extends Component
 
     public $pre_order_user_id = '';
 
+    /** The terms parents agree to on the Meals page (HTML from the rich text editor). */
+    public $pre_order_terms = '';
+
     public $registration_auto_approve = true;
 
     /** The public registration page takes forms; its schools are the showcase branches. */
@@ -71,6 +74,7 @@ class StudentConfiguration extends Component
         $this->pre_order_category_ids = array_map('strval', $settings->preOrderCategoryIds);
         $this->pre_order_branch_id = (string) ($settings->preOrderBranchId ?? '');
         $this->pre_order_user_id = (string) ($settings->preOrderUserId ?? '');
+        $this->pre_order_terms = $settings->preOrderTerms;
         $this->registration_auto_approve = $settings->registrationAutoApprove;
         $this->registration_enabled = $settings->registrationOpen;
         $this->registration_classes = implode("\n", $settings->registrationClasses);
@@ -104,6 +108,7 @@ class StudentConfiguration extends Component
             'pre_order_category_ids.*' => ['integer'],
             'pre_order_branch_id' => ['nullable', 'integer', Rule::exists('branches', 'id')->where('tenant_id', auth()->user()?->tenant_id)],
             'pre_order_user_id' => ['nullable', 'integer', Rule::exists('users', 'id')->where('tenant_id', auth()->user()?->tenant_id)],
+            'pre_order_terms' => ['nullable', 'string', 'max:30000'],
             'registration_enabled' => ['boolean'],
             'registration_classes' => ['required', 'string', 'max:1000'],
             'registration_divisions' => ['required', 'string', 'max:500'],
@@ -116,6 +121,7 @@ class StudentConfiguration extends Component
             'school_days.required' => 'Pick the days the canteen is open.',
             'school_days.min' => 'Pick the days the canteen is open.',
             'pre_order_cutoff.date_format' => 'Enter a time like 07:30.',
+            'pre_order_terms.max' => 'The terms are too long. Please keep them under 30,000 characters.',
             'pre_order_category_ids.min' => 'Pick at least one category for the pre-order menu, or switch pre-orders off.',
         ]);
 
@@ -135,6 +141,7 @@ class StudentConfiguration extends Component
                 'pre_order_category_ids' => $this->pre_order_category_ids,
                 'pre_order_branch_id' => $this->pre_order_branch_id,
                 'pre_order_user_id' => $this->pre_order_user_id,
+                'pre_order_terms' => (string) $this->pre_order_terms,
                 'registration_enabled' => (bool) $this->registration_enabled,
                 'registration_classes' => (string) $this->registration_classes,
                 'registration_divisions' => (string) $this->registration_divisions,

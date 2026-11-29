@@ -52,6 +52,8 @@ class ScheduleAction
             'cutoff' => $settings->preOrderCutoff,
             'cutoff_day_before' => $settings->preOrderCutoffDayBefore,
             'cutoff_label' => $settings->preOrderCutoffLabel(),
+            // The school's terms (sanitised HTML), shown once on the Meals page; null = the portal's short notice.
+            'terms' => $settings->preOrderTerms !== '' ? $settings->preOrderTerms : null,
             'school_days' => $settings->schoolDays,
             'max_quantity' => StudentPreOrder::MAX_QUANTITY,
             'weekly' => $weekly ? $this->order($weekly, $products) : null,

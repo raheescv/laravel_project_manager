@@ -45,7 +45,22 @@ class BookingExport implements FromQuery, WithHeadings, WithMapping
 
     public function headings(): array
     {
-        return ['#', 'Customer', 'Group/Project', 'Building', 'Property No/Unit', 'Start Date', 'End Date', 'Rent', 'Booking Status', 'Status', 'Created At'];
+        return ['#', 'Customer', 'Group/Project', 'Building', 'Property No/Unit', 'Start Date', 'End Date', $this->isSale() ? 'Sales' : 'Rent', 'Booking Status', 'Status', 'Created At'];
+    }
+
+    /**
+     * Download name — sale bookings export as a Sales Booking Report, rentals keep the booking name.
+     */
+    public function fileName(): string
+    {
+        $prefix = $this->isSale() ? 'sales-booking-report' : 'booking-'.AgreementType::Rental->value;
+
+        return $prefix.'-'.now()->format('Y-m-d').'.xlsx';
+    }
+
+    protected function isSale(): bool
+    {
+        return AgreementType::from($this->filters['agreementType'] ?? 'lease') === AgreementType::Lease;
     }
 
     public function map($row): array

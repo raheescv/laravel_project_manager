@@ -388,7 +388,7 @@ onMounted(load)
       <div v-if="unpaidSaved" class="pp-alert pp-alert--warn">
         <i class="fa fa-clock-o"></i>
         <span class="pp-alert__main">
-          <span class="pp-alert__title">Saved · not paid yet</span>Pay now to book it. If it is still unpaid when orders close {{ closesAt }}, it is taken from {{ first }}'s card, and not served if the card is short.
+          <span class="pp-alert__title">Saved · not paid yet</span>Please pay before orders close {{ closesAt }}. An order that isn't paid by then is cancelled.
         </span>
       </div>
 

@@ -12,9 +12,10 @@ use Illuminate\Support\Facades\Log;
 /**
  * Pay the pre-orders still waiting for their money, from the student cards.
  *
- * - forDate(): when a day's orders close. Weekly orders are paid here, day by day,
- *   and so is a day order whose bank card payment never arrived. A card that
- *   cannot cover its order leaves that order unpaid; the list shows it as not paid.
+ * - forDate(): when a day's orders close. Weekly orders are paid here, day by day;
+ *   a card that cannot cover its order leaves that day unpaid. A day order is never
+ *   paid here: the parent pays it (card or bank card), and one still unpaid when
+ *   its day closes is not served.
  * - forStudent(): right after a bank card top-up lands on a card, the day orders
  *   that parent placed and left waiting for that payment.
  *
@@ -26,7 +27,7 @@ class ChargeDueAction
     /** @return array{paid: int, failed: array<int, string>} failed: student name => reason */
     public function forDate(Carbon $date, ?int $userId = null): array
     {
-        return $this->charge(ForDayAction::allOn($date), $date, $userId);
+        return $this->charge(ForDayAction::allOn($date)->filter(fn (StudentPreOrder $order): bool => $order->isWeekly()), $date, $userId);
     }
 
     /** @return array{paid: int, failed: array<int, string>} */

@@ -351,12 +351,24 @@
                         </div>
                     </div>
                 </div>
+
+                <div class="cnx-card">
+                    <div class="cnx-card-head">
+                        <span class="scx-ic" style="--tone:#5b6b8c"><i class="fa fa-file-text-o"></i></span>
+                        Terms for parents
+                    </div>
+                    <x-rich-text-editor wire:model="pre_order_terms" label="Pre-order terms and conditions" :height="280" />
+                    <div class="form-text">Shown once to each parent when they open Meals on the parent portal, and again whenever you change them. Leave empty to show a short reminder of the order and cancellation times instead.</div>
+                    @error('pre_order_terms')
+                        <div class="text-danger small">{{ $message }}</div>
+                    @enderror
+                </div>
             </div>
         </div>
 
         @php
             $cardErrors = $errors->hasAny(['overdraft_limit', 'topup_min', 'topup_max', 'portal_url']);
-            $canteenErrors = $errors->hasAny(['school_days', 'school_days.*', 'pre_order_cutoff', 'pre_order_cutoff_day_before', 'pre_order_summary_emails', 'pre_order_category_ids', 'pre_order_category_ids.*', 'pre_order_branch_id', 'pre_order_user_id']);
+            $canteenErrors = $errors->hasAny(['school_days', 'school_days.*', 'pre_order_cutoff', 'pre_order_cutoff_day_before', 'pre_order_summary_emails', 'pre_order_category_ids', 'pre_order_category_ids.*', 'pre_order_branch_id', 'pre_order_user_id', 'pre_order_terms']);
         @endphp
         <div class="scx-foot" x-show="pane === 'card' || pane === 'canteen' || pane === 'registration'">
             @if ($errors->hasAny(['registration_classes', 'registration_divisions']))

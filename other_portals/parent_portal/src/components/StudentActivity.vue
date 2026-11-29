@@ -108,8 +108,8 @@ const localDate = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() 
 function upcomingStatus(day) {
   if (day.paid) return { tag: ['pos', 'Paid'], note: day.source === 'weekly' ? 'Weekly order' : 'This day only' }
   if (day.source === 'weekly' && !day.locked) return { tag: ['accent', 'Weekly'], note: 'Paid from the card when orders close' }
-  if (day.locked) return { tag: ['neg', 'Not paid'], note: 'Not enough on the card' }
-  return { tag: ['warn', 'Not paid'], note: 'Waiting for payment' }
+  if (day.locked) return { tag: ['neg', 'Not paid'], note: day.source === 'weekly' ? 'Not enough on the card' : 'Not paid in time · cancelled' }
+  return { tag: ['warn', 'Not paid'], note: 'Pay before orders close' }
 }
 const upcomingTotal = computed(() => upcoming.value.reduce((sum, day) => sum + Number(day.order.total || 0), 0))
 /** The month's paid days, day by day; in this month only those before today (today on is under Upcoming). */

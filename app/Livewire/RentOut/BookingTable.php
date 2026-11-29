@@ -213,7 +213,9 @@ class BookingTable extends Component
             'search' => $this->search,
         ];
 
-        return Excel::download(new BookingExport($filters), 'booking-'.$this->agreementType.'-'.now()->format('Y-m-d').'.xlsx');
+        $export = new BookingExport($filters);
+
+        return Excel::download($export, $export->fileName());
     }
 
     public function sortBy($field)

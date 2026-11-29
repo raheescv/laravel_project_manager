@@ -164,6 +164,21 @@ it('pays weekly orders day by day when the day closes, and leaves a short card u
     expect(StudentPreOrderCollection::whereDate('date', '2026-09-21')->count())->toBe(0);
 });
 
+it('never pays a saved day order from the card when its day closes: the parent pays it', function (): void {
+    StudentWorld::topUp($this->world, $this->student, 50);
+    payDay($this, '2026-09-20', 2, ['pay' => 'later'])->assertOk();
+    expect(Sale::count())->toBe(0);
+
+    $this->travelTo(Carbon::parse('2026-09-20 07:30:30'));
+    $this->artisan('student:pre-order-close')->assertSuccessful();
+
+    $summary = (new SummaryAction())->execute(Carbon::parse('2026-09-20'));
+    expect(Sale::count())->toBe(0)
+        ->and(StudentPreOrderCollection::count())->toBe(0)
+        ->and(cardBalance($this))->toBe(50.0)
+        ->and($summary['unpaid'])->toBe(1);
+});
+
 it('prints the day\'s list with student details and item quantities only', function (): void {
     StudentWorld::topUp($this->world, $this->student, 50);
     payDay($this, '2026-09-22', 2, ['note' => 'No sauce'])->assertOk();

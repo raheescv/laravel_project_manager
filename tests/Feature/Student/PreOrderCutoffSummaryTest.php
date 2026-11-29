@@ -126,3 +126,31 @@ it('saves the cut-off day and the summary addresses from settings', function ():
     expect($settings->preOrderCutoffDayBefore)->toBeFalse()
         ->and($settings->preOrderSummaryEmails)->toBe(['kitchen@school.qa', 'manager@school.qa']);
 });
+
+it('saves the school\'s pre-order terms from settings, cleaned, and gives them to the portal', function (): void {
+    $this->world->user->givePermissionTo(Permission::firstOrCreate(['name' => 'student settings.edit', 'guard_name' => 'web']));
+
+    Livewire::actingAs($this->world->user)->test(StudentConfiguration::class)
+        ->assertSet('pre_order_terms', '')
+        ->set('pre_order_terms', '<p><strong>3. Meal pre-orders</strong></p><ul><li>No pre-orders after the cut-off.</li></ul><script>alert(1)</script>')
+        ->call('save')
+        ->assertHasNoErrors();
+
+    $terms = StudentSettings::current()->preOrderTerms;
+    expect($terms)->toContain('<strong>3. Meal pre-orders</strong>')
+        ->and($terms)->toContain('<li>No pre-orders after the cut-off.</li>')
+        ->and($terms)->not->toContain('<script');
+
+    app('auth')->forgetGuards();
+    $this->withToken($this->token)
+        ->getJson($this->world->url("/api/v1/parent/students/{$this->student->id}/pre-orders"))
+        ->assertOk()
+        ->assertJsonPath('data.terms', $terms);
+});
+
+it('gives the portal no terms when the school has not written any', function (): void {
+    $this->withToken($this->token)
+        ->getJson($this->world->url("/api/v1/parent/students/{$this->student->id}/pre-orders"))
+        ->assertOk()
+        ->assertJsonPath('data.terms', null);
+});

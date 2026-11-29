@@ -1385,3 +1385,23 @@ html.pp-touring{overflow:hidden}
 .pp-notice li{display:flex; align-items:flex-start; gap:12px; color:var(--ink); font-size:15px; line-height:1.45}
 .pp-notice .pp-row__icon{flex:none}
 .pp-lede .pp-refund-note{margin-top:10px; font-size:13.5px; color:var(--ink-2)}
+/* The school's pre-order terms in the one-time sheet, laid out like the "Before you order" card. */
+.pp-terms-lede{padding-bottom:6px}
+.pp-terms{position:relative; max-height:min(52vh,520px); overflow-y:auto; margin:6px 20px 16px; padding:2px 2px 14px; overscroll-behavior:contain;
+  -webkit-mask-image:linear-gradient(to bottom,#000 calc(100% - 28px),transparent); mask-image:linear-gradient(to bottom,#000 calc(100% - 28px),transparent)}
+.pp-terms:focus-visible{outline:2px solid var(--accent); outline-offset:4px; border-radius:8px}
+.pp-terms__sec + .pp-terms__sec{margin-top:18px}
+.pp-terms__sec--intro .pp-terms__p{color:var(--ink-2); font-size:14px; text-align:center}
+.pp-terms__head{display:flex; align-items:center; gap:10px; margin:0 0 8px; color:var(--ink); font-size:15.5px; font-weight:700; letter-spacing:-.01em}
+.pp-terms__num{display:inline-grid; flex:none; place-items:center; width:26px; height:26px; border-radius:8px; background:var(--accent-soft); color:var(--accent-ink); font-size:13px; font-weight:750; font-variant-numeric:tabular-nums}
+.pp-terms__sub{display:flex; align-items:baseline; gap:6px; margin:12px 0 6px 36px; color:var(--ink); font-size:14.5px; font-weight:650}
+.pp-terms__sub span{color:var(--accent-ink); font-variant-numeric:tabular-nums}
+.pp-terms__list{display:grid; gap:8px; margin:0 0 4px 36px; padding:0; list-style:none}
+.pp-terms__list li{position:relative; padding-left:16px; color:var(--ink); font-size:14.5px; line-height:1.5}
+.pp-terms__list li::before{content:""; position:absolute; top:.62em; left:0; width:6px; height:6px; border-radius:50%; background:var(--accent)}
+.pp-terms__p{margin:0 0 8px 36px; color:var(--ink); font-size:14.5px; line-height:1.5}
+.pp-terms__sec--intro .pp-terms__p{margin-left:0}
+@media (max-width:370px){
+  .pp-terms{margin-left:14px; margin-right:14px}
+  .pp-terms__sub,.pp-terms__list,.pp-terms__p{margin-left:0}
+}

@@ -16,9 +16,9 @@ use Illuminate\Support\Carbon;
  * The moment a school day's pre-order cut-off passes (e.g. 18:00 the evening
  * before), close that day:
  *
- * 1. pay what is still unpaid from the student cards (ChargeDueAction) — the
- *    weekly orders, and day orders whose bank card payment never came; a card
- *    that cannot cover its order leaves it unpaid;
+ * 1. pay the day's weekly orders from the student cards (ChargeDueAction); a
+ *    card that cannot cover its order leaves it unpaid. Day orders are paid by
+ *    the parent only: one still unpaid now is not served;
  * 2. email the day's list to the addresses in Settings → Student Cards → Canteen,
  *    when there are any, so the kitchen knows what to prepare.
  *

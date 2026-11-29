@@ -211,7 +211,9 @@ class Table extends Component
             'search' => $this->search,
         ];
 
-        return Excel::download(new RentOutTableExport($filters), 'rent-out-'.$this->agreementType.'-'.now()->format('Y-m-d').'.xlsx');
+        $export = new RentOutTableExport($filters);
+
+        return Excel::download($export, $export->fileName());
     }
 
     public function sortBy($field)

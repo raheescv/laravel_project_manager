@@ -14,6 +14,7 @@ import { toast } from '@/toast'
 import { preOrderNotice } from '@/tours'
 import { dateTile, dayName, firstName, isToday, money, time, weekdaysLabel } from '@/utils/format'
 import { flattenMenu, isoWeekday, servedOn } from '@/utils/meals'
+import { structureTerms } from '@/utils/terms'
 import { autoStartTour, words } from '@/utils/tour'
 import { bigScreen, desktop } from '@/utils/viewport'
 
@@ -36,8 +37,18 @@ const first = computed(() => firstName(student.value?.name))
 const closesRule = computed(() => schedule.value?.cutoff_label || `${time(schedule.value?.days[0]?.deadline) || schedule.value?.cutoff} that day`)
 const cutoffNote = computed(() => `Orders for a day close at ${closesRule.value}. Balance today: ${money(student.value?.balance)}.`)
 
-/* ---- "Before you order": shown once per parent on this device ---- */
-const noticeKey = () => `pp.preOrderNotice.v1.${session.parent?.id ?? 'guest'}`
+/* ---- "Before you order": the school's terms (or a short notice), shown once per parent on this device ---- */
+/** The school's terms as sanitised HTML from the API; null = show the short built-in notice. */
+const terms = computed(() => schedule.value?.terms || null)
+/** The terms as numbered sections, laid out in the portal's own style. */
+const termSections = computed(() => (terms.value ? structureTerms(terms.value) : []))
+/** A short fingerprint of the terms, so changed terms are shown again once. */
+function fingerprint(text) {
+  let hash = 5381
+  for (let i = 0; i < text.length; i++) hash = ((hash << 5) + hash + text.charCodeAt(i)) | 0
+  return (hash >>> 0).toString(36)
+}
+const noticeKey = () => `pp.preOrderNotice.v1.${session.parent?.id ?? 'guest'}${terms.value ? `.terms-${fingerprint(terms.value)}` : ''}`
 const noticeOpen = ref(false)
 const noticeContext = computed(() => ({ closes: closesRule.value, first: first.value || 'your child' }))
 
@@ -126,11 +137,14 @@ function describe(day) {
   if (day.order && day.paid) {
     return { sub: `${mealName(day.order)}${day.source === 'weekly' ? ' · Weekly' : ''}`, tag: ['pos', 'Paid'], amount: day.order.total }
   }
-  if (day.order && day.locked) return { sub: `${mealName(day.order)} · not enough on the card`, tag: ['neg', 'Not paid'], amount: day.order.total }
+  if (day.order && day.locked) {
+    const why = day.source === 'weekly' ? 'not enough on the card' : 'not paid in time · cancelled'
+    return { sub: `${mealName(day.order)} · ${why}`, tag: ['neg', 'Not paid'], amount: day.order.total }
+  }
   if (day.order && day.source === 'weekly') {
     return { sub: `${mealName(day.order)} · paid from the card when orders close`, tag: ['accent', 'Weekly'], amount: day.order.total }
   }
-  if (day.order) return { sub: `${mealName(day.order)} · waiting for payment`, tag: ['warn', 'Not paid'], amount: day.order.total }
+  if (day.order) return { sub: `${mealName(day.order)} · pay before orders close`, tag: ['warn', 'Not paid'], amount: day.order.total }
   if (!served) return { sub: 'No meal served', tag: null }
   return { sub: day.locked ? 'Ordering closed' : 'Not ordered', tag: null }
 }
@@ -319,7 +333,33 @@ onMounted(load)
     </section>
   </main>
 
-  <BottomSheet :open="noticeOpen" :label="preOrderNotice.title" @close="closeNotice">
+  <BottomSheet v-if="terms" :open="noticeOpen" :label="preOrderNotice.termsTitle" @close="closeNotice">
+    <div class="pp-sheet__grabber"></div>
+    <div class="pp-lede pp-lede--sheet pp-terms-lede">
+      <div class="pp-hero-icon pp-hero-icon--warn"><i class="fa fa-file-text-o"></i></div>
+      <h2>{{ preOrderNotice.termsTitle }}</h2>
+      <p>{{ preOrderNotice.termsLede }}</p>
+    </div>
+    <div class="pp-terms" tabindex="0" :aria-label="preOrderNotice.termsTitle">
+      <section v-for="(section, index) in termSections" :key="index" class="pp-terms__sec" :class="{ 'pp-terms__sec--intro': !section.num && !section.title }">
+        <h3 v-if="section.title" class="pp-terms__head">
+          <span v-if="section.num" class="pp-terms__num">{{ section.num }}</span><span>{{ section.title }}</span>
+        </h3>
+        <template v-for="(block, b) in section.blocks" :key="b">
+          <h4 v-if="block.type === 'sub'" class="pp-terms__sub"><span>{{ block.num }}</span>{{ block.text }}</h4>
+          <ul v-else-if="block.type === 'list'" class="pp-terms__list">
+            <li v-for="(item, k) in block.items" :key="k">{{ item }}</li>
+          </ul>
+          <p v-else class="pp-terms__p">{{ block.text }}</p>
+        </template>
+      </section>
+    </div>
+    <div class="pp-sheet__actions">
+      <button class="pp-btn pp-btn--primary" type="button" @click="closeNotice">{{ preOrderNotice.agree }}</button>
+    </div>
+  </BottomSheet>
+
+  <BottomSheet v-else :open="noticeOpen" :label="preOrderNotice.title" @close="closeNotice">
     <div class="pp-sheet__grabber"></div>
     <div class="pp-lede pp-lede--sheet">
       <div class="pp-hero-icon pp-hero-icon--warn"><i class="fa fa-exclamation"></i></div>
