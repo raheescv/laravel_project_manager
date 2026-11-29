@@ -63,6 +63,12 @@ class CartPage extends Component
      */
     public bool $inStockOnly = true;
 
+    /**
+     * Set while a scanned weighed label is loading, so the row isn't given a
+     * barcode for its starting values before the label's own are applied.
+     */
+    private bool $holdWeighedSync = false;
+
     public $fillPrice = '';
 
     public $fillWeight = '';
@@ -106,6 +112,9 @@ class CartPage extends Component
 
         // Set default quantity
         $this->quantity = 1;
+
+        $this->syncWeighedBarcodes();
+        session(['cart_items' => $this->cartItems]);
     }
 
     /**
@@ -260,6 +269,8 @@ class CartPage extends Component
 
         unset($this->cartSettings);
         session(['barcode_cart_template' => $this->templateKey]);
+        $this->syncWeighedBarcodes();
+        session(['cart_items' => $this->cartItems]);
     }
 
     /**
@@ -578,6 +589,7 @@ class CartPage extends Component
         $quantity = $this->quantity;
         $separateRows = $this->separateRows;
         $this->separateRows = true;
+        $this->holdWeighedSync = true;
         unset($this->cartSettings);
 
         if ($weighed->product_unit_id) {
@@ -593,6 +605,7 @@ class CartPage extends Component
 
         $this->separateRows = $separateRows;
         $this->quantity = $quantity;
+        $this->holdWeighedSync = false;
         unset($this->cartSettings);
 
         if (! isset($this->cartItems[$this->selectedRowKey]) || (int) $this->cartItems[$this->selectedRowKey]['product_id'] !== $weighed->product_id) {
@@ -614,20 +627,85 @@ class CartPage extends Component
     }
 
     /**
-     * The weighed barcode a row printed with, while its weight and MRP still
-     * match it; any edit since makes the next print resolve a new one.
+     * The weighed barcode a row carries, while its weight and MRP still match
+     * it; an edit since leaves it stale until the row is synced again.
      *
      * @param  array<string, mixed>  $item
      */
     public function weighedBarcodeFor(array $item): ?string
     {
-        if (empty($item['weighed_barcode']) || ! is_numeric($item['price'] ?? null) || ! is_numeric($item['weight'] ?? null)) {
+        $totalPrice = $this->weighedTotal($item);
+        if (empty($item['weighed_barcode']) || $totalPrice === null || ! is_numeric($item['weight'] ?? null)) {
             return null;
         }
 
-        return ($item['weighed_for'] ?? null) === self::weighedCombination((int) $item['product_id'], (float) $item['weight'], (float) $item['price'])
+        return ($item['weighed_for'] ?? null) === self::weighedCombination((int) $item['product_id'], (float) $item['weight'], $totalPrice)
             ? (string) $item['weighed_barcode']
             : null;
+    }
+
+    /**
+     * The total a row's weighed barcode stands for: its MRP, or, when the
+     * template prints no price, the MRP Auto fill would give it.
+     *
+     * @param  array<string, mixed>  $item
+     */
+    private function weighedTotal(array $item): ?float
+    {
+        if (is_numeric($item['price'] ?? null)) {
+            return round((float) $item['price'], 2);
+        }
+
+        return $this->cartSettings()['price_column'] ? null : $this->autoPrice($item);
+    }
+
+    /**
+     * Weight mode: as a row's weight, unit price, tax or MRP changes, it takes
+     * the barcode for its new product + weight + MRP straight away (minted the
+     * first time, reused after). Rows still matching their barcode cost no query.
+     */
+    private function syncWeighedBarcodes(): void
+    {
+        if ($this->holdWeighedSync || ! $this->cartSettings()['weight_column']) {
+            return;
+        }
+
+        foreach ($this->cartItems as $rowKey => $item) {
+            if (! $this->isCartRow($item) || $this->weighedBarcodeFor($item) !== null) {
+                continue;
+            }
+
+            $response = $this->resolveWeighedBarcode($item, false);
+            if ($response['success']) {
+                $this->cartItems[$rowKey]['weighed_barcode'] = $response['data']->barcode;
+                $this->cartItems[$rowKey]['weighed_for'] = self::weighedCombination((int) $item['product_id'], $response['data']->weight, $response['data']->total_price);
+            } else {
+                unset($this->cartItems[$rowKey]['weighed_barcode'], $this->cartItems[$rowKey]['weighed_for']);
+            }
+        }
+    }
+
+    /**
+     * @param  array<string, mixed>  $item
+     * @return array{success: bool, message: string, data?: WeighedBarcode}
+     */
+    private function resolveWeighedBarcode(array $item, bool $printed): array
+    {
+        $totalPrice = $this->weighedTotal($item);
+        if ($totalPrice === null || ! is_numeric($item['weight'] ?? null) || (float) $item['weight'] <= 0) {
+            return ['success' => false, 'message' => 'Enter the weight and MRP for the weighed barcode.'];
+        }
+
+        return (new ResolveAction())->execute([
+            'product_id' => (int) $item['product_id'],
+            'inventory_id' => $item['inventory_id'] ?? null,
+            'product_unit_id' => $item['product_unit_id'] ?? null,
+            'weight' => (float) $item['weight'],
+            'unit_price' => is_numeric($item['unit_price'] ?? null) ? (float) $item['unit_price'] : null,
+            'tax' => (float) ($item['tax'] ?? 0),
+            'total_price' => $totalPrice,
+            'printed' => $printed,
+        ], Auth::id());
     }
 
     private static function weighedCombination(int $productId, float $weight, float $totalPrice): string
@@ -644,20 +722,8 @@ class CartPage extends Component
      */
     private function withWeighedBarcodes(array $printItems): ?array
     {
-        $resolve = new ResolveAction();
-
         foreach ($printItems as $rowKey => $item) {
-            $totalPrice = is_numeric($item['price'] ?? null) ? (float) $item['price'] : $this->autoPrice($item);
-            $response = $resolve->execute([
-                'product_id' => (int) $item['product_id'],
-                'inventory_id' => $item['inventory_id'] ?? null,
-                'product_unit_id' => $item['product_unit_id'] ?? null,
-                'weight' => (float) $item['weight'],
-                'unit_price' => is_numeric($item['unit_price'] ?? null) ? (float) $item['unit_price'] : null,
-                'tax' => (float) ($item['tax'] ?? 0),
-                'total_price' => $totalPrice,
-                'printed' => true,
-            ], Auth::id());
+            $response = $this->resolveWeighedBarcode($item, true);
 
             if (! $response['success']) {
                 $this->selectedRowKey = (string) $rowKey;
@@ -756,6 +822,7 @@ class CartPage extends Component
 
     private function persistCart(): void
     {
+        $this->syncWeighedBarcodes();
         $this->cartItems = $this->sortCartItemsByProductId($this->cartItems);
         session(['cart_items' => $this->cartItems]);
     }
@@ -799,6 +866,7 @@ class CartPage extends Component
         if (in_array($field, ['weight', 'unit_price', 'tax'], true)) {
             $this->recalculatePrice($rowKey);
         }
+        $this->syncWeighedBarcodes();
         session(['cart_items' => $this->cartItems]);
     }
 

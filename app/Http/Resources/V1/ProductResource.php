@@ -63,6 +63,9 @@ class ProductResource extends JsonResource
             // The option groups the till asks (see App\Support\ProductOptions). The list
             // action loads them for the whole page; a detail view looks them up itself.
             'option_groups' => $this->resource->getAttribute('option_groups_payload') ?? ($isList ? [] : ProductOptions::forProduct($this->resource)),
+            // Set only when the request's barcode was a weighed label: the line's
+            // weight (quantity), unit price, tax and printed total.
+            'weighed' => $this->resource->getAttribute('weighed_payload'),
             'model' => $this->model,
             'hsn_code' => $this->hsn_code,
             // 'cost' => $this->cost,

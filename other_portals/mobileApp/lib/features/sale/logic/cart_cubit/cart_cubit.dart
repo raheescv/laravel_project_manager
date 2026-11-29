@@ -44,6 +44,7 @@ class CartLine extends Equatable {
     this.saleItemId,
     this.options = const [],
     this.savedOptions = const [],
+    this.weighedBarcodeId,
   });
 
   final int productId;
@@ -69,6 +70,10 @@ class CartLine extends Equatable {
   /// The picks of a line loaded from a sale being edited: shown only, never
   /// re-sent, so the server keeps them as they are.
   final List<LineOption> savedOptions;
+
+  /// The weighed label this line was scanned from: its quantity is the weight
+  /// and its price the printed one, so later scans never merge into it.
+  final int? weighedBarcodeId;
 
   /// Same product + same picks = the same line (two Mango Red Bulls merge).
   String get optionsKey => optionsKeyOf(options);
@@ -105,6 +110,7 @@ class CartLine extends Equatable {
         employeeName: employeeName ?? this.employeeName,
         options: options,
         savedOptions: savedOptions,
+        weighedBarcodeId: weighedBarcodeId,
       );
 
   /// Copy with the assigned employee replaced, including clearing it — the one
@@ -125,6 +131,7 @@ class CartLine extends Equatable {
         employeeName: name,
         options: options,
         savedOptions: savedOptions,
+        weighedBarcodeId: weighedBarcodeId,
       );
 
   @override
@@ -144,6 +151,7 @@ class CartLine extends Equatable {
         employeeName,
         options,
         savedOptions,
+        weighedBarcodeId,
       ];
 
   // Rounded at exactly the points the server's generated columns are, so the
@@ -518,10 +526,33 @@ class CartCubit extends Cubit<CartState> {
     emit(state.copyWith(lines: next));
   }
 
+  /// A scanned weighed label: a line of its own with the label's weight as the
+  /// quantity and its price, so the line comes to the printed total.
+  void addWeighed(Product p) {
+    final label = p.weighed;
+    if (label == null) return add(p);
+    emit(state.copyWith(lines: [
+      ...state.lines,
+      CartLine(
+        productId: p.id,
+        name: p.displayName,
+        code: p.code,
+        type: p.type,
+        unitPrice: label.unitPrice,
+        qty: label.quantity,
+        taxPercent: label.tax,
+        thumbnail: p.thumbnail,
+        employeeId: state.stylistId,
+        employeeName: state.stylistName,
+        weighedBarcodeId: label.id,
+      ),
+    ]));
+  }
+
   /// Add [qty] of [p] to [rows]: onto its existing line (same picks), or as a new one.
   void _addProduct(List<CartLine> rows, Product p, double qty, {List<OptionPick> options = const []}) {
     final key = CartLine.optionsKeyOf(options);
-    final index = rows.indexWhere((l) => l.productId == p.id && l.optionsKey == key && l.savedOptions.isEmpty);
+    final index = rows.indexWhere((l) => l.productId == p.id && l.optionsKey == key && l.savedOptions.isEmpty && l.weighedBarcodeId == null);
     if (index != -1) {
       rows[index] = rows[index].copyWith(qty: rows[index].qty + qty);
     } else {

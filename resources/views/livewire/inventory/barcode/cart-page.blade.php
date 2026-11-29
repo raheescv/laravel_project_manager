@@ -358,7 +358,7 @@
                         </div>
                     </div>
 
-                    <div class="bcx-drawer__title">Row <span>{{ $selectedRow['barcode'] }}</span></div>
+                    <div class="bcx-drawer__title">Row <span>{{ ($cart['weight_column'] ? $this->weighedBarcodeFor($selectedRow) : null) ?? $selectedRow['barcode'] }}</span></div>
                     @php
                         $selectedTitledByCategory = $cart['category_name'] && !empty($selectedRow['category_name']);
                     @endphp

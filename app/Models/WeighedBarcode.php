@@ -78,36 +78,39 @@ class WeighedBarcode extends Model
     }
 
     /**
-     * The unit price a sale line takes so the line total, with this label's
-     * tax on top, comes back to the printed total.
+     * The unit price a sale line takes so the line total, with [taxRate] on
+     * top (this label's own tax unless given), comes back to the printed total.
      */
-    public function saleUnitPrice(): float
+    public function saleUnitPrice(?float $taxRate = null): float
     {
         if ($this->weight <= 0) {
             return 0.0;
         }
 
+        $taxRate ??= $this->tax;
         $printedUnitPrice = round($this->unit_price, 4);
-        if (round($printedUnitPrice * $this->weight * (1 + $this->tax / 100), 2) === round($this->total_price, 2)) {
+        if (round($printedUnitPrice * $this->weight * (1 + $taxRate / 100), 2) === round($this->total_price, 2)) {
             return $printedUnitPrice;
         }
 
-        return round($this->total_price / ($this->weight * (1 + $this->tax / 100)), 4);
+        return round($this->total_price / ($this->weight * (1 + $taxRate / 100)), 4);
     }
 
     /**
-     * The fields a sale line takes from a scanned weighed label.
+     * The fields a sale line takes from a scanned weighed label. Pass
+     * [taxRate] where the sale charges a fixed rate (the mobile API always
+     * uses the product's), so the unit price absorbs the difference.
      *
      * @return array{weighed_barcode_id: int, barcode: string, quantity: float, unit_price: float, tax: float, total: float}
      */
-    public function saleLine(): array
+    public function saleLine(?float $taxRate = null): array
     {
         return [
             'weighed_barcode_id' => $this->id,
             'barcode' => (string) $this->barcode,
             'quantity' => $this->weight,
-            'unit_price' => $this->saleUnitPrice(),
-            'tax' => $this->tax,
+            'unit_price' => $this->saleUnitPrice($taxRate),
+            'tax' => $taxRate ?? $this->tax,
             'total' => $this->total_price,
         ];
     }

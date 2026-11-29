@@ -1297,6 +1297,20 @@ class _NewSaleScreenState extends State<NewSaleScreen> with RouteAware {
       }
     });
     if (product == null) return ScanFeedback.error(code, _noProductForCode);
+    final label = product.weighed;
+    if (label != null) {
+      cart.addWeighed(product);
+      return ScanFeedback(
+        title: product.name,
+        detail: 'Added ${qtyLabel(label.quantity)} · ${Money.of(label.total)}',
+        undo: () async {
+          final matches = cart.lines.where((l) => l.weighedBarcodeId == label.id);
+          if (matches.isEmpty) return null;
+          cart.removeLine(matches.last);
+          return ScanFeedback(title: product.name, detail: 'Removed from sale');
+        },
+      );
+    }
     final onTicket = cart.lines
         .where((l) => l.productId == product.id)
         .fold<double>(0, (sum, l) => sum + l.qty);

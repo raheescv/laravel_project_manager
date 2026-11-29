@@ -2,6 +2,9 @@
 
 namespace App\Http\Requests\V1;
 
+use App\Models\Product;
+use App\Models\WeighedBarcode;
+use Closure;
 use Illuminate\Foundation\Http\FormRequest;
 
 class GetProductsRequest extends FormRequest
@@ -23,7 +26,12 @@ class GetProductsRequest extends FormRequest
     {
         return [
             'product_id' => ['nullable', 'integer', 'exists:products,id'],
-            'barcode' => ['nullable', 'string', 'exists:products,barcode'],
+            // A product's barcode, or a weighed label's (answered with its product).
+            'barcode' => ['nullable', 'string', function (string $attribute, mixed $value, Closure $fail): void {
+                if (WeighedBarcode::findByBarcode($value) === null && ! Product::withoutGlobalScopes()->where('barcode', $value)->exists()) {
+                    $fail('The selected barcode is invalid.');
+                }
+            }],
             'main_category_id' => ['nullable', 'integer', 'exists:categories,id'],
             'sub_category_id' => ['nullable', 'integer', 'exists:categories,id'],
             'brand_id' => ['nullable', 'integer', 'exists:brands,id'],

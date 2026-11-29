@@ -7,6 +7,7 @@ use App\Http\Resources\V1\ProductResource;
 use App\Models\Brand;
 use App\Models\Product;
 use App\Models\ProductImage;
+use App\Models\WeighedBarcode;
 use App\Services\TenantService;
 use App\Support\ProductColours;
 use App\Support\ProductOptions;
@@ -56,6 +57,14 @@ class GetProductsAction
     {
         $filters = $request->validatedWithDefaults();
         $branchId = $filters['branch_id'] ?? null;
+
+        // A weighed label's barcode is not the product's: find its product by id,
+        // and send the label's weight and total with it for the till's line.
+        $weighed = WeighedBarcode::findByBarcode($filters['barcode'] ?? null);
+        if ($weighed) {
+            unset($filters['barcode']);
+            $filters['product_id'] = $weighed->product_id;
+        }
         if (filled($filters['brand'] ?? null)) {
             // The showcase names the brand ("new-balance"); a name that matches no brand matches no products.
             $filters['brand_id'] = StorefrontSlug::resolve(Brand::query(), $filters['brand'])?->id ?? 0;
@@ -85,6 +94,10 @@ class GetProductsAction
         // The till asks these when the card is tapped (base, flavour, add-ons…); one lookup for the page.
         $optionGroups = ProductOptions::forProducts($products->getCollection());
         $products->getCollection()->each(fn (Product $product) => $product->setAttribute('option_groups_payload', $optionGroups[$product->id] ?? []));
+        if ($weighed) {
+            // The mobile sale charges the product's tax, so the label's unit price is set against it.
+            $products->getCollection()->each(fn (Product $product) => $product->setAttribute('weighed_payload', $weighed->saleLine((float) ($product->tax ?? 0))));
+        }
 
         return [
             'data' => ProductResource::collection($products->items()),

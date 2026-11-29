@@ -86,6 +86,7 @@ class Product extends Equatable {
     this.variants = const [],
     this.maxMrp = 0,
     this.optionGroups = const [],
+    this.weighed,
   });
 
   final int id;
@@ -132,6 +133,10 @@ class Product extends Equatable {
   /// add-ons…) — web Inventory → Option Groups. Empty = straight to the cart.
   final List<OptionGroup> optionGroups;
   bool get hasOptions => optionGroups.isNotEmpty;
+
+  /// Set only when this product came back for a scanned weighed label (web
+  /// Barcode Cart in weight mode): the line goes on as printed, on its own.
+  final WeighedLabel? weighed;
 
   bool get isService => type == 'service';
   bool get hasImage => thumbnail.startsWith('http');
@@ -220,6 +225,7 @@ class Product extends Equatable {
         for (final g in (j['option_groups'] is List ? j['option_groups'] as List : const []))
           if (g is Map) OptionGroup.fromJson(Map<String, dynamic>.from(g)),
       ],
+      weighed: j['weighed'] is Map ? WeighedLabel.fromJson(Map<String, dynamic>.from(j['weighed'] as Map)) : null,
     );
   }
 
@@ -249,6 +255,7 @@ class Product extends Equatable {
         variants,
         maxMrp,
         optionGroups,
+        weighed,
       ];
 }
 
@@ -441,4 +448,30 @@ class PaymentMethod extends Equatable {
         slug,
         icon,
       ];
+}
+
+/// A weighed label scanned at the till: its weight is the line quantity, and
+/// [unitPrice] × [quantity] with [tax] on top comes back to the printed [total].
+class WeighedLabel extends Equatable {
+  const WeighedLabel({required this.id, required this.barcode, required this.quantity,
+      required this.unitPrice, required this.tax, required this.total});
+
+  final int id;
+  final String barcode;
+  final double quantity;
+  final double unitPrice;
+  final double tax;
+  final double total;
+
+  factory WeighedLabel.fromJson(Map<String, dynamic> j) => WeighedLabel(
+        id: asNum(j['weighed_barcode_id']).toInt(),
+        barcode: asStr(j['barcode']),
+        quantity: asNum(j['quantity']).toDouble(),
+        unitPrice: asNum(j['unit_price']).toDouble(),
+        tax: asNum(j['tax']).toDouble(),
+        total: asNum(j['total']).toDouble(),
+      );
+
+  @override
+  List<Object?> get props => [id, barcode, quantity, unitPrice, tax, total];
 }

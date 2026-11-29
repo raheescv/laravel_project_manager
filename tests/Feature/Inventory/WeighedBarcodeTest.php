@@ -117,31 +117,51 @@ describe('barcode cart', function (): void {
             ->assertHasNoErrors();
 
         $printed = session('print_cart_items')[$key];
-        $weighed = WeighedBarcode::sole();
+        $weighed = WeighedBarcode::where('weight', 1.5)->sole();
 
         expect($printed['weighed_barcode'])->toBe($weighed->barcode)
             ->and($weighed->weight)->toBe(1.5)
             ->and($weighed->total_price)->toBe(30.0)
             ->and($component->instance()->weighedBarcodeFor($component->get('cartItems')[$key]))->toBe($weighed->barcode);
 
+        $minted = WeighedBarcode::count();
         $component->call('printBarcodes');
 
-        expect(WeighedBarcode::count())->toBe(1)
+        expect(WeighedBarcode::count())->toBe($minted)
             ->and($weighed->fresh()->print_count)->toBe(2);
     });
 
-    it('forgets the weighed barcode on a row once its weight changes', function (): void {
+    it('updates the row barcode live as its weight changes, without printing', function (): void {
         $component = Livewire::test(CartPage::class)
             ->set('cartItems', [])
             ->call('addToCart', $this->inventoryId);
         $key = array_key_first($component->get('cartItems'));
+        $barcodeOf = fn (): ?string => $component->instance()->weighedBarcodeFor($component->get('cartItems')[$key]);
 
-        $component->set("cartItems.{$key}.unit_price", 20)
-            ->set("cartItems.{$key}.weight", 1.5)
-            ->call('printBarcodes')
-            ->set("cartItems.{$key}.weight", 2);
+        $component->set("cartItems.{$key}.unit_price", 20)->set("cartItems.{$key}.weight", 1.5);
+        $atOneAndHalf = $barcodeOf();
 
-        expect($component->instance()->weighedBarcodeFor($component->get('cartItems')[$key]))->toBeNull();
+        $component->set("cartItems.{$key}.weight", 2);
+        $atTwo = $barcodeOf();
+
+        $component->set("cartItems.{$key}.weight", 1.5);
+
+        expect($atOneAndHalf)->toMatch('/^29\d{11}$/')
+            ->and($atTwo)->toMatch('/^29\d{11}$/')->not->toBe($atOneAndHalf)
+            ->and($barcodeOf())->toBe($atOneAndHalf)
+            ->and(WeighedBarcode::where('weight', 2)->value('total_price'))->toBe(40.0)
+            ->and(WeighedBarcode::sum('print_count'))->toBe(0);
+    });
+
+    it('gives a scanned weighed label its own barcode without minting one for the starting weight', function (): void {
+        $weighed = ($this->resolve)(['weight' => 0.8, 'unit_price' => 20, 'total_price' => 16])['data'];
+
+        Livewire::test(CartPage::class)
+            ->set('cartItems', [])
+            ->set('barcodeInput', $weighed->barcode)
+            ->call('handleBarcodeScan');
+
+        expect(WeighedBarcode::count())->toBe(1);
     });
 
     it('loads a scanned weighed label back as a row with its weight and MRP', function (): void {
@@ -188,5 +208,28 @@ describe('POS barcode lookup', function (): void {
 
         expect($result['success'])->toBeTrue()
             ->and($result['data']['weighed'])->toBeNull();
+    });
+});
+
+describe('mobile products lookup', function (): void {
+    it('answers a weighed barcode with its product and the label line, priced against the product tax', function (): void {
+        DB::table('products')->where('id', $this->world->product->id)->update(['tax' => 5]);
+        $weighed = ($this->resolve)(['weight' => 110, 'unit_price' => 1, 'tax' => 10, 'total_price' => 121])['data'];
+
+        $row = $this->getJson($this->world->url("/api/v1/products?in_stock_only=0&per_page=1&barcode={$weighed->barcode}"))
+            ->assertSuccessful()
+            ->json('data.data.0');
+
+        expect($row['id'])->toBe($this->world->product->id)
+            ->and($row['weighed'])->toMatchArray(['weighed_barcode_id' => $weighed->id, 'quantity' => 110, 'tax' => 5, 'total' => 121])
+            ->and(round($row['weighed']['unit_price'] * 110 * 1.05, 2))->toBe(121.0);
+    });
+
+    it('leaves the weighed line off a plain product lookup', function (): void {
+        $row = $this->getJson($this->world->url('/api/v1/products?in_stock_only=0&per_page=1&product_id='.$this->world->product->id))
+            ->assertSuccessful()
+            ->json('data.data.0');
+
+        expect($row['weighed'])->toBeNull();
     });
 });

@@ -358,7 +358,8 @@ class CatalogCubit extends Cubit<CatalogState> {
 
   Future<void> _cacheScanned(int branchId, Map<String, dynamic> raw) async {
     try {
-      await _snapshot.upsertProduct(branchId: branchId, json: raw);
+      // A weighed label belongs to that one scan, not to the product's cached row.
+      await _snapshot.upsertProduct(branchId: branchId, json: Map.of(raw)..remove('weighed'));
     } catch (_) {
       // A cache that will not write must never fail the scan; the next full
       // sync writes the row.
