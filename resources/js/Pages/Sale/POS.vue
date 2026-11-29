@@ -858,6 +858,26 @@ export default {
                 })
 
                 const item = response.data
+                if (product?.weighed) {
+                    // A weighed label: its weight, price and tax as printed, on a line of its own.
+                    Object.assign(item, {
+                        barcode: product.weighed.barcode,
+                        weighed_barcode_id: product.weighed.weighed_barcode_id,
+                        quantity: Number(product.weighed.quantity) || 0,
+                        unit_price: Number(product.weighed.unit_price) || 0,
+                        tax: Number(product.weighed.tax) || 0,
+                        discount: 0,
+                        offer_unit_discount: 0,
+                        cart_row_key: createTempCartRowKey(),
+                    })
+                    const weighedItem = calculateItemTotals(item)
+                    const weighedKey = props.saleItemRowMode === 'separate'
+                        ? buildCartItemKey(weighedItem)
+                        : `${buildCartItemKey(weighedItem)}-${weighedItem.cart_row_key}`
+                    form.items[weighedKey] = weighedItem
+                    calculateTotals()
+                    return
+                }
                 if (choice) {
                     // The server prices the base item; the picks add their own prices on top.
                     item.options = choice.picks
@@ -1036,7 +1056,7 @@ export default {
         const optionProduct = ref(null)
         const addOrAskOptions = async (product) => {
             // Without an employee, addProductToCart asks for one first; don't make the cashier pick twice.
-            if (form.employee_id && Array.isArray(product?.option_groups) && product.option_groups.length) {
+            if (form.employee_id && !product?.weighed && Array.isArray(product?.option_groups) && product.option_groups.length) {
                 optionProduct.value = product
                 return
             }

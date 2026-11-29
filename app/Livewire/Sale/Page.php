@@ -14,12 +14,14 @@ use App\Models\Product;
 use App\Models\Sale;
 use App\Models\SaleDaySession;
 use App\Models\User;
+use App\Models\WeighedBarcode;
 use App\Support\TenantCache;
 use Exception;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Redis;
+use Illuminate\Support\Str;
 use Livewire\Component;
 
 class Page extends Component
@@ -417,6 +419,11 @@ class Page extends Component
     public function resetItemsBasedOnType()
     {
         foreach ($this->items as $key => $item) {
+            // A weighed label keeps the price it was printed with.
+            if (! empty($item['weighed_barcode_id'])) {
+                continue;
+            }
+
             $product = Product::find($item['product_id']);
 
             $saleTypePrice = $product->saleTypePrice($this->sales['sale_type']);
@@ -694,6 +701,11 @@ class Page extends Component
 
     public function getProductByBarcode($value)
     {
+        $weighed = WeighedBarcode::findByBarcode($value);
+        if ($weighed) {
+            return $this->addWeighedToCart($weighed);
+        }
+
         $inventory = Inventory::firstWhere('barcode', $value);
         if (! $inventory) {
             // $this->dispatch('error', ['message' => 'No Match Found']);
@@ -701,6 +713,56 @@ class Page extends Component
             return false;
         }
         $this->selectItem($inventory->id);
+    }
+
+    /**
+     * A weighed label adds a line of its own with the weight, price and tax it
+     * was printed with, so the line total is the total on the label.
+     */
+    public function addWeighedToCart(WeighedBarcode $weighed): bool
+    {
+        $inventory = Inventory::with('product:id,name,mrp')
+            ->where('product_id', $weighed->product_id)
+            ->where('branch_id', session('branch_id'))
+            ->whereNull('employee_id')
+            ->first();
+
+        if (! $inventory) {
+            $this->dispatch('error', ['message' => 'This product is not stocked at the current branch.']);
+
+            return false;
+        }
+
+        if (! $this->validateEmployee()) {
+            return false;
+        }
+
+        $line = $weighed->saleLine();
+        $key = $this->buildItemKey($this->employee_id, $inventory->id, 'w'.$weighed->id.'-'.Str::lower(Str::random(4)));
+        $this->items[$key] = [
+            'key' => $key,
+            'inventory_id' => $inventory->id,
+            'barcode' => $line['barcode'],
+            'weighed_barcode_id' => $line['weighed_barcode_id'],
+            'employee_id' => $this->employee_id,
+            'employee_name' => $this->employee->name,
+            'assistant_name' => '',
+            'product_id' => $inventory->product_id,
+            'name' => $inventory->product->name,
+            'unit_price' => $line['unit_price'],
+            'discount' => 0,
+            'quantity' => $line['quantity'],
+            'tax' => $line['tax'],
+        ];
+
+        $this->singleCartCalculator($key);
+        $this->mainCalculator();
+
+        if (in_array($this->payment_method_name, ['cash', 'card'])) {
+            $this->selectPaymentMethod($this->payment_method_name);
+        }
+
+        return true;
     }
 
     public function categorySelect($id)

@@ -275,7 +275,11 @@
                                                         @elseif (!empty($item['category_name']))
                                                             <span class="bcx-cart__category">{{ $item['category_name'] }}</span> ·
                                                         @endif
-                                                        {{ $item['barcode'] }}
+                                                        @if ($cart['weight_column'] && ($weighedBarcode = $this->weighedBarcodeFor($item)))
+                                                            <span title="Weighed barcode for this weight and MRP · product barcode {{ $item['barcode'] }}"><i class="fa fa-tag"></i> {{ $weighedBarcode }}</span>
+                                                        @else
+                                                            {{ $item['barcode'] }}
+                                                        @endif
                                                         @if (($item['item_type'] ?? '') === 'product_unit') · unit @endif
                                                         @if (!empty($item['size'])) · size {{ $item['size'] }} @endif
                                                     </div>

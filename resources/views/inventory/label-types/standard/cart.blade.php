@@ -234,6 +234,8 @@
                         $conversionFactor = 1;
                     }
                 }
+                // Weight mode: the label carries the barcode minted for its product + weight + MRP.
+                $barcode = $item['weighed_barcode'] ?? $barcode;
             @endphp
             @if ($product)
                 @for ($i = 1; $i <= $item['quantity']; $i++)

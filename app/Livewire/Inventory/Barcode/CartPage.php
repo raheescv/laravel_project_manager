@@ -2,13 +2,16 @@
 
 namespace App\Livewire\Inventory\Barcode;
 
+use App\Actions\Product\WeighedBarcode\ResolveAction;
 use App\Models\Configuration;
 use App\Models\Inventory;
 use App\Models\Product;
 use App\Models\ProductUnit;
 use App\Models\Unit;
+use App\Models\WeighedBarcode;
 use App\Support\BarcodeLabel;
 use App\Support\BarcodeTemplateConfiguration;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Str;
 use Livewire\Attributes\Computed;
 use Livewire\Component;
@@ -469,6 +472,14 @@ class CartPage extends Component
             return;
         }
 
+        $weighed = WeighedBarcode::findByBarcode($barcode);
+        if ($weighed) {
+            $this->addWeighedToCart($weighed);
+            $this->barcodeInput = '';
+
+            return;
+        }
+
         // First try to find in Inventory
         $inventory = Inventory::with('product')->where('barcode', $barcode)->where('branch_id', session('branch_id'))->first();
         if ($inventory) {
@@ -556,6 +567,115 @@ class CartPage extends Component
         ], $suppressMessage);
 
         $this->afterAdd($added, $suppressMessage, 'Product added to cart successfully.');
+    }
+
+    /**
+     * A scanned weighed label comes back as its own row with the weight, unit
+     * price, tax and MRP it was printed with, ready to print again.
+     */
+    private function addWeighedToCart(WeighedBarcode $weighed): void
+    {
+        $quantity = $this->quantity;
+        $separateRows = $this->separateRows;
+        $this->separateRows = true;
+        unset($this->cartSettings);
+
+        if ($weighed->product_unit_id) {
+            $this->addToCart($weighed->product_unit_id, true, 'product_unit');
+        } else {
+            $inventoryId = Inventory::query()
+                ->where('product_id', $weighed->product_id)
+                ->where('branch_id', session('branch_id'))
+                ->whereNull('employee_id')
+                ->value('id') ?? $weighed->inventory_id;
+            $this->addToCart($inventoryId, true, 'inventory');
+        }
+
+        $this->separateRows = $separateRows;
+        $this->quantity = $quantity;
+        unset($this->cartSettings);
+
+        if (! isset($this->cartItems[$this->selectedRowKey]) || (int) $this->cartItems[$this->selectedRowKey]['product_id'] !== $weighed->product_id) {
+            $this->dispatch('error', ['message' => 'This product is not stocked at the current branch.']);
+
+            return;
+        }
+
+        $this->cartItems[$this->selectedRowKey] = array_merge($this->cartItems[$this->selectedRowKey], [
+            'weight' => $weighed->weight,
+            'unit_price' => round($weighed->unit_price, 2),
+            'tax' => $weighed->tax,
+            'price' => $weighed->total_price,
+            'weighed_barcode' => $weighed->barcode,
+            'weighed_for' => self::weighedCombination($weighed->product_id, $weighed->weight, $weighed->total_price),
+        ]);
+        $this->persistCart();
+        $this->dispatch('success', ['message' => 'Weighed label added to cart.']);
+    }
+
+    /**
+     * The weighed barcode a row printed with, while its weight and MRP still
+     * match it; any edit since makes the next print resolve a new one.
+     *
+     * @param  array<string, mixed>  $item
+     */
+    public function weighedBarcodeFor(array $item): ?string
+    {
+        if (empty($item['weighed_barcode']) || ! is_numeric($item['price'] ?? null) || ! is_numeric($item['weight'] ?? null)) {
+            return null;
+        }
+
+        return ($item['weighed_for'] ?? null) === self::weighedCombination((int) $item['product_id'], (float) $item['weight'], (float) $item['price'])
+            ? (string) $item['weighed_barcode']
+            : null;
+    }
+
+    private static function weighedCombination(int $productId, float $weight, float $totalPrice): string
+    {
+        return $productId.'|'.number_format($weight, 3, '.', '').'|'.number_format($totalPrice, 2, '.', '');
+    }
+
+    /**
+     * Weight mode: every row gets the barcode for its product + grams + MRP,
+     * the same one each time that combination is printed.
+     *
+     * @param  array<string, array<string, mixed>>  $printItems
+     * @return array<string, array<string, mixed>>|null
+     */
+    private function withWeighedBarcodes(array $printItems): ?array
+    {
+        $resolve = new ResolveAction();
+
+        foreach ($printItems as $rowKey => $item) {
+            $totalPrice = is_numeric($item['price'] ?? null) ? (float) $item['price'] : $this->autoPrice($item);
+            $response = $resolve->execute([
+                'product_id' => (int) $item['product_id'],
+                'inventory_id' => $item['inventory_id'] ?? null,
+                'product_unit_id' => $item['product_unit_id'] ?? null,
+                'weight' => (float) $item['weight'],
+                'unit_price' => is_numeric($item['unit_price'] ?? null) ? (float) $item['unit_price'] : null,
+                'tax' => (float) ($item['tax'] ?? 0),
+                'total_price' => $totalPrice,
+                'printed' => true,
+            ], Auth::id());
+
+            if (! $response['success']) {
+                $this->selectedRowKey = (string) $rowKey;
+                $this->dispatch('error', ['message' => $response['message']]);
+
+                return null;
+            }
+
+            $weighed = $response['data'];
+            $printItems[$rowKey]['weighed_barcode'] = $weighed->barcode;
+            $printItems[$rowKey]['weighed_for'] = self::weighedCombination((int) $item['product_id'], $weighed->weight, $weighed->total_price);
+            $this->cartItems[$rowKey]['weighed_barcode'] = $printItems[$rowKey]['weighed_barcode'];
+            $this->cartItems[$rowKey]['weighed_for'] = $printItems[$rowKey]['weighed_for'];
+        }
+
+        session(['cart_items' => $this->cartItems]);
+
+        return $printItems;
     }
 
     /**
@@ -851,6 +971,13 @@ class CartPage extends Component
             $this->dispatch('error', ['message' => "The Exp Date is before the Mfg Date on {$expiresFirst->count()} row(s)."]);
 
             return;
+        }
+
+        if ($cart['weight_column']) {
+            $printItems = $this->withWeighedBarcodes($printItems);
+            if ($printItems === null) {
+                return;
+            }
         }
 
         session(['print_cart_items' => $printItems]);

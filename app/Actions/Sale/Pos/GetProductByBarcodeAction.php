@@ -4,6 +4,7 @@ namespace App\Actions\Sale\Pos;
 
 use App\Models\Inventory;
 use App\Models\ProductUnit;
+use App\Models\WeighedBarcode;
 use App\Support\ProductOptions;
 use App\Support\Sale\OutOfStockSales;
 use Illuminate\Support\Facades\Log;
@@ -15,22 +16,40 @@ class GetProductByBarcodeAction
         try {
             $branchId = $branchId ?? session('branch_id');
 
-            // First try to find by product barcode
-            $inventory = Inventory::with(['product.unit', 'product.units.subUnit'])
-                ->whereNull('inventories.employee_id')
-                ->whereHas('product', function ($q) use ($barcode): void {
-                    $q->where('barcode', $barcode)->where('status', 'active');
-                })
-                ->where('inventories.branch_id', $branchId)
-                ->first();
-
             $productUnit = null;
             $selectedUnitId = null;
             $selectedUnitName = null;
             $selectedConversionFactor = 1;
 
+            // A weighed label carries its own weight and total; its product is found by id.
+            $weighed = WeighedBarcode::findByBarcode($barcode);
+            $inventory = $weighed
+                ? Inventory::with(['product.unit', 'product.units.subUnit'])
+                    ->whereNull('inventories.employee_id')
+                    ->where('inventories.product_id', $weighed->product_id)
+                    ->whereHas('product', fn ($q) => $q->where('status', 'active'))
+                    ->where('inventories.branch_id', $branchId)
+                    ->first()
+                // First try to find by product barcode
+                : Inventory::with(['product.unit', 'product.units.subUnit'])
+                    ->whereNull('inventories.employee_id')
+                    ->whereHas('product', function ($q) use ($barcode): void {
+                        $q->where('barcode', $barcode)->where('status', 'active');
+                    })
+                    ->where('inventories.branch_id', $branchId)
+                    ->first();
+
+            if ($inventory && $weighed?->product_unit_id) {
+                $productUnit = ProductUnit::with('subUnit')->find($weighed->product_unit_id);
+                if ($productUnit) {
+                    $selectedUnitId = $productUnit->sub_unit_id;
+                    $selectedUnitName = $productUnit->subUnit->name ?? '';
+                    $selectedConversionFactor = $productUnit->conversion_factor;
+                }
+            }
+
             // If not found, try to find by ProductUnit barcode
-            if (! $inventory) {
+            if (! $inventory && ! $weighed) {
                 $productUnit = ProductUnit::with(['product', 'subUnit'])
                     ->where('barcode', $barcode)
                     ->whereHas('product', function ($q): void {
@@ -80,7 +99,7 @@ class GetProductByBarcodeAction
             }
 
             // Use ProductUnit barcode if found, otherwise use product barcode
-            $barcode = $productUnit ? $productUnit->barcode : $inventory->product->barcode;
+            $barcode = $weighed?->barcode ?? ($productUnit ? $productUnit->barcode : $inventory->product->barcode);
 
             $data = [
                 'id' => $inventory->id,
@@ -99,6 +118,8 @@ class GetProductByBarcodeAction
                 'conversion_factor' => $selectedConversionFactor,
                 'units' => $inventory->product->getResolvedUnits(),
                 'option_groups' => ProductOptions::forProduct($inventory->product),
+                // Set for a weighed label: the sale line takes this quantity, price and tax as printed.
+                'weighed' => $weighed?->saleLine(),
             ];
 
             return [
