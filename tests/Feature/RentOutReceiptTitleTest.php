@@ -85,3 +85,15 @@ it('titles a security deposit voucher as a security deposit payment voucher', fu
     expect(renderRentOutReceipt('RentOutSecurity', ['credit' => 0, 'debit' => 1000], 'print.rentout.voucher'))
         ->toContain('Security Deposit Payment Voucher');
 });
+
+it('shows the due date the receipt settles', function (): void {
+    $html = renderRentOutReceipt('RentOutPaymentTerm', ['date' => '2026-10-11', 'due_date' => '2026-10-01']);
+
+    expect($html)
+        ->toContain('Due Date')
+        ->toContain('01-10-2026');
+});
+
+it('omits the due date row when the receipt has none', function (): void {
+    expect(renderRentOutReceipt(null, ['date' => '2026-10-11']))->not->toContain('Due Date');
+});

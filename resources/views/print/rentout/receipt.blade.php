@@ -118,6 +118,9 @@
     <table class="b-meta">
         <tr><td class="k">{{ $isServiceInvoice ? 'Invoice No.' : 'Receipt No.' }}</td><td class="v">{{ $voucherNo }}</td></tr>
         <tr><td class="k">Date</td><td class="v">{{ $payment->date?->format('d-m-Y') }}</td></tr>
+        @if ($payment->due_date)
+        <tr><td class="k">Due Date</td><td class="v">{{ $payment->due_date->format('d-m-Y') }}</td></tr>
+        @endif
     </table>
 
     {{-- ── Amount ── --}}
