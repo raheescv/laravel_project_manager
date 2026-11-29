@@ -14,10 +14,12 @@ import { session } from '@/session'
  * approve them, and the parent's portal link comes after that.
  */
 const PARENT_FIELDS = ['first_name', 'last_name', 'qid', 'phone', 'email']
-const STUDENT_FIELDS = ['name', 'qid', 'class', 'div', 'reg']
+const STUDENT_FIELDS = ['first_name', 'last_name', 'qid', 'class', 'div', 'reg']
 const ORDINALS = ['First', 'Second', 'Third', 'Fourth', 'Fifth', 'Sixth']
 
-const blankStudent = () => ({ name: '', qid: '', class: '', div: '', reg: '' })
+const blankStudent = () => ({ first_name: '', last_name: '', qid: '', class: '', div: '', reg: '' })
+/** The API keeps one student name, too: first and last joined. */
+const studentName = (student) => `${student.first_name} ${student.last_name}`.trim()
 
 const options = ref(null)
 const loadError = ref('')
@@ -111,7 +113,8 @@ function problem(path) {
 
   const index = +key
   const twin = (name) => students.value.some((student, i) => i !== index && String(student[name]).trim() === value)
-  if (field === 'name') return value.length >= 2 ? '' : "Enter your child's full name."
+  if (field === 'first_name') return value.length >= 2 ? '' : "Enter your child's first name."
+  if (field === 'last_name') return value ? '' : "Enter your child's last name."
   if (field === 'qid') return checkQid(value) || (twin('qid') ? 'You already added a child with this QID.' : '')
   if (field === 'class') return value ? '' : 'Choose a grade.'
   if (field === 'div') return value ? '' : 'Choose a class.'
@@ -262,7 +265,7 @@ async function send() {
     result.value = await submitRegistration({
       school: chosenSchool.value,
       parent: { name: parentName.value, qid: parent.qid, phone: parent.phone, email: parent.email },
-      students: students.value,
+      students: students.value.map(({ first_name, last_name, ...student }) => ({ ...student, name: properName(`${first_name} ${last_name}`) })),
       contact_ref: botField.value,
     })
     done.value = true
@@ -282,7 +285,7 @@ async function send() {
 function applyServerErrors(errors) {
   const mapped = {}
   Object.entries(errors).forEach(([key, messages]) => {
-    mapped[key.replace(/^students\./, 's.').replace(/^parent\.name$/, 'parent.first_name')] = messages[0]
+    mapped[key.replace(/^students\./, 's.').replace(/^parent\.name$/, 'parent.first_name').replace(/^(s\.\d+)\.name$/, '$1.first_name')] = messages[0]
   })
 
   if (mapped.school) {
@@ -370,7 +373,7 @@ function enterMovesOn(event) {
           <div class="srx-slip">
             <div class="srx-slip__row"><span>School</span><b>{{ schoolName }}</b></div>
             <div v-for="(student, index) in students" :key="index" class="srx-slip__row">
-              <span>{{ classText(student) }}</span><b>{{ properName(student.name) }}</b>
+              <span>{{ classText(student) }}</span><b>{{ properName(studentName(student)) }}</b>
             </div>
           </div>
           <p v-if="result?.approved && result.email" class="srx-next srx-next--sent">
@@ -379,7 +382,7 @@ function enterMovesOn(event) {
           </p>
           <p v-else-if="result?.approved" class="srx-next srx-next--sent">
             <i class="fa fa-check-circle"></i>
-            <span>{{ students.length > 1 ? 'They are' : `${students[0].name.trim().split(/\s+/)[0]} is` }} on your parent portal now.{{ session.signedIn ? ' You can top up and pre-order straight away.' : ' Sign in with your usual password to see them.' }}</span>
+            <span>{{ students.length > 1 ? 'They are' : `${studentName(students[0]).split(/\s+/)[0]} is` }} on your parent portal now.{{ session.signedIn ? ' You can top up and pre-order straight away.' : ' Sign in with your usual password to see them.' }}</span>
           </p>
           <p v-else-if="result?.existing_parent" class="srx-next">
             <i class="fa fa-info-circle"></i>
@@ -450,11 +453,11 @@ function enterMovesOn(event) {
                         <aside class="srx-pass" aria-hidden="true">
                           <div class="srx-pass__top">{{ schoolName }}</div>
                           <div class="srx-pass__av">
-                            <template v-if="initials(student.name)">{{ initials(student.name) }}</template>
+                            <template v-if="initials(studentName(student))">{{ initials(studentName(student)) }}</template>
                             <i v-else class="fa fa-graduation-cap"></i>
                           </div>
                           <div class="srx-pass__info">
-                            <div class="srx-pass__name" :class="{ 'is-empty': !student.name.trim() }">{{ properName(student.name) || "Your child's name" }}</div>
+                            <div class="srx-pass__name" :class="{ 'is-empty': !studentName(student) }">{{ properName(studentName(student)) || "Your child's name" }}</div>
                           </div>
                           <div class="srx-pass__tiles">
                             <div><small>Grade</small><b>{{ student.class || '—' }}</b></div>
@@ -465,7 +468,8 @@ function enterMovesOn(event) {
                         </aside>
 
                         <div class="srx-fields srx-fields--two">
-                          <RegisterField :id="`s_name_${index}`" :path="`s.${index}.name`" label="Student name" wide :value="student.name" :error="errorFor(`s.${index}.name`)" :ok="isOk(`s.${index}.name`)" autocomplete="off" enterkeyhint="next" maxlength="100" placeholder="As on the QID" @edit="edit(`s.${index}.name`, $event)" @leave="leave(`s.${index}.name`)" />
+                          <RegisterField :id="`s_first_name_${index}`" :path="`s.${index}.first_name`" label="First name" :value="student.first_name" :error="errorFor(`s.${index}.first_name`)" :ok="isOk(`s.${index}.first_name`)" autocomplete="off" enterkeyhint="next" maxlength="50" placeholder="As on the QID" @edit="edit(`s.${index}.first_name`, $event)" @leave="leave(`s.${index}.first_name`)" />
+                          <RegisterField :id="`s_last_name_${index}`" :path="`s.${index}.last_name`" label="Last name" :value="student.last_name" :error="errorFor(`s.${index}.last_name`)" :ok="isOk(`s.${index}.last_name`)" autocomplete="off" enterkeyhint="next" maxlength="49" placeholder="As on the QID" @edit="edit(`s.${index}.last_name`, $event)" @leave="leave(`s.${index}.last_name`)" />
                           <RegisterField :id="`s_qid_${index}`" :path="`s.${index}.qid`" label="QID number" dir="ltr" :value="student.qid" :error="errorFor(`s.${index}.qid`)" :ok="isOk(`s.${index}.qid`)" :count="countFor(`s.${index}.qid`)" inputmode="numeric" autocomplete="off" enterkeyhint="next" maxlength="20" placeholder="11 digits" @edit="edit(`s.${index}.qid`, $event)" @leave="leave(`s.${index}.qid`)" />
                           <RegisterField :id="`s_reg_${index}`" :path="`s.${index}.reg`" label="Registration number" dir="ltr" help="The number the school gave your child." :value="student.reg" :error="errorFor(`s.${index}.reg`)" :ok="isOk(`s.${index}.reg`)" autocomplete="off" autocapitalize="characters" enterkeyhint="done" maxlength="30" placeholder="From the school" @edit="edit(`s.${index}.reg`, $event)" @leave="leave(`s.${index}.reg`)" />
 
@@ -499,21 +503,21 @@ function enterMovesOn(event) {
                     <div v-else class="srx-kid" :class="{ 'is-bad': hasProblems(index) }">
                       <button type="button" class="srx-kid__open" @click="switchTo(index)">
                         <span class="srx-kid__av">
-                          <template v-if="initials(student.name)">{{ initials(student.name) }}</template>
+                          <template v-if="initials(studentName(student))">{{ initials(studentName(student)) }}</template>
                           <i v-else class="fa fa-graduation-cap"></i>
                         </span>
                         <span class="srx-kid__tx">
-                          <b>{{ properName(student.name) || `Student ${index + 1}` }}</b>
+                          <b>{{ properName(studentName(student)) || `Student ${index + 1}` }}</b>
                           <small>{{ rowDetail(student, index) }}</small>
                         </span>
                       </button>
-                      <button type="button" class="srx-ico" :aria-label="`Edit ${student.name}`" @click="switchTo(index)"><i class="fa fa-pencil"></i></button>
-                      <button type="button" class="srx-ico srx-ico--bad" :aria-label="`Remove ${student.name}`" @click="removeStudent(index)"><i class="fa fa-trash-o"></i></button>
+                      <button type="button" class="srx-ico" :aria-label="`Edit ${studentName(student)}`" @click="switchTo(index)"><i class="fa fa-pencil"></i></button>
+                      <button type="button" class="srx-ico srx-ico--bad" :aria-label="`Remove ${studentName(student)}`" @click="removeStudent(index)"><i class="fa fa-trash-o"></i></button>
                     </div>
                   </template>
 
                   <div v-if="removed" class="srx-undo">
-                    <span>Removed {{ properName(removed.student.name) || 'student' }}</span>
+                    <span>Removed {{ properName(studentName(removed.student)) || 'student' }}</span>
                     <button type="button" @click="undoRemove"><i class="fa fa-undo"></i> Undo</button>
                   </div>
                 </div>
