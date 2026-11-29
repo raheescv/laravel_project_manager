@@ -3,12 +3,16 @@
 namespace App\Livewire\RentOut\Tabs;
 
 use App\Actions\RentOut\PaymentTerm\DeleteAction;
+use App\Enums\RentOut\AgreementType;
+use App\Exports\RentOut\AgreementPaymentTermsExport;
 use App\Models\RentOut;
 use App\Models\RentOutPaymentTerm;
 use App\Support\RentOutConfig;
 use Illuminate\Support\Facades\DB;
 use Livewire\Attributes\On;
 use Livewire\Component;
+use Maatwebsite\Excel\Facades\Excel;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 class PaymentTermsTab extends Component
 {
@@ -169,6 +173,26 @@ class PaymentTermsTab extends Component
         }
     }
 
+    // ─── Export ─────────────────────────────────────────────────
+
+    public function export(): BinaryFileResponse
+    {
+        abort_unless(auth()->user()?->can($this->exportPermission()), 403);
+
+        $sortField = in_array($this->sortField, ['due_date', 'label', 'amount', 'discount', 'total', 'paid', 'balance'], true) ? $this->sortField : 'due_date';
+        $sortDirection = $this->sortDirection === 'desc' ? 'desc' : 'asc';
+
+        return Excel::download(
+            new AgreementPaymentTermsExport((int) $this->rentOutId, (bool) $this->isRental, $sortField, $sortDirection),
+            'agreement-'.$this->rentOutId.'-terms-'.now()->format('Y-m-d').'.xlsx',
+        );
+    }
+
+    protected function exportPermission(): string
+    {
+        return RentOut::whereKey($this->rentOutId)->value('agreement_type') === AgreementType::Lease ? 'rent out lease.export' : 'rent out.export';
+    }
+
     public function render()
     {
         $rentOut = $this->getRentOut();
@@ -180,6 +204,7 @@ class PaymentTermsTab extends Component
             'isRental' => $this->isRental,
             'termRoute' => $config->paymentTermRoute,
             'journalPermission' => $config->viewJournalPermission,
+            'canExport' => auth()->user()?->can($this->exportPermission()) ?? false,
         ]);
     }
 }

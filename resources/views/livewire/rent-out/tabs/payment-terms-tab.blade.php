@@ -23,6 +23,15 @@
             <i class="fa fa-trash me-1"></i>
             <span class="d-none d-sm-inline">Delete Selected</span>
         </button>
+        @if ($canExport)
+            <button type="button" class="btn btn-outline-secondary d-inline-flex align-items-center"
+                style="font-size: .7rem; padding: .2rem .5rem; border-radius: 4px;"
+                wire:click="export" wire:loading.attr="disabled" wire:target="export" title="Export to Excel" data-bs-toggle="tooltip">
+                <i class="fa fa-file-excel-o me-1" wire:loading.remove wire:target="export"></i>
+                <i class="fa fa-spinner fa-spin me-1" wire:loading wire:target="export"></i>
+                <span class="d-none d-sm-inline">Export</span>
+            </button>
+        @endif
         <span class="badge bg-light text-dark border ms-auto" style="font-size: .65rem;">
             <i class="fa fa-list me-1 opacity-50"></i>{{ $rentOut->paymentTerms->count() }} rows
         </span>

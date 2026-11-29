@@ -5,6 +5,7 @@ namespace App\Livewire\RentOut\Tabs;
 use App\Actions\RentOut\Payment\ReverseTransactionAction;
 use App\Actions\RentOut\Payment\TransferTransactionAction;
 use App\Enums\RentOut\AgreementType;
+use App\Exports\RentOut\AgreementPaymentsExport;
 use App\Livewire\Concerns\HasColumnPreferences;
 use App\Models\RentOut;
 use App\Models\RentOutRoi;
@@ -13,6 +14,8 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Livewire\Attributes\On;
 use Livewire\Component;
+use Maatwebsite\Excel\Facades\Excel;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 class PaymentTab extends Component
 {
@@ -195,7 +198,19 @@ class PaymentTab extends Component
             });
     }
 
+    public function export(): BinaryFileResponse
+    {
+        abort_unless(Auth::user()?->can($this->permissionPrefix().'.export'), 403);
+
+        return Excel::download(new AgreementPaymentsExport($this->paymentsQuery()), 'agreement-'.$this->rentOutId.'-payments-'.now()->format('Y-m-d').'.xlsx');
+    }
+
     protected function getFilteredPayments()
+    {
+        return $this->paymentsQuery()->get();
+    }
+
+    protected function paymentsQuery()
     {
         $query = RentOutTransaction::with(['account', 'categoryAccount'])
             ->where('rent_out_id', $this->rentOutId)
@@ -217,7 +232,7 @@ class PaymentTab extends Component
             $query->whereDate('date', '<=', $this->filterDateTo);
         }
 
-        return $query->orderBy($this->sortField, $this->sortDirection)->get();
+        return $query->orderBy($this->sortField, $this->sortDirection);
     }
 
     public function render()
@@ -265,6 +280,7 @@ class PaymentTab extends Component
             'canTransfer' => $canTransfer,
             'canEditPayment' => Auth::user()?->can($this->permissionPrefix().'.payment edit') ?? false,
             'canPrintPayment' => Auth::user()?->can($this->permissionPrefix().'.print') ?? false,
+            'canExport' => Auth::user()?->can($this->permissionPrefix().'.export') ?? false,
         ]);
     }
 }
