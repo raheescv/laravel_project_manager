@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
 import {
@@ -24,9 +24,11 @@ import MealOption from '@/components/MealOption.vue'
 import StudentAvatar from '@/components/StudentAvatar.vue'
 import { refreshChild } from '@/children'
 import { toast } from '@/toast'
+import { preOrderClosed } from '@/tours'
 import { date as longDate, dayName, firstName, isToday, money, shortDate, sortWeekdays, time, weekdayName, weekdaysLabel } from '@/utils/format'
 import { BOOKING_WINDOW_DAYS, dishesOn, flattenMenu, isoWeekday, mealThumbStyle, servedOn } from '@/utils/meals'
 import { goBackOr } from '@/utils/nav'
+import { words } from '@/utils/tour'
 
 /**
  * Order meals for one day (`pre-order-day`) or every week (`pre-order-weekly`).
@@ -157,11 +159,63 @@ async function load() {
     note.value = current.value?.note || ''
     days.value = weekly ? [...(current.value?.weekdays || schoolDays.value.filter(servedOnSelected))] : []
     status.value = 'ready'
+    checkClosed()
+    watchDeadline()
   } catch (e) {
     loadError.value = e.status === 404 ? "This child isn't linked to your login." : e.message
     status.value = 'error'
   }
 }
+
+/* ---- "Ordering has closed": a closed day that is not paid ---- */
+const closedOpen = ref(false)
+const closedKind = ref('none')
+let deadlineTimer = null
+/** "on Sunday at 5:00 PM", or "at 7:30 AM" when the day closes on the day itself. */
+const closedWhen = computed(() => {
+  const at = closesAt.value
+  return /^\d/.test(at) ? `at ${at}` : at.replace(/^(\S+) /, 'on $1 at ')
+})
+const closedContext = computed(() => {
+  const when = isToday(date) ? 'today' : dayName(date)
+  return { day: when, Day: when.charAt(0).toUpperCase() + when.slice(1), closed: closedWhen.value, first: first.value || 'your child' }
+})
+const closedCopy = computed(() => preOrderClosed[closedKind.value])
+
+/** Open the message when the day is closed and its order is not paid (a skipped day was the parent's own choice). */
+function checkClosed() {
+  if (weekly || !day.value?.locked || day.value.paid || day.value.source === 'skipped') return
+  closedKind.value = day.value.order ? 'unpaid' : 'none'
+  cartOpen.value = false
+  closedOpen.value = true
+}
+
+async function reloadDay() {
+  const [s, sch] = await Promise.all([fetchStudent(id), fetchPreOrders(id, BOOKING_WINDOW_DAYS)])
+  ;[student.value, schedule.value] = [s, sch]
+  refreshChild(s)
+}
+
+/**
+ * The parent is on the page when the day closes: re-read the day a few seconds
+ * after its deadline, then show the message if it is not paid.
+ */
+function watchDeadline() {
+  clearTimeout(deadlineTimer)
+  if (weekly || !day.value?.deadline || day.value.locked) return
+  const wait = new Date(day.value.deadline).getTime() - Date.now() + 5000
+  if (wait <= 0 || wait > 2 ** 31 - 1) return
+  deadlineTimer = setTimeout(async () => {
+    try {
+      await reloadDay()
+    } catch {
+      return
+    }
+    checkClosed()
+  }, wait)
+}
+
+onBeforeUnmount(() => clearTimeout(deadlineTimer))
 
 function setMealView(next) {
   mealView.value = next
@@ -244,7 +298,38 @@ function save() {
 }
 
 const refunded = () => (paid.value ? `. ${money(current.value?.total || 0)} is back on the card` : '')
-const skip = () => run('skip', () => skipDayPreOrder(id, date), `No meal on ${dayName(date)}${refunded()}`)
+
+/* ---- Cancel this day's order (refunds it when paid) ---- */
+const canCancel = computed(() => !weekly && !locked.value && Boolean(day.value?.order))
+const cancelOpen = ref(false)
+const cancelError = ref('')
+const orderSummary = computed(() => (current.value?.items || []).map((item) => (item.quantity > 1 ? `${item.quantity} × ${item.name}` : item.name)).join(', ') || 'Meal')
+
+function askCancel() {
+  cancelError.value = ''
+  cancelOpen.value = true
+}
+
+/**
+ * A day the weekly order also covers is skipped: clearing it would hand the day
+ * back to the weekly order, which would charge it again when orders close.
+ */
+async function confirmCancel() {
+  const message = `${isToday(date) ? "Today's" : `${dayName(date)}'s`} order cancelled${refunded()}`
+  busy.value = 'cancel'
+  cancelError.value = ''
+  try {
+    await (weeklyCoversDay.value ? skipDayPreOrder(id, date) : clearDayPreOrder(id, date))
+    cancelOpen.value = false
+    toast(message)
+    goBackOr(router, listRoute)
+  } catch (e) {
+    cancelError.value = e.message
+  } finally {
+    busy.value = ''
+  }
+}
+
 const clear = () =>
   run('clear', () => clearDayPreOrder(id, date), (weeklyCoversDay.value ? `${dayName(date)} is back on the weekly order` : `${dayName(date)}'s order removed`) + refunded())
 const pause = () => run('pause', () => pauseWeeklyPreOrder(id), 'Weekly order paused')
@@ -272,10 +357,15 @@ onMounted(load)
   <template v-else>
     <main class="pp-order">
       <ChildSwitcher label="Ordering for" :current="id" :unsaved="!weekly && selectedMeals.length > 0 && unsaved" />
-      <div class="pp-largetitle">
-        <h1>{{ weekly ? 'Every week' : dayName(date) }}</h1>
-        <p v-if="weekly">Pick {{ first }}'s meals and the days. They're ordered automatically until you pause it.</p>
-        <p v-else>{{ longDate(date) }} · orders close {{ closesAt }}</p>
+      <div class="pp-largetitle" :class="{ 'pp-largetitle--action': canCancel }">
+        <div class="pp-largetitle__text">
+          <h1>{{ weekly ? 'Every week' : dayName(date) }}</h1>
+          <p v-if="weekly">Pick {{ first }}'s meals and the days. They're ordered automatically until you pause it.</p>
+          <p v-else>{{ longDate(date) }} · orders close {{ closesAt }}</p>
+        </div>
+        <button v-if="canCancel" class="pp-paid__cancel pp-largetitle__btn" data-tour="cancel-order" type="button" :disabled="Boolean(busy)" @click="askCancel">
+          <i class="fa fa-times" aria-hidden="true"></i> Cancel order
+        </button>
       </div>
 
       <div v-if="error" class="pp-alert" role="alert">
@@ -410,10 +500,7 @@ onMounted(load)
           <button class="pp-link pp-text-neg" type="button" :disabled="Boolean(busy)" @click="removeWeekly">Remove weekly order</button>
         </template>
         <template v-if="!weekly && !locked">
-          <button v-if="day.source === 'weekly'" class="pp-link pp-text-neg" type="button" :disabled="Boolean(busy)" @click="skip">
-            Don't order on {{ dayName(date) }}
-          </button>
-          <button v-if="day.source === 'day' || day.source === 'skipped'" class="pp-link" :class="{ 'pp-text-neg': !weeklyCoversDay }" type="button" :disabled="Boolean(busy)" @click="clear">
+          <button v-if="day.source === 'skipped' || (day.source === 'day' && weeklyCoversDay)" class="pp-link" :class="{ 'pp-text-neg': !weeklyCoversDay }" type="button" :disabled="Boolean(busy)" @click="clear">
             {{ weeklyCoversDay ? 'Use the weekly order this day' : "Remove this day's order" }}
           </button>
         </template>
@@ -477,6 +564,42 @@ onMounted(load)
         <button class="pp-navbtn" type="button" @click="cartOpen = false">Done</button>
       </div>
       <MealCart :meals="selectedMeals" :quantities="quantities" :total="selectedTotal" :max="maxQuantity" :days="weekly ? days.length : null" @quantity="setQuantity" />
+    </BottomSheet>
+
+    <BottomSheet v-if="!weekly" :open="closedOpen" :label="words(closedCopy.title, closedContext)" @close="closedOpen = false">
+      <div class="pp-sheet__grabber"></div>
+      <div class="pp-lede pp-lede--sheet">
+        <div class="pp-hero-icon" :class="closedKind === 'unpaid' ? 'pp-hero-icon--warn' : ''"><i class="fa fa-clock-o"></i></div>
+        <h2>{{ words(closedCopy.title, closedContext) }}</h2>
+        <p>{{ words(closedCopy.text, closedContext) }}</p>
+      </div>
+      <div class="pp-sheet__actions pp-sheet__actions--stack">
+        <RouterLink class="pp-btn pp-btn--primary" :to="listRoute" replace>{{ preOrderClosed.button }}</RouterLink>
+        <button class="pp-link" type="button" @click="closedOpen = false">{{ preOrderClosed.close }}</button>
+      </div>
+    </BottomSheet>
+
+    <BottomSheet v-if="!weekly" :open="cancelOpen" label="Cancel order" @close="cancelOpen = false">
+      <div class="pp-sheet__grabber"></div>
+      <div class="pp-sheet__bar">
+        <button class="pp-navbtn" type="button" @click="cancelOpen = false">Keep it</button>
+        <div class="pp-sheet__title">Cancel order</div>
+      </div>
+      <div class="pp-lede pp-lede--sheet">
+        <div class="pp-hero-icon pp-hero-icon--neg"><i class="fa fa-undo"></i></div>
+        <h2>Cancel {{ isToday(date) ? "today's" : `${dayName(date)}'s` }} order?</h2>
+        <p>{{ orderSummary }}.{{ paid ? ` ${money(current?.total || 0)} goes back on ${first}'s card,` : '' }} {{ paid ? 'and nothing' : 'Nothing' }} is ordered that day.</p>
+        <p v-if="paid" class="pp-refund-note"><i class="fa fa-info-circle"></i> Refunds go only to {{ first }}'s wallet (the card balance), never to a bank card.</p>
+      </div>
+      <div v-if="cancelError" class="pp-alert" role="alert">
+        <i class="fa fa-exclamation-circle"></i><span class="pp-alert__main">{{ cancelError }}</span>
+      </div>
+      <div class="pp-sheet__actions">
+        <button class="pp-btn pp-btn--danger" :class="{ 'is-busy': busy === 'cancel' }" type="button" :disabled="Boolean(busy)" @click="confirmCancel">
+          <span v-if="busy === 'cancel'" class="pp-spinner pp-spinner--sm" aria-hidden="true"></span><i v-else class="fa fa-undo"></i>
+          {{ busy === 'cancel' ? 'Cancelling…' : paid ? 'Cancel order and refund' : 'Cancel order' }}
+        </button>
+      </div>
     </BottomSheet>
   </template>
 </template>

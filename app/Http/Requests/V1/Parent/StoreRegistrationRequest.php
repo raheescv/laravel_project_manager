@@ -2,16 +2,22 @@
 
 namespace App\Http\Requests\V1\Parent;
 
+use App\Models\Guardian;
 use App\Models\StudentDetail;
 use App\Services\TenantService;
 use App\Support\Student\StudentSettings;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\Rule;
+use Laravel\Sanctum\PersonalAccessToken;
 
 /**
  * The public registration form. The registration number is checked against
  * existing students so a parent can correct a typing mistake straight away; a QID
  * is not, because that would let anyone test whose QID is on file.
+ *
+ * A signed-in parent may leave `parent` out (the portal's "Add a child" form):
+ * their own record stands in for it.
  */
 class StoreRegistrationRequest extends FormRequest
 {
@@ -33,10 +39,11 @@ class StoreRegistrationRequest extends FormRequest
         return [
             // The id of a branch shown on the showcase (the form's school tiles).
             'school' => ['required', Rule::in($settings->registrationOpen ? StudentSettings::registrationBranches()->pluck('id')->map(fn ($id) => (string) $id)->all() : [])],
-            'parent.name' => ['required', 'string', 'min:2', 'max:100'],
-            'parent.qid' => ['required', 'digits:11'],
-            'parent.phone' => ['required', 'digits:8'],
-            'parent.email' => ['required', 'email', 'max:150'],
+            'parent' => [Rule::requiredIf(! $this->signedInParent()), 'array'],
+            'parent.name' => ['required_with:parent', 'string', 'min:2', 'max:100'],
+            'parent.qid' => ['required_with:parent', 'digits:11'],
+            'parent.phone' => ['required_with:parent', 'digits:8'],
+            'parent.email' => ['required_with:parent', 'email', 'max:150'],
             'students' => ['required', 'array', 'min:1', 'max:'.self::MAX_STUDENTS],
             'students.*.name' => ['required', 'string', 'min:2', 'max:100'],
             'students.*.qid' => ['required', 'digits:11', 'distinct'],
@@ -50,12 +57,44 @@ class StoreRegistrationRequest extends FormRequest
     }
 
     /**
+     * The parent signed in to the portal, when this public route is called with
+     * their token. Same test as AuthenticateParent: a real personal access token
+     * owned by an active parent, never a staff web session.
+     */
+    public function signedInParent(): ?Guardian
+    {
+        $guardian = Auth::guard('parent')->user();
+
+        // @phpstan-ignore instanceof.alwaysTrue (see AuthenticateParent)
+        return $guardian instanceof Guardian && $guardian->currentAccessToken() instanceof PersonalAccessToken && $guardian->isActive()
+            ? $guardian
+            : null;
+    }
+
+    /**
+     * The validated form, with the signed-in parent's own details when it left `parent` out.
+     *
+     * @return array{school: string|int, parent: array{name: string, qid: string, phone: string, email: string}, students: array<int, array{name: string, qid: string, class: string, div: string, reg: string}>}
+     */
+    public function registration(): array
+    {
+        $data = $this->validated();
+        $guardian = $this->signedInParent();
+        if (! isset($data['parent']) && $guardian) {
+            $data['parent'] = ['name' => $guardian->name, 'qid' => (string) $guardian->id_no, 'phone' => $guardian->mobile, 'email' => (string) $guardian->email];
+        }
+
+        return $data;
+    }
+
+    /**
      * @return array<string, string>
      */
     public function messages(): array
     {
         return [
             'school.*' => 'Please choose a school.',
+            'parent.required' => 'Enter your details as the parent.',
             'parent.name.*' => 'Enter your full name.',
             'parent.qid.*' => 'A QID has 11 digits.',
             'parent.phone.*' => 'Enter your 8-digit mobile number.',

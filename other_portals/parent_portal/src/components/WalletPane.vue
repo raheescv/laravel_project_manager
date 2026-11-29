@@ -8,6 +8,7 @@ import ChildCard from '@/components/ChildCard.vue'
 import ThemeToggle from '@/components/ThemeToggle.vue'
 import TourHelp from '@/components/TourHelp.vue'
 import { children, loadChildren } from '@/children'
+import { school } from '@/school'
 import { session } from '@/session'
 import { firstName } from '@/utils/format'
 
@@ -71,6 +72,8 @@ onMounted(() => {
         :class="{ 'is-selected': student === selected }"
       />
     </TransitionGroup>
+
+    <RouterLink v-if="school.registrationOpen && !loading" class="pp-add-link" :to="{ name: 'student-new' }"><i class="fa fa-plus" aria-hidden="true"></i>Add a child</RouterLink>
 
     <p v-if="children.list.length" class="pp-wallet__note">Balances change each time your child pays at the canteen.</p>
   </aside>

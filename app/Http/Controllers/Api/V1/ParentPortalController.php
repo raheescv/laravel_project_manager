@@ -6,6 +6,7 @@ use App\Actions\Mpgs\HandleNotificationAction as MpgsHandleNotificationAction;
 use App\Actions\Mpgs\HandleReturnAction as MpgsHandleReturnAction;
 use App\Actions\Parent\FindStudentAction;
 use App\Actions\Parent\GetBillAction;
+use App\Actions\Parent\GetPreOrderReportAction;
 use App\Actions\Parent\GetStatementAction;
 use App\Actions\Parent\ListBillsAction;
 use App\Actions\Parent\ListStudentsAction;
@@ -47,10 +48,8 @@ use Dedoc\Scramble\Attributes\Group;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\ValidationException;
-use Laravel\Sanctum\PersonalAccessToken;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
@@ -111,6 +110,8 @@ class ParentPortalController extends Controller
      * for staff, and the parent gets the link once they approve. A signed-in parent
      * registering under their own mobile is approved at once (no email needed);
      * `existing_parent` = the mobile belongs to another parent, so the office checks.
+     * A signed-in parent may leave `parent` out (the portal's Add a child form): their
+     * own record is used.
      */
     public function register(StoreRegistrationRequest $request, RegistrationCreateAction $action): JsonResponse
     {
@@ -119,7 +120,7 @@ class ParentPortalController extends Controller
             return $this->sendSuccess(null, 'Registration received');
         }
 
-        $response = $action->execute($request->validated(), $this->signedInParent()?->id);
+        $response = $action->execute($request->registration(), $request->signedInParent()?->id);
 
         if (! $response['success']) {
             Log::error('Public student registration failed', ['error' => $response['message']]);
@@ -332,6 +333,31 @@ class ParentPortalController extends Controller
             return $this->sendNotFoundError('Bill not found');
         } catch (\Throwable $e) {
             return $this->failure($e, 'We could not load this bill. Please try again.');
+        }
+    }
+
+    /**
+     * Pre-order report.
+     *
+     * The child's paid pre-order days in a month (`month=YYYY-MM`, default this
+     * month), oldest first, each with its meals and bill; `items` adds the meals
+     * up, and `days_count` / `items_count` / `total` are the month's totals.
+     * A cancelled (refunded) order is not listed.
+     */
+    public function preOrderReport(PeriodRequest $request, int $account): JsonResponse
+    {
+        try {
+            $student = (new FindStudentAction())->execute($this->guardian($request), $account);
+            [$from, $to] = $request->period();
+
+            return $this->sendSuccess([
+                ...(new GetPreOrderReportAction())->execute($student->id, $from, $to),
+                'period' => ['from' => $from, 'to' => $to],
+            ], 'Pre-order report retrieved successfully');
+        } catch (NotFoundHttpException) {
+            return $this->sendNotFoundError('Student not found');
+        } catch (\Throwable $e) {
+            return $this->failure($e, 'We could not load the pre-order report. Please try again.');
         }
     }
 
@@ -579,20 +605,5 @@ class ParentPortalController extends Controller
         report($e);
 
         return $this->sendServerError($message);
-    }
-
-    /**
-     * The parent signed in to the portal, when a public route is called with their
-     * token. Same test as AuthenticateParent: a real personal access token owned by
-     * an active parent, never a staff web session.
-     */
-    private function signedInParent(): ?Guardian
-    {
-        $guardian = Auth::guard('parent')->user();
-
-        // @phpstan-ignore instanceof.alwaysTrue (see AuthenticateParent)
-        return $guardian instanceof Guardian && $guardian->currentAccessToken() instanceof PersonalAccessToken && $guardian->isActive()
-            ? $guardian
-            : null;
     }
 }

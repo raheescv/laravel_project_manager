@@ -9,9 +9,12 @@ import ChildSwitcher from '@/components/ChildSwitcher.vue'
 import LoadError from '@/components/LoadError.vue'
 import MealCalendar from '@/components/MealCalendar.vue'
 import { refreshChild } from '@/children'
+import { session } from '@/session'
 import { toast } from '@/toast'
+import { preOrderNotice } from '@/tours'
 import { dateTile, dayName, firstName, isToday, money, time, weekdaysLabel } from '@/utils/format'
 import { flattenMenu, isoWeekday, servedOn } from '@/utils/meals'
+import { autoStartTour, words } from '@/utils/tour'
 import { bigScreen, desktop } from '@/utils/viewport'
 
 /**
@@ -30,10 +33,32 @@ const error = ref('')
 
 const first = computed(() => firstName(student.value?.name))
 /** "Orders for a day close at 6:00 PM the day before. Balance today: …" — the rule is worded by the API. */
-const cutoffNote = computed(() => {
-  const rule = schedule.value?.cutoff_label || `${time(schedule.value?.days[0]?.deadline) || schedule.value?.cutoff} that day`
-  return `Orders for a day close at ${rule}. Balance today: ${money(student.value?.balance)}.`
-})
+const closesRule = computed(() => schedule.value?.cutoff_label || `${time(schedule.value?.days[0]?.deadline) || schedule.value?.cutoff} that day`)
+const cutoffNote = computed(() => `Orders for a day close at ${closesRule.value}. Balance today: ${money(student.value?.balance)}.`)
+
+/* ---- "Before you order": shown once per parent on this device ---- */
+const noticeKey = () => `pp.preOrderNotice.v1.${session.parent?.id ?? 'guest'}`
+const noticeOpen = ref(false)
+const noticeContext = computed(() => ({ closes: closesRule.value, first: first.value || 'your child' }))
+
+function noticeSeen() {
+  try {
+    return localStorage.getItem(noticeKey()) === '1'
+  } catch {
+    return false
+  }
+}
+
+function closeNotice() {
+  noticeOpen.value = false
+  try {
+    localStorage.setItem(noticeKey(), '1')
+  } catch {
+    // Storage blocked: the notice may show again next visit, which is harmless.
+  }
+  // The page's first-visit tour waits while the notice is open; play it now.
+  autoStartTour(route)
+}
 function mealName(order) {
   const names = (order?.items || []).map((item) => (item.quantity > 1 ? `${item.quantity} × ${item.name}` : item.name))
   if (names.length > 2) return `${names.slice(0, 2).join(', ')} +${names.length - 2} more`
@@ -47,6 +72,7 @@ async function load() {
     ;[student.value, schedule.value, meals.value] = [s, sch, flattenMenu(menu)]
     refreshChild(s)
     status.value = 'ready'
+    if (sch?.enabled && !noticeSeen()) noticeOpen.value = true
   } catch (e) {
     error.value = e.status === 404 ? "This child isn't linked to your login." : e.message
     status.value = 'error'
@@ -293,6 +319,23 @@ onMounted(load)
     </section>
   </main>
 
+  <BottomSheet :open="noticeOpen" :label="preOrderNotice.title" @close="closeNotice">
+    <div class="pp-sheet__grabber"></div>
+    <div class="pp-lede pp-lede--sheet">
+      <div class="pp-hero-icon pp-hero-icon--warn"><i class="fa fa-exclamation"></i></div>
+      <h2>{{ preOrderNotice.title }}</h2>
+    </div>
+    <ul class="pp-notice">
+      <li v-for="point in preOrderNotice.points" :key="point.icon">
+        <span class="pp-row__icon pp-row__icon--accent"><i class="fa" :class="point.icon"></i></span>
+        <span>{{ words(point.text, noticeContext) }}</span>
+      </li>
+    </ul>
+    <div class="pp-sheet__actions">
+      <button class="pp-btn pp-btn--primary" type="button" @click="closeNotice">{{ preOrderNotice.button }}</button>
+    </div>
+  </BottomSheet>
+
   <BottomSheet :open="Boolean(cancelling)" label="Cancel order" @close="cancelling = null">
     <div class="pp-sheet__grabber"></div>
     <div class="pp-sheet__bar">
@@ -303,6 +346,7 @@ onMounted(load)
       <div class="pp-hero-icon pp-hero-icon--neg"><i class="fa fa-undo"></i></div>
       <h2>Cancel {{ isToday(cancelling.date) ? "today's" : `${dayName(cancelling.date)}'s` }} order?</h2>
       <p>{{ mealName(cancelling.order) }}. {{ money(cancelling.order.total) }} goes back on {{ first }}'s card, and nothing is ordered that day.</p>
+      <p class="pp-refund-note"><i class="fa fa-info-circle"></i> Refunds go only to {{ first }}'s wallet (the card balance), never to a bank card.</p>
     </div>
     <div v-if="cancelError" class="pp-alert" role="alert">
       <i class="fa fa-exclamation-circle"></i><span class="pp-alert__main">{{ cancelError }}</span>

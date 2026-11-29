@@ -571,6 +571,35 @@ it('does not let another parent\'s sign-in approve children under someone else\'
     expect($owner->fresh()->pendingStudents()->count())->toBe(2);
 });
 
+it('adds a child from inside the portal using the signed-in parent\'s own details', function (): void {
+    Mail::fake();
+    approveAutomatically($this->world);
+    $parent = Guardian::create(['name' => 'Real Parent', 'mobile' => '55123344', 'email' => 'real@example.com', 'password' => 'secret-password', 'status' => 'active']);
+    $payload = registrationPayload();
+    unset($payload['parent']);
+    $payload['students'] = [$payload['students'][0]];
+
+    $this->withToken(StudentWorld::parentToken($parent))
+        ->postJson($this->storeUrl, $payload)
+        ->assertCreated()
+        ->assertJsonPath('data.approved', true)
+        ->assertJsonPath('data.existing_parent', false);
+
+    expect($parent->fresh()->students()->count())->toBe(1)
+        ->and(Guardian::count())->toBe(1)
+        ->and($parent->fresh()->name)->toBe('Real Parent');
+    Mail::assertNothingSent();
+});
+
+it('still needs the parent details from a guest', function (): void {
+    $payload = registrationPayload();
+    unset($payload['parent']);
+
+    $this->postJson($this->storeUrl, $payload)->assertUnprocessable()->assertJsonValidationErrors(['parent']);
+
+    expect(StudentDetail::count())->toBe(0);
+});
+
 it('offers only the branches on the showcase as schools', function (): void {
     $this->lusail->update(['exclude_from_showcase' => true]);
 

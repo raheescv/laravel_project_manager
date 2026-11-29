@@ -10,6 +10,7 @@ import ChildCard from '@/components/ChildCard.vue'
 import LoadError from '@/components/LoadError.vue'
 import StudentAvatar from '@/components/StudentAvatar.vue'
 import { children, loadChildren } from '@/children'
+import { school } from '@/school'
 import { session } from '@/session'
 import { tourLabels } from '@/tours'
 import { signOut } from '@/utils/account'
@@ -130,10 +131,14 @@ onMounted(() => {
       <section v-else-if="students.length" class="pp-wallet-stack" data-tour="cards" aria-label="Your children">
         <ChildCard v-for="student in students" :key="student.account_id" :student="student" :to="{ name: 'student', params: { id: student.account_id } }" />
       </section>
+      <RouterLink v-if="!loading && students.length && school.registrationOpen" class="pp-add-link pp-add-link--stack" :to="{ name: 'student-new' }"><i class="fa fa-plus" aria-hidden="true"></i>Add a child</RouterLink>
     </template>
 
     <section v-else-if="students.length" class="pp-panel" data-tour="children" aria-label="Your children">
-      <h2 class="pp-panel__head pp-panel__title">Children</h2>
+      <div class="pp-panel__head">
+        <h2 class="pp-panel__title">Children</h2>
+        <RouterLink v-if="school.registrationOpen" class="pp-btn pp-btn--tinted pp-btn--sm pp-panel__action" :to="{ name: 'student-new' }"><i class="fa fa-plus" aria-hidden="true"></i>Add a child</RouterLink>
+      </div>
       <div class="pp-group__body">
         <div v-for="student in students" :key="student.account_id" class="pp-row pp-kid-row">
           <StudentAvatar :name="student.name" :image="student.image_url" />
@@ -155,7 +160,8 @@ onMounted(() => {
     <div v-if="!loading && !students.length" class="pp-lede pp-lede--empty">
       <div class="pp-hero-icon"><i class="fa fa-users"></i></div>
       <h2>No children linked yet</h2>
-      <p>The school hasn't linked a child to your login. Please contact the school office.</p>
+      <p>{{ school.registrationOpen ? "Add your child's details and the school will link their card to your login." : "The school hasn't linked a child to your login. Please contact the school office." }}</p>
+      <RouterLink v-if="school.registrationOpen" class="pp-btn pp-btn--primary pp-btn--auto" :to="{ name: 'student-new' }"><i class="fa fa-user-plus" aria-hidden="true"></i>Add a child</RouterLink>
     </div>
 
     <p v-if="!desktop && students.length" class="pp-hint">Balances change each time your child pays at the canteen.</p>

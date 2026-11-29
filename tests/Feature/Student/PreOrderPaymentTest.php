@@ -294,3 +294,45 @@ it('prints each branch on its own, or one branch on request', function (): void 
         ->and($html)->toContain('Lusail Child')->toContain('AIA-LUSAIL')
         ->not->toContain($this->student->name);
 });
+
+it('reports the month\'s paid pre-orders to the parent, leaving out a cancelled day', function (): void {
+    StudentWorld::topUp($this->world, $this->student, 100);
+    payDay($this, '2026-09-22', 3)->assertOk();
+    payDay($this, '2026-09-24', 1)->assertOk();
+    payDay($this, '2026-09-23', 2)->assertOk();
+    app('auth')->forgetGuards();
+    $this->withToken($this->token)->deleteJson($this->world->url("/api/v1/parent/students/{$this->student->id}/pre-orders/days/2026-09-23"))->assertOk();
+    app('auth')->forgetGuards();
+
+    $response = $this->withToken($this->token)
+        ->getJson($this->world->url("/api/v1/parent/students/{$this->student->id}/pre-order-report?month=2026-09"))
+        ->assertOk()
+        ->assertJsonPath('data.days_count', 2)
+        ->assertJsonPath('data.total', 20)
+        ->assertJsonPath('data.items_count', 4)
+        ->assertJsonPath('data.items.0.name', $this->world->product->name)
+        ->assertJsonPath('data.items.0.amount', 20)
+        ->assertJsonPath('data.period.from', '2026-09-01');
+
+    expect(collect($response->json('data.days'))->pluck('date')->all())->toBe(['2026-09-22', '2026-09-24'])
+        ->and($response->json('data.days.0.items.0.quantity'))->toEqual(3)
+        ->and($response->json('data.days.0.sale_id'))->toBe(Sale::where('date', '2026-09-22')->where('status', 'completed')->value('id'));
+
+    app('auth')->forgetGuards();
+    $this->withToken($this->token)
+        ->getJson($this->world->url("/api/v1/parent/students/{$this->student->id}/pre-order-report?month=2026-08"))
+        ->assertOk()
+        ->assertJsonPath('data.days_count', 0)
+        ->assertJsonPath('data.total', 0);
+});
+
+it('does not show another family\'s pre-order report', function (): void {
+    $other = StudentWorld::enrol($this->world, [
+        'name' => 'Other Child', 'card_uid' => '04:ff:00:11',
+        'guardians' => [['name' => 'Other Parent', 'mobile' => '66001122', 'relation' => 'mother']],
+    ]);
+
+    $this->withToken($this->token)
+        ->getJson($this->world->url("/api/v1/parent/students/{$other->id}/pre-order-report"))
+        ->assertNotFound();
+});

@@ -23,6 +23,41 @@ const help = {
   text: 'Tap the question mark at the top whenever you want to see these tips again.',
 }
 
+/**
+ * The one-time "Before you order" notice on the Meals page (PreOrdersView), shown
+ * the first time a parent opens it. `closes` = when a day's orders close, as the
+ * school set it (e.g. "6:00 PM the day before"); `first` = the child's first name.
+ */
+/**
+ * The day page's "ordering has closed" message, shown when a day's orders close
+ * (or are already closed) and its order is not paid. `day` = "Monday" / "today",
+ * `closed` = "on Sunday at 5:00 PM" / "at 7:30 AM", `first` = the child's first name.
+ * `none`: nothing was ordered; `unpaid`: an order was there but the parent did not pay it in time.
+ */
+export const preOrderClosed = {
+  none: {
+    title: ({ Day }) => `Ordering for ${Day} is closed`,
+    text: ({ first }) => `You can still order ${first}’s meals for the coming days.`,
+  },
+  unpaid: {
+    title: ({ Day }) => `Ordering for ${Day} is closed`,
+    text: ({ first }) => `This order wasn’t paid in time, so it has been cancelled. No money was taken from ${first}’s card. You can still order for the coming days.`,
+  },
+  button: 'Order for another day',
+  close: 'OK',
+}
+
+export const preOrderNotice = {
+  title: 'Before you order',
+  points: [
+    { icon: 'fa-clock-o', text: ({ closes }) => `Orders for a day close at ${closes}. After that, that day can’t be ordered.` },
+    { icon: 'fa-credit-card', text: ({ first }) => `You pay when you order, from ${first}’s card or by bank card.` },
+    { icon: 'fa-ban', text: () => 'You can change or cancel an order only until that day’s orders close. After that it can’t be cancelled and the meal is served.' },
+    { icon: 'fa-undo', text: ({ first }) => `The money for a cancelled order is refunded only to ${first}’s wallet (the card balance), even if you paid by bank card. It is never sent back to your bank card.` },
+  ],
+  button: 'Got it',
+}
+
 export const tours = {
   home: [
     {
@@ -88,10 +123,16 @@ export const tours = {
       text: 'Money added and money spent, month by month — like a bank statement for the card.',
     },
     {
+      target: 'pre-order-report',
+      only: 'phone',
+      title: 'Pre-order summary',
+      text: 'The meals ordered ahead each month, how many of each, and what they cost.',
+    },
+    {
       target: 'activity-tabs',
       only: 'desktop',
-      title: 'Bills and statement',
-      text: '“Bills” lists every purchase with its receipt. “Statement” shows money added and spent, month by month.',
+      title: 'Bills, statement and pre-orders',
+      text: '“Bills” lists every purchase with its receipt. “Statement” shows money added and spent, month by month. “Pre-orders” shows today’s and the coming meals ordered ahead, and adds up each month.',
     },
     {
       target: 'month',
@@ -135,6 +176,13 @@ export const tours = {
       text: ({ first }) => `Order ${first}’s meals before the day. The meal is paid when you order it, and ready for your child at the canteen.`,
     },
     {
+      target: null,
+      icon: 'fa-exclamation-circle',
+      title: 'Order and cancel in time',
+      text: ({ first }) =>
+        `Each day closes at the time shown on this page. You can change or cancel an order until then; after that it can’t be cancelled and the meal is served. A cancelled order’s money is refunded only to ${first}’s wallet (the card balance), never to your bank card.`,
+    },
+    {
       target: 'kid-switch',
       title: 'More than one child?',
       text: 'Tap a name here to order for another child.',
@@ -157,11 +205,16 @@ export const tours = {
     {
       target: 'paid',
       title: 'Paid orders',
-      text: 'Changed your mind? Cancel before the day closes and the money goes back on the card.',
+      text: 'Changed your mind? Cancel before the day closes. The money is refunded only to the wallet (the card balance), not to your bank card.',
     },
   ],
 
   'pre-order-day': [
+    {
+      target: 'kid-switch',
+      title: 'Ordering for',
+      text: ({ first }) => `This order is for ${first}. Tap another name to order for a different child.`,
+    },
     {
       target: 'meals',
       title: 'Choose the meals',
@@ -183,9 +236,19 @@ export const tours = {
       text: ({ first }) =>
         `Once you’ve added meals, choose how to pay — from ${first}’s card or by bank card — then press Pay. “Save” keeps the order without paying for now.`,
     },
+    {
+      target: 'cancel-order',
+      title: 'Cancel the order',
+      text: 'Changed your mind? Cancel before the day closes. A paid order’s money is refunded only to the wallet (the card balance), not to your bank card.',
+    },
   ],
 
   'pre-order-weekly': [
+    {
+      target: 'kid-switch',
+      title: 'Ordering for',
+      text: ({ first }) => `This order is for ${first}. Tap another name to order for a different child.`,
+    },
     {
       target: 'meals',
       title: 'Choose the meals',
@@ -241,6 +304,24 @@ export const tours = {
       target: 'activity-list',
       title: 'Money in and out',
       text: 'Money added to the card shows in green with a +, money spent at the canteen with a −. The balance after each line is on the right.',
+    },
+  ],
+
+  'student-pre-order-report': [
+    {
+      target: 'kid-switch',
+      title: 'Choose the child',
+      text: 'Tap a name to see another child’s pre-orders.',
+    },
+    {
+      target: 'month',
+      title: 'Pick a month',
+      text: 'Use the arrows to look at an earlier month.',
+    },
+    {
+      target: 'activity-list',
+      title: 'Meals ordered ahead',
+      text: 'The month’s totals, then the next 7 days that are ordered and whether each is paid, then the month’s paid days one by one. Cancelled orders are not counted.',
     },
   ],
 

@@ -156,7 +156,7 @@ onMounted(loadStudent)
       </div>
     </template>
 
-    <StudentActivity v-if="desktop" :student-id="id" tabs />
+    <StudentActivity v-if="desktop" :student-id="id" tabs :pre-orders="Boolean(student?.pre_orders?.enabled)" />
 
     <section v-else class="pp-group">
       <div class="pp-group__body">
@@ -168,6 +168,11 @@ onMounted(loadStudent)
         <RouterLink class="pp-row pp-row--icon" data-tour="statement" :to="{ name: 'student-statement', params: { id } }">
           <span class="pp-row__icon pp-row__icon--pos"><i class="fa fa-list-alt"></i></span>
           <span class="pp-row__main"><span class="pp-row__title">Statement</span><span class="pp-row__sub">Top-ups, purchases and refunds, month by month</span></span>
+          <i class="fa fa-angle-right pp-chev"></i>
+        </RouterLink>
+        <RouterLink v-if="student?.pre_orders?.enabled" class="pp-row pp-row--icon" data-tour="pre-order-report" :to="{ name: 'student-pre-order-report', params: { id } }">
+          <span class="pp-row__icon pp-row__icon--warn"><i class="fa fa-cutlery"></i></span>
+          <span class="pp-row__main"><span class="pp-row__title">Pre-order summary</span><span class="pp-row__sub">Meals ordered ahead and what they cost, month by month</span></span>
           <i class="fa fa-angle-right pp-chev"></i>
         </RouterLink>
       </div>

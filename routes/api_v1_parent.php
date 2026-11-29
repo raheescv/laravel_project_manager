@@ -62,6 +62,7 @@ Route::prefix('v1/parent')
                 Route::get('bills', 'bills')->name('bills');
                 Route::get('bills/{sale}', 'bill')->whereNumber('sale')->name('bill');
                 Route::get('statement', 'statement')->name('statement');
+                Route::get('pre-order-report', 'preOrderReport')->name('pre-order-report');
                 Route::post('card/block', 'blockCard')->middleware('throttle:10,1')->name('card.block');
                 Route::post('topups', 'startTopup')->middleware('throttle:10,1')->name('topups.store');
             });

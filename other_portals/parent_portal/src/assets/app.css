@@ -145,6 +145,10 @@ input:focus-visible{outline:none}
 .pp-largetitle{padding:4px 20px 18px}
 .pp-largetitle h1{font-size:34px; font-weight:800; line-height:1.05; letter-spacing:-.035em}
 .pp-largetitle p{margin-top:4px; font-size:15px; color:var(--ink-2)}
+/* A title with one action beside it (e.g. Cancel order on a pre-order day). */
+.pp-largetitle--action{display:flex; align-items:flex-start; justify-content:space-between; gap:12px}
+.pp-largetitle__text{min-width:0}
+.pp-largetitle__btn{flex:none; margin-top:6px; white-space:nowrap}
 .pp-lede{padding:0 28px 26px; text-align:center}
 .pp-lede :is(h1,h2){font-size:30px; font-weight:800; line-height:1.06; letter-spacing:-.032em}
 .pp-lede p{margin-top:8px; font-size:16px; line-height:1.45; color:var(--ink-2)}
@@ -372,7 +376,7 @@ a.pp-child-card.is-selected .pp-card__open{animation:none}
 .pp-spend small{display:block; margin-top:1px; font-size:13px; color:var(--ink-2)}
 
 /* Segmented control + month picker */
-.pp-seg{display:grid; grid-template-columns:1fr 1fr; gap:2px; margin:0 16px; padding:2px; border-radius:11px; background:var(--fill)}
+.pp-seg{display:grid; grid-auto-columns:minmax(0,1fr); grid-auto-flow:column; gap:2px; margin:0 16px; padding:2px; border-radius:11px; background:var(--fill)}
 .pp-seg__tab{min-height:40px; border:0; border-radius:9px; background:none; color:var(--ink); font-size:15px; font-weight:600; transition:background-color .2s,box-shadow .2s}
 .pp-seg__tab[aria-selected="true"]{background:var(--surface); box-shadow:0 3px 8px rgba(0,0,0,.12),0 3px 1px rgba(0,0,0,.04)}
 .pp-month{display:flex; align-items:center; justify-content:space-between; margin:8px 10px 6px}
@@ -641,7 +645,8 @@ a.pp-child-card.is-selected .pp-card__open{animation:none}
 .pp-inline-actions{display:grid; gap:4px; padding:0 16px 26px}
 .pp-link.pp-text-neg{color:var(--neg)}
 .pp-week-menu .pp-row__sub{white-space:normal}
-@media (prefers-color-scheme:dark){ .pp-thumb{background-color:var(--surface-2)} }
+@media (prefers-color-scheme:dark){ :root:not([data-theme="light"]) .pp-thumb{background-color:var(--surface-2)} }
+:root[data-theme="dark"] .pp-thumb{background-color:var(--surface-2)}
 
 /* Loading skeletons */
 .pp-skel{position:relative; overflow:hidden; border-radius:10px; background:var(--fill)}
@@ -671,11 +676,15 @@ a.pp-child-card.is-selected .pp-card__open{animation:none}
 }
 
 /* ---- Dark mode details ---- */
+/* Follows the device only when the parent hasn't picked a theme; data-theme on <html> wins both ways. */
 @media (prefers-color-scheme:dark){
-  .pp-seg__tab[aria-selected="true"]{background:#5A5A5F}
-  .pp-date{background:var(--surface-2)}
-  .pp-paidby{background:var(--surface-2)}
+  :root:not([data-theme="light"]) .pp-seg__tab[aria-selected="true"]{background:#5A5A5F}
+  :root:not([data-theme="light"]) .pp-date{background:var(--surface-2)}
+  :root:not([data-theme="light"]) .pp-paidby{background:var(--surface-2)}
 }
+:root[data-theme="dark"] .pp-seg__tab[aria-selected="true"]{background:#5A5A5F}
+:root[data-theme="dark"] .pp-date{background:var(--surface-2)}
+:root[data-theme="dark"] .pp-paidby{background:var(--surface-2)}
 
 /* ---- Profile ---- */
 .pp-profile{display:flex; flex-direction:column; align-items:center; padding:8px 24px 26px; text-align:center}
@@ -946,6 +955,7 @@ dl.pp-group__body dd.pp-text-muted{font-weight:500}
   .pp-activity{grid-area:activity; overflow:hidden; border-radius:16px; background:var(--surface); box-shadow:0 0 0 1px var(--line)}
   .pp-activity__head{display:flex; align-items:center; gap:12px; min-height:60px; padding:10px 12px 10px 16px; border-bottom:1px solid var(--line)}
   .pp-activity__head .pp-seg{width:240px; margin:0}
+  .pp-activity__head .pp-seg--3{width:360px}
   .pp-activity__head .pp-seg__tab{min-height:36px; font-size:14px}
   .pp-activity__head .pp-month{margin:0 0 0 auto}
   .pp-activity__head .pp-month__label{min-width:150px; font-size:15px; text-align:center}
@@ -1084,6 +1094,7 @@ dl.pp-group__body dd.pp-text-muted{font-weight:500}
 .pp-order-actions{grid-column:1 / -1; display:flex; gap:8px; min-width:0}
 .pp-order-actions .pp-btn{flex:1 1 auto; min-width:0}
 .pp-order-actions .pp-order-actions__save{flex:0 0 auto; width:auto; padding:0 22px}
+.pp-order-actions .pp-btn{white-space:nowrap}
 /* Child switcher: who the page is for; tap another child to switch. */
 .pp-kidswitch{display:flex; flex-direction:column; gap:7px; padding:2px 0 16px}
 .pp-kidswitch__label{padding:0 20px; color:var(--ink-3); font:500 10.5px var(--mono); letter-spacing:.16em; text-transform:uppercase}
@@ -1331,3 +1342,46 @@ html.pp-touring{overflow:hidden}
   .pp-tour__spot,.pp-tour__dot{transition:none}
   .pp-tour__card{animation:none}
 }
+
+/* ---- Add a child (views/AddStudentView.vue) ---- */
+.pp-add .pp-group--form .pp-group__foot{padding:6px 2px 0}
+.pp-add__grid{grid-template-columns:minmax(0,1fr)}
+.pp-add__field{min-width:0}
+.pp-add__chips{display:grid; grid-template-columns:repeat(auto-fill,minmax(64px,1fr)); gap:8px}
+.pp-add__chips--wide{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}
+.pp-add__chips .pp-chip{min-height:46px; padding:0 10px; font-size:15px}
+.pp-add__done{display:grid; justify-items:center; gap:12px; padding:0 16px 24px}
+.pp-add__done .pp-btn{max-width:360px}
+@media (min-width:600px){
+  .pp-add__grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+/* "Add a child": a dashed slot under the children's cards. */
+.pp-add-link{display:flex; align-items:center; justify-content:center; gap:8px; min-height:52px; margin-top:12px; border:1.5px dashed var(--line); border-radius:var(--radius-control); color:var(--accent-ink); font-size:15px; font-weight:650; text-decoration:none; transition:background-color .15s,border-color .15s}
+.pp-add-link:hover{border-color:var(--accent); background:var(--accent-soft)}
+.pp-add-link--stack{margin:4px 16px 0}
+.pp-panel__head .pp-panel__action{margin-left:auto}
+.pp-panel__head .pp-panel__action .fa{font-size:13px}
+
+/* ---- Pre-order report (StudentActivity, "Pre-orders") ---- */
+.pp-preorder-report{display:grid; gap:18px}
+.pp-report-stats{display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; margin:0 16px}
+.pp-report-stats > div{min-width:0; padding:12px 14px; border-radius:var(--radius-control); background:var(--surface); box-shadow:0 0 0 1px var(--line)}
+.pp-report-stats small{display:block; font:500 10.5px/1 var(--mono); letter-spacing:.14em; text-transform:uppercase; color:var(--ink-2)}
+.pp-report-stats b{display:block; margin-top:8px; overflow:hidden; color:var(--ink); font-size:20px; font-weight:750; font-variant-numeric:tabular-nums; white-space:nowrap; text-overflow:ellipsis}
+@media (max-width:370px){ .pp-report-stats b{font-size:17px} }
+.pp-date--today{background:var(--accent); color:var(--on-accent)}
+.pp-date--today small{color:inherit; opacity:.85}
+.pp-upcoming__money{display:flex; flex-direction:column; align-items:flex-end; gap:4px}
+.pp-upcoming__money .pp-tag{height:20px; padding:0 7px; font-size:11.5px}
+/* Desktop: inside the activity panel, whose lists run edge to edge. */
+@media (min-width:1024px){
+  .pp-detail .pp-activity .pp-preorder-report{gap:0; padding-top:16px}
+  .pp-detail .pp-activity .pp-report-stats{margin:0 20px 4px}
+  .pp-detail .pp-activity .pp-preorder-report .pp-group__head{padding:18px 20px 8px}
+}
+
+/* "Before you order": the one-time notice on the Meals page. */
+.pp-notice{display:grid; gap:14px; margin:0; padding:4px 20px 18px; list-style:none}
+.pp-notice li{display:flex; align-items:flex-start; gap:12px; color:var(--ink); font-size:15px; line-height:1.45}
+.pp-notice .pp-row__icon{flex:none}
+.pp-lede .pp-refund-note{margin-top:10px; font-size:13.5px; color:var(--ink-2)}

@@ -49,6 +49,8 @@ export const fetchBill = (id, saleId) => client.get(`/students/${id}/bills/${sal
 
 /** { opening, closing, credit, debit, rows, period } */
 export const fetchStatement = (id, month) => client.get(`/students/${id}/statement`, { params: { month } })
+/** { days: [{ date, source, sale_id, invoice_no, items: [{ name, quantity }], total }], items: [{ name, quantity, amount }], days_count, items_count, total } */
+export const fetchPreOrderReport = (id, month) => client.get(`/students/${id}/pre-order-report`, { params: { month } })
 
 export const blockCard = (id, reason) => client.post(`/students/${id}/card/block`, { reason })
 

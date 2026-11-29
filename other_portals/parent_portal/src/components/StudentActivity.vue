@@ -2,25 +2,32 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
-import { fetchBills, fetchStatement } from '@/api/parent'
-import { amount, currentMonth, dateTile, dayMonth, isMonth, money, monthLabel, shiftMonth } from '@/utils/format'
+import { fetchBills, fetchPreOrderReport, fetchPreOrders, fetchStatement } from '@/api/parent'
+import { amount, currentMonth, dateTile, dayMonth, dayName, isMonth, isToday, money, monthLabel, shiftMonth } from '@/utils/format'
 
 /**
- * A child's bills or card statement, month by month. With `tabs` it switches
- * between the two in place (desktop child page); without, it shows only `view`
- * (the Bills and Statement pages). Tab and month live in the URL, so coming back
+ * A child's bills, card statement or pre-order report, month by month. With `tabs`
+ * it switches between them in place (desktop child page; `preOrders` adds the
+ * pre-order tab); without, it shows only `view` (their own pages). Tab and month live in the URL, so coming back
  * from a bill lands on the same list.
  */
 const props = defineProps({
   studentId: { type: Number, required: true },
   view: { type: String, default: 'bills' },
   tabs: { type: Boolean, default: false },
+  preOrders: { type: Boolean, default: false },
 })
+
+const TABS = ['bills', 'statement', 'pre-orders']
 
 const route = useRoute()
 const router = useRouter()
 
-const tab = computed(() => (props.tabs ? (route.query.tab === 'statement' ? 'statement' : 'bills') : props.view))
+const tab = computed(() => {
+  if (!props.tabs) return props.view
+  const wanted = TABS.includes(route.query.tab) ? route.query.tab : 'bills'
+  return wanted === 'pre-orders' && !props.preOrders ? 'bills' : wanted
+})
 const month = computed(() => (isMonth(route.query.month) && route.query.month <= currentMonth() ? route.query.month : currentMonth()))
 const isCurrentMonth = computed(() => month.value >= currentMonth())
 
@@ -86,9 +93,65 @@ const statementIcon = (row) =>
     return: { icon: 'fa-undo', tone: 'warn' },
   })[row.kind] || { icon: row.amount > 0 ? 'fa-plus' : 'fa-minus', tone: 'muted' }
 
+/* ---- Pre-order report ---- */
+const report = ref(null)
+/** Today and the next 6 days that have an order (paid or not), from the Meals schedule. */
+const upcoming = ref([])
+const reportLoading = ref(false)
+const reportError = ref('')
+
+/** The coming week only, as on the Meals page. */
+const UPCOMING_DAYS = 7
+const localDate = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+
+/** What a coming day's order is waiting on, in the Meals page's words. */
+function upcomingStatus(day) {
+  if (day.paid) return { tag: ['pos', 'Paid'], note: day.source === 'weekly' ? 'Weekly order' : 'This day only' }
+  if (day.source === 'weekly' && !day.locked) return { tag: ['accent', 'Weekly'], note: 'Paid from the card when orders close' }
+  if (day.locked) return { tag: ['neg', 'Not paid'], note: 'Not enough on the card' }
+  return { tag: ['warn', 'Not paid'], note: 'Waiting for payment' }
+}
+const upcomingTotal = computed(() => upcoming.value.reduce((sum, day) => sum + Number(day.order.total || 0), 0))
+/** The month's paid days, day by day; in this month only those before today (today on is under Upcoming). */
+const paidDays = computed(() => {
+  const days = report.value?.days || []
+  return isCurrentMonth.value ? days.filter((day) => day.date < localDate()) : days
+})
+
+async function loadUpcoming() {
+  try {
+    const schedule = await fetchPreOrders(props.studentId, UPCOMING_DAYS)
+    const end = new Date()
+    end.setDate(end.getDate() + UPCOMING_DAYS)
+    const [from, to] = [localDate(), localDate(end)]
+    return schedule?.enabled ? (schedule.days || []).filter((day) => day.date >= from && day.date < to && day.order && day.source !== 'skipped') : []
+  } catch {
+    // The month's paid days still show; only the coming week is missing.
+    return []
+  }
+}
+
+async function loadReport() {
+  reportLoading.value = true
+  reportError.value = ''
+  const forMonth = month.value
+  try {
+    const [result, ahead] = await Promise.all([fetchPreOrderReport(props.studentId, forMonth), isCurrentMonth.value ? loadUpcoming() : []])
+    if (forMonth === month.value) [report.value, upcoming.value] = [result, ahead]
+  } catch (e) {
+    reportError.value = e.message
+  } finally {
+    reportLoading.value = false
+  }
+}
+
+const count = (value) => Number(value).toLocaleString(undefined, { maximumFractionDigits: 2 })
+const dayItems = (day) => day.items.map((item) => (item.quantity > 1 ? `${count(item.quantity)} × ${item.name}` : item.name)).join(', ') || 'Meal'
+
 function loadTab() {
   if (tab.value === 'bills') loadBills()
-  else loadStatement()
+  else if (tab.value === 'statement') loadStatement()
+  else loadReport()
 }
 
 watch([tab, month], loadTab)
@@ -98,9 +161,10 @@ onMounted(loadTab)
 <template>
   <section class="pp-activity">
     <div class="pp-activity__head">
-      <div v-if="tabs" class="pp-seg" data-tour="activity-tabs" role="tablist" aria-label="Bills or statement">
+      <div v-if="tabs" class="pp-seg" :class="{ 'pp-seg--3': preOrders }" data-tour="activity-tabs" role="tablist" aria-label="Bills, statement or pre-orders">
         <button class="pp-seg__tab" type="button" role="tab" :aria-selected="tab === 'bills'" @click="setQuery({ tab: 'bills' })">Bills</button>
         <button class="pp-seg__tab" type="button" role="tab" :aria-selected="tab === 'statement'" @click="setQuery({ tab: 'statement' })">Statement</button>
+        <button v-if="preOrders" class="pp-seg__tab" type="button" role="tab" :aria-selected="tab === 'pre-orders'" @click="setQuery({ tab: 'pre-orders' })">Pre-orders</button>
       </div>
       <div class="pp-month" data-tour="month">
         <button class="pp-month__btn" type="button" aria-label="Previous month" @click="setQuery({ month: shiftMonth(month, -1) })">
@@ -159,7 +223,7 @@ onMounted(loadTab)
     </div>
 
     <!-- Statement -->
-    <div v-else class="pp-group" data-tour="activity-list" role="tabpanel" :class="{ 'is-loading': statementLoading && statement }">
+    <div v-else-if="tab === 'statement'" class="pp-group" data-tour="activity-list" role="tabpanel" :class="{ 'is-loading': statementLoading && statement }">
       <div class="pp-group__body">
         <template v-if="statementLoading && !statement">
           <div v-for="n in 3" :key="n" class="pp-row pp-row--icon" aria-hidden="true">
@@ -209,6 +273,67 @@ onMounted(loadTab)
       <p v-if="statement?.rows.length" class="pp-group__foot">
         {{ money(statement.added) }} added · {{ money(statement.spent) }} spent in {{ monthLabel(month).split(' ')[0] }}
       </p>
+    </div>
+
+    <!-- Pre-order report -->
+    <div v-else class="pp-preorder-report" data-tour="activity-list" role="tabpanel" :class="{ 'is-loading': reportLoading && report }">
+      <div v-if="reportLoading && !report" class="pp-group">
+        <div class="pp-group__body">
+          <div v-for="n in 3" :key="n" class="pp-row pp-row--icon" aria-hidden="true">
+            <span class="pp-skel" style="width: 44px; height: 44px"></span>
+            <span class="pp-row__main"><span class="pp-skel pp-skel--line" style="width: 40%"></span><span class="pp-skel pp-skel--line" style="width: 65%"></span></span>
+          </div>
+        </div>
+      </div>
+      <div v-else-if="reportError && !report" class="pp-group">
+        <div class="pp-group__body">
+          <button class="pp-row pp-row--empty" type="button" @click="loadReport">{{ reportError }} Tap to try again.</button>
+        </div>
+      </div>
+      <template v-else-if="report">
+        <div class="pp-report-stats">
+          <div><small>Days</small><b>{{ report.days_count }}</b></div>
+          <div><small>Meals</small><b>{{ count(report.items_count) }}</b></div>
+          <div><small>Spent</small><b>{{ money(report.total) }}</b></div>
+        </div>
+
+        <section v-if="isCurrentMonth" class="pp-group">
+          <h3 class="pp-group__head">Upcoming · next 7 days<span v-if="upcoming.length">{{ money(upcomingTotal) }}</span></h3>
+          <div class="pp-group__body">
+            <div v-if="!upcoming.length" class="pp-row pp-row--empty">Nothing ordered for the coming week</div>
+            <RouterLink v-for="day in upcoming" :key="day.date" class="pp-row pp-bill-row" :to="{ name: 'pre-order-day', params: { id: studentId, date: day.date } }">
+              <span class="pp-date" :class="{ 'pp-date--today': isToday(day.date) }"><small>{{ isToday(day.date) ? 'Today' : dateTile(day.date).month }}</small><b>{{ dateTile(day.date).day }}</b></span>
+              <span class="pp-row__main">
+                <span class="pp-row__title">{{ dayItems(day.order) }}</span>
+                <span class="pp-row__sub">{{ isToday(day.date) ? 'Today' : dayName(day.date) }} · {{ upcomingStatus(day).note }}</span>
+              </span>
+              <span class="pp-row__end">
+                <span class="pp-upcoming__money">
+                  <span class="pp-amt">{{ money(day.order.total) }}</span>
+                  <span class="pp-tag" :class="`pp-tag--${upcomingStatus(day).tag[0]}`">{{ upcomingStatus(day).tag[1] }}</span>
+                </span>
+                <i class="fa fa-angle-right pp-chev"></i>
+              </span>
+            </RouterLink>
+          </div>
+        </section>
+
+        <section class="pp-group">
+          <h3 class="pp-group__head">{{ isCurrentMonth ? 'Earlier this month' : 'Day by day' }}</h3>
+          <div class="pp-group__body">
+            <div v-if="!paidDays.length" class="pp-row pp-row--empty">No paid pre-orders {{ isCurrentMonth ? 'earlier this month' : `in ${monthLabel(month)}` }}</div>
+            <RouterLink v-for="day in paidDays" :key="day.sale_id" class="pp-row pp-bill-row" :to="{ name: 'bill', params: { id: studentId, saleId: day.sale_id } }">
+              <span class="pp-date"><small>{{ dateTile(day.date).month }}</small><b>{{ dateTile(day.date).day }}</b></span>
+              <span class="pp-row__main">
+                <span class="pp-row__title">{{ dayItems(day) }}</span>
+                <span class="pp-row__sub">#{{ day.invoice_no }}{{ day.source === 'weekly' ? ' · Weekly order' : '' }}</span>
+              </span>
+              <span class="pp-row__end"><span class="pp-amt">{{ money(day.total) }}</span><i class="fa fa-angle-right pp-chev"></i></span>
+            </RouterLink>
+          </div>
+          <p v-if="paidDays.length" class="pp-group__foot">The totals count the month's paid orders. A cancelled order isn't listed: its money was refunded to the wallet.</p>
+        </section>
+      </template>
     </div>
   </section>
 </template>
