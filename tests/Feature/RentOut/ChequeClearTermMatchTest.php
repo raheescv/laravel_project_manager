@@ -17,6 +17,7 @@ use App\Models\Tenant;
 use App\Models\User;
 use App\Services\TenantService;
 use Livewire\Livewire;
+use Spatie\Permission\Models\Permission;
 
 /**
  * Clearing a cheque auto-pays a term only when the match is unambiguous.
@@ -138,7 +139,9 @@ it('rolls back the clearance receipt when the edit cheque modal sets it back to 
     (new UpdateStatusAction())->execute($cheque, ['status' => 'cleared', 'payment_method' => $cash->id]);
     $cheque->refresh();
 
-    $lw = Livewire::test(SingleChequeModal::class)
+    auth()->user()->givePermissionTo(Permission::findOrCreate('rent out lease cheque.edit', 'web'));
+
+    Livewire::test(SingleChequeModal::class)
         ->call('openModal', [
             'rent_out_id' => $this->rentOut->id, 'cheque_no' => $cheque->cheque_no, 'bank_name' => $cheque->bank_name,
             'amount' => $cheque->amount, 'date' => $cheque->date->format('Y-m-d'), 'payee_name' => '',
@@ -147,8 +150,6 @@ it('rolls back the clearance receipt when the edit cheque modal sets it back to 
         ->call('save')
         ->assertHasNoErrors()
         ->assertNotDispatched('error');
-    dump($lw->effects['dispatches'] ?? null, $lw->get('editingId'), $lw->get('form'));
-    dump($cheque->fresh()->status, RentOutTransaction::where('model', 'RentOutCheque')->where('model_id', $cheque->id)->count(), $cheque->fresh()->cheque_no);
 
     expect((float) $term->fresh()->paid)->toBe(0.0)
         ->and($cheque->fresh()->status)->toBe(ChequeStatus::Uncleared)
