@@ -4,6 +4,7 @@ namespace App\Livewire\RentOut\Tabs;
 
 use App\Enums\RentOut\AgreementType;
 use App\Helpers\Facades\RentOutTransactionHelper;
+use App\Livewire\RentOut\Concerns\CapturesChequeDetails;
 use App\Models\Account;
 use App\Models\RentOut;
 use App\Models\RentOutTransaction;
@@ -13,6 +14,8 @@ use Livewire\Component;
 
 class ServicePaymentModal extends Component
 {
+    use CapturesChequeDetails;
+
     public ?int $rentOutId = null;
 
     public array $form = [
@@ -20,6 +23,9 @@ class ServicePaymentModal extends Component
         'amount' => 0,
         'category' => '',
         'account_id' => '',
+        'bank_name' => '',
+        'cheque_no' => '',
+        'cheque_date' => '',
         'remark' => '',
     ];
 
@@ -32,6 +38,9 @@ class ServicePaymentModal extends Component
             'amount' => 0,
             'category' => '',
             'account_id' => '',
+            'bank_name' => '',
+            'cheque_no' => '',
+            'cheque_date' => '',
             'remark' => '',
         ];
         $this->resetValidation();
@@ -81,18 +90,20 @@ class ServicePaymentModal extends Component
             'form.amount' => 'required|numeric|min:0.01',
             'form.category' => 'required|string',
             'form.account_id' => 'required',
+            ...$this->chequeRules(),
         ], [
             'form.date.required' => 'Date is required.',
             'form.amount.required' => 'Amount is required.',
             'form.amount.min' => 'Amount must be greater than zero.',
             'form.category.required' => 'Category is required.',
             'form.account_id.required' => 'Payment method is required.',
+            ...$this->chequeMessages(),
         ]);
 
         try {
             DB::beginTransaction();
 
-            $response = RentOutTransactionHelper::storeServicePayExisting($this->rentOutId, $this->form);
+            $response = RentOutTransactionHelper::storeServicePayExisting($this->rentOutId, array_merge($this->form, $this->chequeData()));
 
             if (! $response['success']) {
                 throw new \Exception($response['message']);
@@ -131,6 +142,7 @@ class ServicePaymentModal extends Component
         return view('livewire.rent-out.tabs.service-payment-modal', [
             'paymentMethods' => paymentMethodsOptions(),
             'serviceCharges' => $serviceCharges,
+            'isCheque' => $this->isChequeSelected(),
         ]);
     }
 }

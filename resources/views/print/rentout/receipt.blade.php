@@ -178,6 +178,9 @@
                 <td class="f-colon">:</td>
                 <td class="f-value">{{ $isTransferIn ? 'Transfer' : ($payment->account?->name ?: '—') }}</td>
             </tr>
+            @unless ($isTransferIn)
+            @include('print.rentout.partials.cheque-rows')
+            @endunless
             <tr>
                 <td class="f-label">Source</td>
                 <td class="f-colon">:</td>

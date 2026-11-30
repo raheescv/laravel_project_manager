@@ -193,6 +193,9 @@ class RentOutTransactionHelper
             'category' => $data['category'],
             'payment_type' => 'Services',
             'remark' => $data['remark'] ?? '',
+            'cheque_no' => $data['cheque_no'] ?? null,
+            'bank_name' => $data['bank_name'] ?? null,
+            'cheque_date' => $data['cheque_date'] ?? null,
             'created_by' => Auth::id(),
         ];
     }

@@ -1,10 +1,15 @@
 <?php
 
 use App\Helpers\RentOutTransactionHelper;
+use App\Livewire\RentOut\Tabs\ServicePaymentModal;
+use App\Models\Configuration;
 use App\Models\JournalEntry;
 use App\Models\User;
+use App\Support\TenantCache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Livewire\Livewire;
+use Spatie\Permission\Models\Permission;
 
 /**
  * A rent-out service charge is billed to the customer and credited to income.
@@ -201,4 +206,85 @@ it('refuses to post when no income account can be resolved', function () {
     expect($response['success'])->toBeFalse()
         ->and($response['message'])->toContain('single account')
         ->and(JournalEntry::withoutGlobalScopes()->count())->toBe(0);
+});
+
+it('keeps the cheque details on the receipt leg of a pay-now service, not the charge', function () {
+    $response = $this->helper->storeServicePayNow($this->rentOutId, array_merge($this->form, [
+        'cheque_no' => '000123', 'bank_name' => 'QNB', 'cheque_date' => '2026-12-15',
+    ]));
+
+    expect($response['success'])->toBeTrue();
+
+    [$charge, $receipt] = DB::table('rent_out_transactions')->where('rent_out_id', $this->rentOutId)->orderBy('id')->get()->all();
+
+    expect($charge->cheque_no)->toBeNull()
+        ->and($charge->bank_name)->toBeNull()
+        ->and($receipt->cheque_no)->toBe('000123')
+        ->and($receipt->bank_name)->toBe('QNB')
+        ->and($receipt->cheque_date)->toStartWith('2026-12-15');
+});
+
+it('stores the cheque details on a pay-existing service receipt', function () {
+    $this->helper->storeServicePayLater($this->rentOutId, $this->form);
+
+    $receipt = $this->helper->storeServicePayExisting($this->rentOutId, array_merge($this->form, [
+        'cheque_no' => '000456', 'bank_name' => 'Doha Bank', 'cheque_date' => null,
+    ]))['data'];
+
+    expect($receipt->cheque_no)->toBe('000456')
+        ->and($receipt->bank_name)->toBe('Doha Bank');
+});
+
+it('clears the cheque details when an edit switches the payment off cheque', function () {
+    $receipt = $this->helper->storeServicePayExisting($this->rentOutId, array_merge($this->form, [
+        'cheque_no' => '000789', 'bank_name' => 'QIB',
+    ]))['data'];
+
+    $response = $this->helper->update($receipt->id, [
+        'amount' => 250,
+        'account_id' => (string) $this->cardId,
+        'cheque_no' => null, 'bank_name' => null, 'cheque_date' => null,
+    ]);
+
+    expect($response['data']->cheque_no)->toBeNull()
+        ->and($response['data']->bank_name)->toBeNull();
+});
+
+it('asks for the bank and cheque number when the service is paid by cheque, and saves them', function () {
+    $chequeId = DB::table('accounts')->insertGetId([
+        'tenant_id' => $this->tenantId, 'name' => 'Cheque '.Str::random(6), 'account_type' => 'asset', 'is_cheque' => 1,
+    ]);
+    Configuration::create(['tenant_id' => $this->tenantId, 'key' => 'payment_methods', 'value' => json_encode([$this->cardId, $chequeId])]);
+    TenantCache::forget('payment_methods');
+    auth()->user()->givePermissionTo(Permission::findOrCreate('rent out lease.payment', 'web'));
+
+    $component = Livewire::test(ServicePaymentModal::class)
+        ->call('openModal', $this->rentOutId)
+        ->set('form.amount', 250)
+        ->set('form.category', (string) $this->categoryId)
+        ->set('form.account_id', (string) $chequeId)
+        ->assertSee('Cheque No')
+        ->call('payNow')
+        ->assertHasErrors(['form.bank_name', 'form.cheque_no']);
+
+    $component->set('form.bank_name', 'QNB')
+        ->set('form.cheque_no', '000321')
+        ->set('form.cheque_date', '2026-12-20')
+        ->call('payNow')
+        ->assertHasNoErrors();
+
+    $receipt = DB::table('rent_out_transactions')->where('rent_out_id', $this->rentOutId)->where('credit', '>', 0)->first();
+    expect($receipt->cheque_no)->toBe('000321')
+        ->and($receipt->bank_name)->toBe('QNB')
+        ->and((int) $receipt->account_id)->toBe($chequeId);
+});
+
+it('hides the cheque fields for a non-cheque payment method', function () {
+    Configuration::create(['tenant_id' => $this->tenantId, 'key' => 'payment_methods', 'value' => json_encode([$this->cardId])]);
+    TenantCache::forget('payment_methods');
+
+    Livewire::test(ServicePaymentModal::class)
+        ->call('openModal', $this->rentOutId)
+        ->set('form.account_id', (string) $this->cardId)
+        ->assertDontSee('Cheque No');
 });

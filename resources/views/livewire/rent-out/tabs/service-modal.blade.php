@@ -53,6 +53,35 @@
                     <option value="">Please Select Any</option>
                 </select>
             </div>
+            @if ($isCheque)
+                <div class="col-md-4 col-12">
+                    <label class="form-label fw-semibold small mb-1">
+                        <i class="fa fa-university me-1 text-muted"></i> Bank Name <span class="text-danger">*</span>
+                    </label>
+                    <input type="text" class="form-control form-control-sm" wire:model="form.bank_name" placeholder="Bank name">
+                    @error('form.bank_name')
+                        <small class="text-danger">{{ $message }}</small>
+                    @enderror
+                </div>
+                <div class="col-md-4 col-12">
+                    <label class="form-label fw-semibold small mb-1">
+                        <i class="fa fa-file-text-o me-1 text-muted"></i> Cheque No <span class="text-danger">*</span>
+                    </label>
+                    <input type="text" class="form-control form-control-sm" wire:model="form.cheque_no" placeholder="Cheque No">
+                    @error('form.cheque_no')
+                        <small class="text-danger">{{ $message }}</small>
+                    @enderror
+                </div>
+                <div class="col-md-4 col-12">
+                    <label class="form-label fw-semibold small mb-1">
+                        <i class="fa fa-calendar me-1 text-muted"></i> Cheque Date
+                    </label>
+                    <input type="date" class="form-control form-control-sm" wire:model="form.cheque_date">
+                    @error('form.cheque_date')
+                        <small class="text-danger">{{ $message }}</small>
+                    @enderror
+                </div>
+            @endif
             <div class="col-12 mt-3">
                 <label class="form-label fw-semibold small mb-1">
                     <i class="fa fa-comment-o me-1 text-muted"></i> Remark

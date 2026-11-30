@@ -4,6 +4,7 @@ namespace App\Livewire\RentOut\Tabs;
 
 use App\Enums\RentOut\AgreementType;
 use App\Helpers\Facades\RentOutTransactionHelper;
+use App\Livewire\RentOut\Concerns\CapturesChequeDetails;
 use App\Models\Account;
 use App\Models\RentOut;
 use App\Models\RentOutTransaction;
@@ -13,6 +14,8 @@ use Livewire\Component;
 
 class ServiceModal extends Component
 {
+    use CapturesChequeDetails;
+
     public ?int $rentOutId = null;
 
     public ?int $editingId = null;
@@ -26,6 +29,9 @@ class ServiceModal extends Component
         'amount' => 0,
         'category' => '',
         'account_id' => '',
+        'bank_name' => '',
+        'cheque_no' => '',
+        'cheque_date' => '',
         'remark' => '',
     ];
 
@@ -41,6 +47,9 @@ class ServiceModal extends Component
             'amount' => 0,
             'category' => '',
             'account_id' => '',
+            'bank_name' => '',
+            'cheque_no' => '',
+            'cheque_date' => '',
             'remark' => '',
         ];
         $this->resetValidation();
@@ -60,6 +69,9 @@ class ServiceModal extends Component
             'amount' => $payment->debit > 0 ? $payment->debit : $payment->credit,
             'category' => $payment->category ?? '',
             'account_id' => $payment->account_id ?? '',
+            'bank_name' => $payment->bank_name ?? '',
+            'cheque_no' => $payment->cheque_no ?? '',
+            'cheque_date' => $payment->cheque_date?->format('Y-m-d') ?? '',
             'remark' => $payment->remark ?? '',
         ];
 
@@ -115,12 +127,14 @@ class ServiceModal extends Component
             'form.amount' => 'required|numeric|min:0.01',
             'form.category' => 'required|string',
             'form.account_id' => 'required',
+            ...$this->chequeRules(),
         ], [
             'form.date.required' => 'Date is required.',
             'form.amount.required' => 'Amount is required.',
             'form.amount.min' => 'Amount must be greater than zero.',
             'form.category.required' => 'Category is required.',
             'form.account_id.required' => 'Payment method is required.',
+            ...$this->chequeMessages(),
         ]);
 
         try {
@@ -133,6 +147,7 @@ class ServiceModal extends Component
                     'category' => $this->form['category'],
                     'account_id' => $this->form['account_id'],
                     'remark' => $this->form['remark'] ?? '',
+                    ...$this->chequeData(),
                 ]);
 
                 if (! $response['success']) {
@@ -147,7 +162,7 @@ class ServiceModal extends Component
                 return;
             }
 
-            $response = RentOutTransactionHelper::storeServicePayNow($this->rentOutId, $this->form);
+            $response = RentOutTransactionHelper::storeServicePayNow($this->rentOutId, array_merge($this->form, $this->chequeData()));
 
             if (! $response['success']) {
                 throw new \Exception($response['message']);
@@ -167,6 +182,7 @@ class ServiceModal extends Component
     {
         return view('livewire.rent-out.tabs.service-modal', [
             'paymentMethods' => paymentMethodsOptions(),
+            'isCheque' => $this->isChequeSelected(),
         ]);
     }
 }

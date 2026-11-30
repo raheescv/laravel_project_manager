@@ -37,6 +37,11 @@ class StoreTransactionAction
             'counter_account_id' => $incomeAccountId,
             // category is the income account the charge is booked to.
             'category' => $incomeAccountId,
+            // No money changes hands on a charge, so cheque details belong to
+            // the receipt leg only.
+            'cheque_no' => null,
+            'bank_name' => null,
+            'cheque_date' => null,
             'journal_source' => $data['journal_source'] ?? 'income',
             // A charge is not money leaving the business: the row's own account
             // (the customer) is the debit side, the income account the credit side.
@@ -201,9 +206,10 @@ class StoreTransactionAction
                     : ($data['account_id'] ?? $payment->account_id),
                 'remark' => $data['remark'] ?? $payment->remark,
                 'reason' => $data['reason'] ?? $payment->reason,
-                'cheque_no' => $data['cheque_no'] ?? $payment->cheque_no,
-                'cheque_date' => $data['cheque_date'] ?? $payment->cheque_date,
-                'bank_name' => $data['bank_name'] ?? $payment->bank_name,
+                // Present-but-null clears the details (method switched off cheque).
+                'cheque_no' => array_key_exists('cheque_no', $data) ? $data['cheque_no'] : $payment->cheque_no,
+                'cheque_date' => array_key_exists('cheque_date', $data) ? $data['cheque_date'] : $payment->cheque_date,
+                'bank_name' => array_key_exists('bank_name', $data) ? $data['bank_name'] : $payment->bank_name,
             ]);
 
             // Re-post the journal so a changed payment method or category moves

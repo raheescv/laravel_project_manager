@@ -174,6 +174,7 @@
                 <td class="f-colon">:</td>
                 <td class="f-value">{{ $payment->account?->name ?: '—' }}</td>
             </tr>
+            @include('print.rentout.partials.cheque-rows')
             @endunless
             <tr>
                 <td class="f-label">Source</td>

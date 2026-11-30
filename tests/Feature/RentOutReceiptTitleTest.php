@@ -97,3 +97,26 @@ it('shows the due date the receipt settles', function (): void {
 it('omits the due date row when the receipt has none', function (): void {
     expect(renderRentOutReceipt(null, ['date' => '2026-10-11']))->not->toContain('Due Date');
 });
+
+it('prints the cheque number, bank and cheque date on a cheque receipt', function (): void {
+    $html = renderRentOutReceipt('RentOutService', [
+        'source' => 'Service', 'cheque_no' => '000123', 'bank_name' => 'QNB', 'cheque_date' => '2026-12-15',
+    ]);
+
+    expect($html)
+        ->toContain('Cheque No.')->toContain('000123')
+        ->toContain('Bank')->toContain('QNB')
+        ->toContain('Cheque Date')->toContain('15-12-2026');
+});
+
+it('omits the cheque rows when the receipt has no cheque details', function (): void {
+    expect(renderRentOutReceipt('RentOutService', ['source' => 'Service']))
+        ->not->toContain('Cheque No.')
+        ->not->toContain('Cheque Date');
+});
+
+it('prints the cheque details on a payment voucher too', function (): void {
+    $html = renderRentOutReceipt(null, ['credit' => 0, 'debit' => 1000, 'cheque_no' => '000999', 'bank_name' => 'CBQ'], 'print.rentout.voucher');
+
+    expect($html)->toContain('Cheque No.')->toContain('000999')->toContain('CBQ');
+});
