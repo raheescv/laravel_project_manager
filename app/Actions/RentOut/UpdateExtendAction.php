@@ -38,7 +38,7 @@ class UpdateExtendAction
             ]);
 
             if ($isLatest) {
-                $extend->rentOut()->update(['end_date' => $data['end_date']]);
+                $extend->rentOut->update(['end_date' => $data['end_date']]);
             }
 
             $return['success'] = true;

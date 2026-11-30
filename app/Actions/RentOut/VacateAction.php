@@ -3,6 +3,7 @@
 namespace App\Actions\RentOut;
 
 use App\Enums\Property\PropertyStatus;
+use App\Enums\RentOut\AgreementType;
 use App\Enums\RentOut\ChequeStatus;
 use App\Enums\RentOut\RentOutStatus;
 use App\Models\RentOut;
@@ -71,7 +72,17 @@ class VacateAction
                 $model->vacate_date = null;
             }
 
+            $wasVacated = $model->getOriginal('status') === RentOutStatus::Vacated;
+
             $model->save();
+
+            if ($wasVacated && $model->status !== RentOutStatus::Vacated && $model->property) {
+                $propertyData = ['status' => PropertyStatus::Occupied->value];
+                if ($model->agreement_type === AgreementType::Lease) {
+                    $propertyData['availability_status'] = 'sold';
+                }
+                $model->property->update($propertyData);
+            }
 
             DB::commit();
 

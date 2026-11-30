@@ -170,6 +170,10 @@ class RentOut extends Model implements AuditableContracts
     protected static function booted(): void
     {
         static::saving(function (self $model) {
+            if ($model->exists && $model->isDirty(['end_date', 'vacate_date']) && ! $model->isDirty('status')) {
+                $model->status = $model->statusForDates() ?? $model->status;
+            }
+
             $model->total = $model->rent * $model->totalStay() - $model->discount;
             if ($model->property_id) {
                 $property = $model->property;
@@ -183,6 +187,30 @@ class RentOut extends Model implements AuditableContracts
                 }
             }
         });
+    }
+
+    /**
+     * The lifecycle status the agreement's dates call for: Vacated once the vacate
+     * date is reached, Expired once the end date has passed, otherwise Occupied.
+     * Bookings and cancelled agreements are not date-driven, so they return null.
+     */
+    public function statusForDates(): ?RentOutStatus
+    {
+        if (! in_array($this->status, [RentOutStatus::Occupied, RentOutStatus::Vacated, RentOutStatus::Expired], true)) {
+            return null;
+        }
+
+        $today = Carbon::today();
+
+        if ($this->vacate_date && $this->vacate_date->lte($today)) {
+            return RentOutStatus::Vacated;
+        }
+
+        if ($this->end_date && $this->end_date->lt($today)) {
+            return RentOutStatus::Expired;
+        }
+
+        return RentOutStatus::Occupied;
     }
 
     // Scopes
