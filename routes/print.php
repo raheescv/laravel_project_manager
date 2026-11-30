@@ -23,6 +23,7 @@ Route::middleware('auth')->group(function (): void {
             Route::get('broker-agreement/{id}', 'brokerAgreement')->whereNumber('id')->name('broker-agreement')->can('rent out lease.view');
             Route::get('payment-receipt/{id}', 'rentOutPaymentReceipt')->name('payment-receipt');
             Route::get('payment-voucher/{id}', 'rentOutPaymentVoucher')->name('payment-voucher');
+            Route::get('security-receipt/{id}', 'rentOutSecurityReceipt')->whereNumber('id')->name('security-receipt');
             Route::get('checklist/{id}', 'rentOutChecklist')->name('checklist')->can('rent out checklist.print');
             Route::get('commission/{kind}/{id}', 'rentOutCommissionDocument')->whereIn('kind', ['invoice', 'voucher'])->whereNumber('id')->name('commission')->can('rent out commission.view');
         });

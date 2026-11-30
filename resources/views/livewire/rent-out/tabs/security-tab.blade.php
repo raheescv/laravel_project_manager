@@ -27,7 +27,7 @@
                     <th class="fw-semibold py-2">Status</th>
                     <th class="fw-semibold py-2">Due Date</th>
                     <th class="fw-semibold py-2">Remarks</th>
-                    <th class="fw-semibold py-2 text-center" style="width: 90px;">Actions</th>
+                    <th class="fw-semibold py-2 text-center" style="width: 120px;">Actions</th>
                 </tr>
             </thead>
             <tbody>
@@ -35,7 +35,16 @@
                     <tr class="{{ match (true) { $security->status?->isRefunded() => 'table-info', $security->status?->isCollected() => 'table-success', $security->status === \App\Enums\RentOut\SecurityStatus::Overdue => 'table-danger', default => '' } }}">
                         <td>{{ $index + 1 }}</td>
                         <td class="text-end fw-medium">{{ number_format($security->amount, 2) }}</td>
-                        <td>{{ $security->account?->name ?? $security->payment_mode?->label() }}</td>
+                        <td>
+                            {{ $security->account?->name ?? $security->payment_mode?->label() }}
+                            @if ($security->cheque_no || $security->bank_name)
+                                <div class="small text-muted">
+                                    @if ($security->cheque_no)<i class="fa fa-check-square-o me-1"></i>{{ $security->cheque_no }}@endif
+                                    @if ($security->cheque_no && $security->bank_name) &middot; @endif
+                                    @if ($security->bank_name){{ $security->bank_name }}@endif
+                                </div>
+                            @endif
+                        </td>
                         <td>{{ $security->type?->label() }}</td>
                         <td>
                             <span class="badge bg-{{ $security->status?->color() }}">
@@ -46,6 +55,12 @@
                         <td>{{ $security->remarks }}</td>
                         <td class="text-center">
                             <div class="btn-group btn-group-sm" role="group">
+                                @if ($canPrintReceipt)
+                                    <a href="{{ route('print::rentout::security-receipt', $security->id) }}" target="_blank"
+                                        class="btn btn-light btn-sm" title="Print Receipt">
+                                        <i class="fa fa-print text-secondary"></i>
+                                    </a>
+                                @endif
                                 @can('rent out security.edit')
                                     <button type="button" class="btn btn-light btn-sm" wire:click="editSecurity({{ $security->id }})" title="Edit">
                                         <i class="fa fa-pencil text-primary"></i>

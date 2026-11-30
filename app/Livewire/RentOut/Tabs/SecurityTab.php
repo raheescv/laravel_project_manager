@@ -5,6 +5,7 @@ namespace App\Livewire\RentOut\Tabs;
 use App\Actions\RentOut\Security\DeleteAction;
 use App\Models\RentOut;
 use App\Models\RentOutSecurity;
+use App\Support\RentOutConfig;
 use Illuminate\Support\Facades\DB;
 use Livewire\Attributes\On;
 use Livewire\Component;
@@ -92,6 +93,7 @@ class SecurityTab extends Component
 
         return view('livewire.rent-out.tabs.security-tab', [
             'rentOut' => $rentOut,
+            'canPrintReceipt' => auth()->user()?->can(RentOutConfig::make($rentOut->agreement_type->value)->printPermission) ?? false,
         ]);
     }
 }

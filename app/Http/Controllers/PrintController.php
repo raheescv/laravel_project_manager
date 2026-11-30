@@ -20,6 +20,7 @@ use App\Models\ProjectContractPaymentTerm;
 use App\Models\RentOut;
 use App\Models\RentOutCommission;
 use App\Models\RentOutRoi;
+use App\Models\RentOutSecurity;
 use App\Models\RentOutTransaction;
 use App\Services\CompanyLogoResolver;
 use App\Support\ProjectContract\ApprovalGate;
@@ -339,6 +340,24 @@ class PrintController extends Controller
         );
 
         return $this->browsershotPdf('print.rentout.voucher', $data, "voucher_{$payment->id}.pdf");
+    }
+
+    /**
+     * Security deposit receipt voucher, printed straight from the security row so a
+     * held (submitted) cheque gets a receipt before any ledger entry exists.
+     */
+    public function rentOutSecurityReceipt(int $id)
+    {
+        $security = RentOutSecurity::with(['account', 'rentOut.customer', 'rentOut.property', 'rentOut.building'])->findOrFail($id);
+        $rentOut = $security->rentOut;
+        $this->authorizeRentOutPrint($rentOut, 'printPermission');
+
+        $data = array_merge(
+            compact('security', 'rentOut'),
+            $this->getCompanyInfo()
+        );
+
+        return $this->browsershotPdf('print.rentout.security-receipt', $data, "security_receipt_{$security->id}.pdf");
     }
 
     /**
