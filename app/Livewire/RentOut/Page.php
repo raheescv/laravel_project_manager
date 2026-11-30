@@ -110,6 +110,27 @@ class Page extends Component
         ], fn ($value): bool => filled($value));
     }
 
+    /**
+     * Date and datetime attributes in the app's local time. toArray() serialises
+     * them as UTC ISO strings, which save back shifted (dates lose a day, times
+     * lose the UTC offset) every time the form is submitted.
+     *
+     * @return array<string, string|null>
+     */
+    protected function localDateValues(RentOut $rentOut): array
+    {
+        $values = [];
+        foreach ($rentOut->getCasts() as $attribute => $cast) {
+            if (! in_array($cast, ['date', 'datetime', 'immutable_date', 'immutable_datetime'], true)) {
+                continue;
+            }
+            $format = str_ends_with($cast, 'datetime') ? 'Y-m-d H:i:s' : 'Y-m-d';
+            $values[$attribute] = $rentOut->{$attribute}?->format($format);
+        }
+
+        return $values;
+    }
+
     public function loadData()
     {
         if ($this->table_id) {
@@ -119,14 +140,10 @@ class Page extends Component
 
                 return redirect()->route($this->config->indexRoute);
             }
-            $this->rent_outs = $this->rentOut->toArray();
+            $this->rent_outs = array_merge($this->rentOut->toArray(), $this->localDateValues($this->rentOut));
             $this->rent_outs['agreement_type'] = $this->rentOut->agreement_type->value;
             $this->rent_outs['status'] = $this->rentOut->status->value;
             $this->rent_outs['collection_payment_mode'] = $this->rentOut->collection_payment_mode->value;
-            $this->rent_outs['start_date'] = $this->rentOut->start_date->format('Y-m-d');
-            $this->rent_outs['end_date'] = $this->rentOut->end_date->format('Y-m-d');
-            $this->rent_outs['broker_agreement_date'] = $this->rentOut->broker_agreement_date?->format('Y-m-d');
-            $this->rent_outs['available_from'] = $this->rentOut->available_from?->format('Y-m-d');
             $property_name = $this->rentOut->property ? $this->rentOut->property->number.($this->rentOut->property->building ? ' - '.$this->rentOut->property->building->name : '') : '';
             $this->preFilledDropDowns = [
                 'group' => [
