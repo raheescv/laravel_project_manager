@@ -20,7 +20,8 @@
                 --ink: var(--bs-body-color);
                 --ink-2: var(--bs-secondary-color);
                 --line: var(--bs-border-color-translucent);
-                --panel: var(--bs-body-bg);
+                /* Card surface (white / dark card); --bs-body-bg is the grey page colour here. */
+                --panel: var(--bs-component-bg);
                 --panel-2: var(--bs-tertiary-bg);
                 /* Input fields stay white on the grey page; dark mode uses the panel. */
                 --field: #fff;
@@ -81,8 +82,10 @@
             .pdx .ptable tr.row-main:hover td { background: color-mix(in srgb, var(--acc) 4%, var(--panel)); }
             .pdx .ptable tr.is-selected td { background: color-mix(in srgb, var(--acc) 9%, var(--panel)); }
             .pdx .ptable .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
-            .pdx .ptable .name { font-weight: 600; color: var(--ink); text-decoration: none; }
+            .pdx .ptable .name { font-weight: 600; color: var(--acc); text-decoration: none; }
             .pdx .ptable .name:hover { color: var(--acc-ink); }
+            [data-bs-theme="dark"] .pdx .ptable .name { color: var(--acc-ink); }
+            [data-bs-theme="dark"] .pdx .ptable .name:hover { color: var(--bs-emphasis-color); }
             .pdx .ptable .ar { display: table; font-size: .74rem; color: var(--ink-2); }
             .pdx .crumb { font-size: .76rem; color: var(--ink-2); }
             .pdx .crumb b { color: var(--ink); font-weight: 500; }
