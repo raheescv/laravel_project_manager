@@ -19,6 +19,9 @@ class RentOutSecurity extends Model implements AuditableContracts
 {
     use Auditable, BelongsToTenant, SoftDeletes;
 
+    /** RentOutTransaction source for security deposit collection/refund rows. */
+    public const SOURCE = 'SecurityDeposit';
+
     protected $fillable = [
         'tenant_id',
         'branch_id',

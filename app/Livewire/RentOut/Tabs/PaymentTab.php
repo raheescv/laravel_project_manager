@@ -9,6 +9,7 @@ use App\Exports\RentOut\AgreementPaymentsExport;
 use App\Livewire\Concerns\HasColumnPreferences;
 use App\Models\RentOut;
 use App\Models\RentOutRoi;
+use App\Models\RentOutSecurity;
 use App\Models\RentOutTransaction;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -188,10 +189,11 @@ class PaymentTab extends Component
      * Payout debits — so the list and its totals tally with what actually
      * stays on this agreement.
      * ROI credits the customer without cash coming in, so it is left out.
+     * Security deposits are held money with their own tab, so they are left out too.
      */
     protected function receiptsAndMoneyOut($query)
     {
-        return $query->where('source', '!=', RentOutRoi::SOURCE)
+        return $query->whereNotIn('source', [RentOutRoi::SOURCE, RentOutSecurity::SOURCE])
             ->where(function ($q) {
                 $q->where('credit', '>', 0)
                     ->orWhere(fn ($q) => $q->whereIn('source', [TransferTransactionAction::SOURCE, 'Payout'])->where('debit', '>', 0));

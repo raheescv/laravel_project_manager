@@ -370,7 +370,7 @@ class RentOutTransactionHelper
             'account_id' => $security->account_id,
             'counter_account_id' => $this->securityDepositAccountId($security),
             'journal_source' => 'security_deposit',
-            'source' => 'SecurityDeposit',
+            'source' => RentOutSecurity::SOURCE,
             'source_id' => $security->id,
             'model' => 'RentOutSecurity',
             'model_id' => $security->id,

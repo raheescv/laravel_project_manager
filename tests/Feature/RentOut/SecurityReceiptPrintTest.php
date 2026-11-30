@@ -1,5 +1,6 @@
 <?php
 
+use App\Livewire\RentOut\Tabs\PaymentTab;
 use App\Livewire\RentOut\Tabs\SecurityTab;
 use App\Models\Account;
 use App\Models\Branch;
@@ -9,6 +10,7 @@ use App\Models\PropertyGroup;
 use App\Models\PropertyType;
 use App\Models\RentOut;
 use App\Models\RentOutSecurity;
+use App\Models\RentOutTransaction;
 use App\Models\Tenant;
 use App\Models\User;
 use App\Services\TenantService;
@@ -81,4 +83,19 @@ it('shows the print receipt button and cheque details only with the print permis
 
     Livewire::test(SecurityTab::class, ['rentOutId' => $this->rentOut->id])
         ->assertSee($receiptPath);
+});
+
+it('keeps security deposit rows out of the payments received list', function (): void {
+    $row = fn (string $source, float $credit, float $debit): RentOutTransaction => RentOutTransaction::create([
+        'tenant_id' => $this->rentOut->tenant_id, 'branch_id' => $this->rentOut->branch_id, 'rent_out_id' => $this->rentOut->id,
+        'date' => now()->toDateString(), 'credit' => $credit, 'debit' => $debit, 'source' => $source,
+        'model' => $source === RentOutSecurity::SOURCE ? 'RentOutSecurity' : null, 'created_by' => $this->user->id,
+    ]);
+    $installment = $row('PaymentTerm', 10000, 0);
+    $row(RentOutSecurity::SOURCE, 157140, 0);
+    $row(RentOutSecurity::SOURCE, 157140, 0);
+
+    Livewire::test(PaymentTab::class, ['rentOutId' => $this->rentOut->id])
+        ->assertViewHas('payments', fn ($payments) => $payments->pluck('id')->all() === [$installment->id])
+        ->assertViewHas('sources', fn ($sources) => ! $sources->contains(RentOutSecurity::SOURCE));
 });
