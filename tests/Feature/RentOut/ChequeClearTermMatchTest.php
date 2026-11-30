@@ -1,6 +1,8 @@
 <?php
 
 use App\Actions\RentOut\Cheque\UpdateStatusAction;
+use App\Enums\RentOut\ChequeStatus;
+use App\Livewire\RentOut\Tabs\SingleChequeModal;
 use App\Models\Account;
 use App\Models\Branch;
 use App\Models\Property;
@@ -10,9 +12,11 @@ use App\Models\PropertyType;
 use App\Models\RentOut;
 use App\Models\RentOutCheque;
 use App\Models\RentOutPaymentTerm;
+use App\Models\RentOutTransaction;
 use App\Models\Tenant;
 use App\Models\User;
 use App\Services\TenantService;
+use Livewire\Livewire;
 
 /**
  * Clearing a cheque auto-pays a term only when the match is unambiguous.
@@ -92,4 +96,61 @@ it('asks for a term when several same-day terms differ from the cheque amount', 
     ($this->makeTerm)(30000);
 
     expect((new UpdateStatusAction())->matchingTermFor(($this->makeCheque)(5000)))->toBeNull();
+});
+
+it('rolls back the clearance receipt when a cleared cheque is set back to uncleared', function (): void {
+    $term = ($this->makeTerm)(250000);
+    $cheque = ($this->makeCheque)(250000);
+    $cash = Account::create(['tenant_id' => $this->rentOut->tenant_id, 'account_type' => 'asset', 'name' => 'CQ Cash']);
+    $action = new UpdateStatusAction();
+
+    $cleared = $action->execute($cheque, ['status' => 'cleared', 'payment_method' => $cash->id]);
+    expect($cleared['success'])->toBeTrue($cleared['message'])
+        ->and((float) $term->fresh()->paid)->toBe(250000.0)
+        ->and(RentOutTransaction::where('model', 'RentOutCheque')->where('model_id', $cheque->id)->count())->toBe(1);
+
+    $uncleared = $action->execute($cheque->fresh(), 'uncleared');
+
+    expect($uncleared['success'])->toBeTrue($uncleared['message'])
+        ->and((float) $term->fresh()->paid)->toBe(0.0)
+        ->and($term->fresh()->status)->toBe('pending')
+        ->and($cheque->fresh()->status)->toBe(ChequeStatus::Uncleared)
+        ->and(RentOutTransaction::where('model', 'RentOutCheque')->where('model_id', $cheque->id)->count())->toBe(0);
+});
+
+it('does not post a second receipt when an already cleared cheque is cleared again', function (): void {
+    $term = ($this->makeTerm)(250000);
+    $cheque = ($this->makeCheque)(250000);
+    $cash = Account::create(['tenant_id' => $this->rentOut->tenant_id, 'account_type' => 'asset', 'name' => 'CQ Cash']);
+    $action = new UpdateStatusAction();
+
+    $action->execute($cheque, ['status' => 'cleared', 'payment_method' => $cash->id]);
+    $action->execute($cheque->fresh(), ['status' => 'cleared', 'payment_method' => $cash->id]);
+
+    expect((float) $term->fresh()->paid)->toBe(250000.0)
+        ->and(RentOutTransaction::where('model', 'RentOutCheque')->where('model_id', $cheque->id)->count())->toBe(1);
+});
+
+it('rolls back the clearance receipt when the edit cheque modal sets it back to uncleared', function (): void {
+    $term = ($this->makeTerm)(250000);
+    $cheque = ($this->makeCheque)(250000);
+    $cash = Account::create(['tenant_id' => $this->rentOut->tenant_id, 'account_type' => 'asset', 'name' => 'CQ Cash']);
+    (new UpdateStatusAction())->execute($cheque, ['status' => 'cleared', 'payment_method' => $cash->id]);
+    $cheque->refresh();
+
+    $lw = Livewire::test(SingleChequeModal::class)
+        ->call('openModal', [
+            'rent_out_id' => $this->rentOut->id, 'cheque_no' => $cheque->cheque_no, 'bank_name' => $cheque->bank_name,
+            'amount' => $cheque->amount, 'date' => $cheque->date->format('Y-m-d'), 'payee_name' => '',
+            'status' => 'uncleared', 'remarks' => '',
+        ], $cheque->id)
+        ->call('save')
+        ->assertHasNoErrors()
+        ->assertNotDispatched('error');
+    dump($lw->effects['dispatches'] ?? null, $lw->get('editingId'), $lw->get('form'));
+    dump($cheque->fresh()->status, RentOutTransaction::where('model', 'RentOutCheque')->where('model_id', $cheque->id)->count(), $cheque->fresh()->cheque_no);
+
+    expect((float) $term->fresh()->paid)->toBe(0.0)
+        ->and($cheque->fresh()->status)->toBe(ChequeStatus::Uncleared)
+        ->and(RentOutTransaction::where('model', 'RentOutCheque')->where('model_id', $cheque->id)->count())->toBe(0);
 });

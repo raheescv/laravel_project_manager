@@ -2,6 +2,8 @@
 
 namespace App\Actions\RentOut\Cheque;
 
+use App\Actions\RentOut\Payment\ReverseTransactionAction;
+use App\Enums\RentOut\ChequeStatus;
 use App\Helpers\Facades\RentOutTransactionHelper;
 use App\Models\RentOutCheque;
 use App\Models\RentOutPaymentTerm;
@@ -41,12 +43,21 @@ class UpdateStatusAction
                 $remark = null;
             }
 
-            // Update the cheque status
+            $wasCleared = $model->status === ChequeStatus::Cleared;
+            $isCleared = $status === ChequeStatus::Cleared->value;
+
+            // Leaving "cleared" undoes the clearance receipt: the term gets its
+            // balance back and the journal is removed.
+            if ($wasCleared && ! $isCleared) {
+                (new ReverseTransactionAction())->reverseForCheque($model);
+            }
+
             $model->update(['status' => $status]);
 
-            // When cheque is cleared, try to pay matching payment term
+            // Pay a term only on the move into "cleared" — re-saving an already
+            // cleared cheque must not post its amount a second time.
             $termResult = null;
-            if ($status === 'cleared') {
+            if ($isCleared && ! $wasCleared) {
                 $termResult = $this->handleChequeCleared($model, $paymentMethodId, $journalDate, $remark);
             }
 

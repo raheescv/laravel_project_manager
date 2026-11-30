@@ -3,6 +3,7 @@
 namespace App\Livewire\RentOut\Tabs;
 
 use App\Actions\RentOut\Cheque\CreateAction;
+use App\Actions\RentOut\Cheque\UpdateStatusAction;
 use App\Enums\RentOut\AgreementType;
 use App\Enums\RentOut\ChequeStatus;
 use App\Models\RentOut;
@@ -69,10 +70,19 @@ class SingleChequeModal extends Component
                     'amount' => $this->form['amount'],
                     'date' => $this->form['date'],
                     'payee_name' => $this->form['payee_name'],
-                    'status' => $this->form['status'],
                     'remarks' => $this->form['remarks'],
                 ]);
                 $message = 'Successfully Updated Cheque';
+
+                // A status change posts or rolls back the clearance receipt, so
+                // it goes through the same action as the status buttons.
+                if ($this->form['status'] !== $cheque->status?->value) {
+                    $response = (new UpdateStatusAction())->execute($cheque, $this->form['status']);
+                    if (! $response['success']) {
+                        throw new \Exception($response['message']);
+                    }
+                    $message = $response['message'];
+                }
             } else {
                 $rentOut = RentOut::findOrFail($this->form['rent_out_id']);
                 $data = [
