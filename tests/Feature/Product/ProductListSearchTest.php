@@ -2,6 +2,7 @@
 
 use App\Livewire\Product\Table;
 use App\Models\Product;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
 use Livewire\Livewire;
 use Tests\Support\PosWorld;
@@ -131,4 +132,43 @@ it('ignores a sort field that is not a list column', function (): void {
     Livewire::test(Table::class)
         ->set('sortField', 'password')
         ->assertOk();
+});
+
+it('searches the arabic name, barcode, code and design through the joined search text', function (): void {
+    $this->bag->update(['name_arabic' => 'حقيبة جلد', 'barcode_number' => '6291234500017', 'code' => 'BAG-001']);
+    $this->red->update(['variant_value' => 'Floral']);
+
+    expect(productListIds(['search' => 'حقيبة']))->toBe([$this->bag->id])
+        ->and(productListIds(['search' => '45000']))->toBe([$this->bag->id])
+        ->and(productListIds(['search' => 'bag-0']))->toBe([$this->bag->id])
+        ->and(productListIds(['search' => 'floral']))->toBe([$this->shoe->id])
+        ->and(productListIds(['groupVariants' => false, 'search' => 'floral']))->toBe([$this->red->id]);
+});
+
+it('treats % and _ in the search as plain characters', function (): void {
+    $this->bag->update(['name' => 'Leather Bag 50% off']);
+
+    expect(productListIds(['search' => '50%']))->toBe([$this->bag->id])
+        ->and(productListIds(['search' => '%']))->toBe([$this->bag->id])
+        ->and(productListIds(['search' => '_']))->toBe([]);
+});
+
+it('counts every flat search match while the page lists only its own rows', function (): void {
+    Product::factory()->count(3)->create(['unit_id' => $this->shoe->unit_id, 'name' => fn () => 'Leather Belt '.fake()->unique()->numberBetween(1, 9999)]);
+
+    $page = Livewire::test(Table::class)
+        ->set('groupVariants', false)
+        ->set('limit', 2)
+        ->set('search', 'leather')
+        ->viewData('data');
+
+    expect($page->total())->toBe(4)
+        ->and($page->count())->toBe(2);
+});
+
+it('backs the list and its search with dedicated indexes', function (): void {
+    $indexes = collect(DB::select('SHOW INDEX FROM products'))->pluck('Key_name')->unique();
+
+    expect($indexes)->toContain('idx_products_search', 'idx_products_list_heads', 'idx_products_list_brand', 'idx_products_tenant_color')
+        ->and(Product::query()->whereKey($this->bag->id)->value('search_text'))->toContain('Leather Bag');
 });

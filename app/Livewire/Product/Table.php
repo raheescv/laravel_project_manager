@@ -32,8 +32,11 @@ class Table extends Component
     use HasColumnPreferences;
     use WithPagination;
 
-    /** Text columns the search box looks in. */
-    private const SEARCH_COLUMNS = ['name', 'name_arabic', 'code', 'barcode', 'color', 'variant_value'];
+    /**
+     * Covering index over `search_text` (+ tenant, soft delete, type, family, price, cost).
+     * MySQL overprices scanning its wide keys and walks the full rows instead, so search pins it.
+     */
+    private const SEARCH_INDEX = 'idx_products_search';
 
     /** Dropdown filters that match their column exactly. */
     private const EXACT_FILTERS = ['department_id', 'main_category_id', 'sub_category_id', 'brand_id', 'unit_id', 'status'];
@@ -415,14 +418,23 @@ class Table extends Component
     }
 
     /**
-     * Trimmed, non-empty values of a column across products; "black" and "Black" count once.
+     * Trimmed, non-empty values of a column across products; "black" and "Black" count once,
+     * spelt the way the oldest product has it (not however an index happens to return them).
      *
      * @return array<int, string>
      */
     private function distinctValues(string $column): array
     {
         $values = [];
-        foreach (Product::query()->product()->whereNotNull($column)->where($column, '!=', '')->distinct()->pluck($column) as $value) {
+        $spellings = Product::query()
+            ->product()
+            ->whereNotNull($column)
+            ->where($column, '!=', '')
+            ->selectRaw("products.{$column} COLLATE utf8mb4_bin as spelling, MIN(products.id) as first_id")
+            ->groupBy('spelling')
+            ->orderBy('first_id')
+            ->pluck('spelling');
+        foreach ($spellings as $value) {
             $value = trim((string) $value);
             if ($value !== '') {
                 $values[mb_strtolower($value)] ??= $value;
@@ -451,7 +463,7 @@ class Table extends Component
 
     public function render()
     {
-        $data = $this->productsQuery()->paginate($this->limit);
+        $data = $this->productsQuery()->paginate($this->limit, total: fn (): int => $this->productsQuery(forCount: true)->toBase()->getCountForPagination());
         $familyIds = $this->groupVariants ? $data->getCollection()->filter(fn (Product $row) => $row->variants_count > 0)->pluck('id')->all() : [];
         $this->loadOpenFamilies($data->getCollection(), $familyIds);
 
@@ -552,9 +564,14 @@ class Table extends Component
     /**
      * The list query. In grouped mode a family is listed (by its head) when the
      * head or any of its variants matches the search, size, colour or SKU code.
+     *
+     * A flat page keeps the search inline: walking ids newest-first stops after one
+     * page of hits. Its total has to visit every match, so the count (and the grouped
+     * list, whose family subquery always visits every match) reads the covering index.
      */
-    protected function productsQuery(): Builder
+    protected function productsQuery(bool $forCount = false): Builder
     {
+        $searchIndex = $this->groupVariants || $forCount ? self::SEARCH_INDEX : null;
         $terms = preg_split('/\s+/', trim((string) $this->search), -1, PREG_SPLIT_NO_EMPTY);
         $size = trim((string) $this->size);
         $sku = trim($this->sku);
@@ -565,7 +582,7 @@ class Table extends Component
             ->with(['brand:id,name', 'department:id,name', 'mainCategory:id,name', 'subCategory:id,name', 'unit:id,name'])
             ->withCount('variants')
             ->when($this->groupVariants, fn (Builder $query) => $query->familyHeads())
-            ->when($terms, fn (Builder $query) => $this->whereFamilyMatches($query, fn (Builder $member) => $this->matchSearchTerms($member, $terms)))
+            ->when($terms, fn (Builder $query) => $this->whereFamilyMatches($query, fn (Builder $member) => $this->matchSearchTerms($member, $terms), $searchIndex))
             ->when($size !== '', fn (Builder $query) => $this->whereFamilyMatches($query, fn (Builder $member) => $member->where('size', $size)))
             ->when($colour !== '', fn (Builder $query) => $this->whereFamilyMatches($query, fn (Builder $member) => $member->where('color', $colour)))
             ->when($sku !== '', fn (Builder $query) => $this->whereFamilyMatches($query, fn (Builder $member) => $member->where('code', '=', $sku)))
@@ -587,6 +604,8 @@ class Table extends Component
     /**
      * Every word must appear in one of the text columns ("shoe black" finds a
      * black running shoe); a number also matches an exact cost or price.
+     * The columns are read through `search_text` (all of them joined), which
+     * lives in a covering index, so the scan never touches the full rows.
      *
      * @param  array<int, string>  $terms
      */
@@ -594,9 +613,7 @@ class Table extends Component
     {
         foreach ($terms as $term) {
             $query->where(function (Builder $match) use ($term): void {
-                foreach (self::SEARCH_COLUMNS as $column) {
-                    $match->orWhere($column, 'like', "%{$term}%");
-                }
+                $match->where('products.search_text', 'like', '%'.addcslashes($term, '\\%_').'%');
                 if (is_numeric($term)) {
                     $match->orWhere('mrp', $term)->orWhere('cost', $term);
                 }
@@ -604,13 +621,21 @@ class Table extends Component
         }
     }
 
-    /** Grouped: keep heads whose family has a matching member (one subquery). Flat: match the row itself. */
-    protected function whereFamilyMatches(Builder $query, callable $constraint): Builder
+    /**
+     * Grouped: keep heads whose family has a matching member (one subquery). Flat: match the row itself.
+     * With an index, the match always runs as an id subquery pinned to that index, so a covering
+     * index can serve it even when the optimizer would rather walk the full rows.
+     */
+    protected function whereFamilyMatches(Builder $query, callable $constraint, ?string $index = null): Builder
     {
-        if (! $this->groupVariants) {
+        if (! $this->groupVariants && $index === null) {
             return $query->where($constraint);
         }
 
-        return $query->whereIn('products.id', Product::query()->selectRaw('COALESCE(parent_id, id)')->where($constraint));
+        $members = Product::query()
+            ->when($index, fn (Builder $members) => $members->forceIndex($index))
+            ->where($constraint);
+
+        return $query->whereIn('products.id', $this->groupVariants ? $members->selectRaw('COALESCE(parent_id, id)') : $members->select('id'));
     }
 }
