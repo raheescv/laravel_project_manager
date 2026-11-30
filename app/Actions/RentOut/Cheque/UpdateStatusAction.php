@@ -71,16 +71,12 @@ class UpdateStatusAction
     }
 
     /**
-     * When a cheque is cleared, find the matching payment term by date and pay it.
+     * When a cheque is cleared, find the matching payment term and pay it.
      * If no match, return available unpaid terms for user selection.
      */
     protected function handleChequeCleared(RentOutCheque $cheque, $paymentMethodId = null, $journalDate = null, $remark = null): array
     {
-        // Find payment term matching the cheque date
-        $matchingTerm = RentOutPaymentTerm::where('rent_out_id', $cheque->rent_out_id)
-            ->whereDate('due_date', $cheque->date)
-            ->where('balance', '>', 0)
-            ->first();
+        $matchingTerm = $this->matchingTermFor($cheque);
 
         if ($matchingTerm) {
             $this->payTermWithCheque($cheque, $matchingTerm, $paymentMethodId, $journalDate, $remark);
@@ -92,6 +88,7 @@ class UpdateStatusAction
         $unpaidTerms = RentOutPaymentTerm::where('rent_out_id', $cheque->rent_out_id)
             ->where('balance', '>', 0)
             ->orderBy('due_date', 'asc')
+            ->orderBy('id', 'asc')
             ->get()
             ->map(fn ($term) => [
                 'id' => $term->id,
@@ -104,6 +101,37 @@ class UpdateStatusAction
             ->toArray();
 
         return ['paid' => false, 'available_terms' => $unpaidTerms];
+    }
+
+    /**
+     * The unpaid term a cleared cheque can be applied to without asking.
+     *
+     * Several terms can fall due on the cheque's date, so the date alone is not
+     * enough: a term whose balance equals the cheque amount wins. Otherwise the
+     * only same-day term is used, but only when it can absorb the whole cheque —
+     * a cheque larger than the term would leave part of its amount unposted,
+     * so that case goes to the term picker instead.
+     */
+    public function matchingTermFor(RentOutCheque $cheque): ?RentOutPaymentTerm
+    {
+        $sameDayTerms = RentOutPaymentTerm::where('rent_out_id', $cheque->rent_out_id)
+            ->whereDate('due_date', $cheque->date)
+            ->where('balance', '>', 0)
+            ->orderBy('id')
+            ->get();
+
+        $chequeAmount = round((float) $cheque->amount, 2);
+
+        $exactTerm = $sameDayTerms->first(fn (RentOutPaymentTerm $term): bool => round((float) $term->balance, 2) === $chequeAmount);
+        if ($exactTerm) {
+            return $exactTerm;
+        }
+
+        if ($sameDayTerms->count() === 1 && round((float) $sameDayTerms->first()->balance, 2) >= $chequeAmount) {
+            return $sameDayTerms->first();
+        }
+
+        return null;
     }
 
     /**

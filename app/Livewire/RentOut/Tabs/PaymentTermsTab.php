@@ -52,7 +52,7 @@ class PaymentTermsTab extends Component
     protected function getRentOut()
     {
         return RentOut::with(['customer', 'property', 'paymentTerms' => function ($query) {
-            $query->orderBy($this->sortField, $this->sortDirection);
+            $query->orderBy($this->sortField, $this->sortDirection)->orderBy('id');
         }])->find($this->rentOutId);
     }
 
