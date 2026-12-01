@@ -16,7 +16,7 @@ class Table extends Component
 
     public $search = '';
 
-    public $limit = 12;
+    public $limit = 10;
 
     public $filter = 'date-created';
 

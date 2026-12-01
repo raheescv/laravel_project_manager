@@ -64,7 +64,7 @@ class VendorController extends Controller
                 'committed' => $contracts()->whereIn('status', ['active', 'completed'])->selectRaw('coalesce(sum(contract_amount), 0)'),
             ]))
             ->orderBy($sort, $direction)
-            ->paginate(min((int) $request->input('per_page', 20), 500));
+            ->paginate(min((int) $request->input('per_page', 20), 1000));
 
         $types = collect(VendorType::cases())->mapWithKeys(fn (VendorType $type): array => [$type->value => $type->label()]);
 

@@ -120,9 +120,13 @@
                     <div class="tools__end">
                         <span class="tools__cnt">{{ number_format($rows->total()) }} {{ Str::plural('payment', $rows->total()) }}</span>
                         <select wire:model.live="perPage" aria-label="Rows per page">
-                            <option value="25">25 rows</option>
+                            <option value="10">10 rows</option>
+                            <option value="20">20 rows</option>
+                            <option value="50">50 rows</option>
                             <option value="100">100 rows</option>
+                            <option value="200">200 rows</option>
                             <option value="500">500 rows</option>
+                            <option value="1000">1000 rows</option>
                         </select>
                     </div>
                 </div>

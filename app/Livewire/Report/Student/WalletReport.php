@@ -39,7 +39,7 @@ class WalletReport extends Component
     /** Only cards in overdraft (a negative balance). */
     public $overdrawn_only = false;
 
-    public $perPage = 25;
+    public $perPage = 20;
 
     public $sortField = 'accounts.name';
 

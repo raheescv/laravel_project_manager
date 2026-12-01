@@ -48,7 +48,7 @@ class OnlinePayments extends Component
 
     public ?string $to_date = null;
 
-    public int $perPage = 25;
+    public int $perPage = 20;
 
     /** The checkout open in the details popup. */
     public ?int $detailId = null;

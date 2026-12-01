@@ -18,7 +18,7 @@ class IssueItemWiseReport extends Component
 
     public $search = '';
 
-    public $limit = 25;
+    public $limit = 20;
 
     public $sortField = 'issues.date';
 

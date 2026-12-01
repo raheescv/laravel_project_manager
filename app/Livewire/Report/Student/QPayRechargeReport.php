@@ -41,7 +41,7 @@ class QPayRechargeReport extends Component
 
     public $to_date;
 
-    public $perPage = 25;
+    public $perPage = 20;
 
     /**
      * The transaction open in the details popup — in the URL, so the popup can be

@@ -115,3 +115,12 @@ it('accepts only the offered page sizes', function (): void {
         ->assertOk()
         ->assertSee('Showing 1–2 of 2');
 });
+
+it('offers up to 1000 rows per page', function (): void {
+    Livewire::test(SaleDaySessionsReport::class)
+        ->assertSeeHtml('<option value="1000">1000 rows</option>')
+        ->set('perPage', 1000)
+        ->assertSet('perPage', 1000)
+        ->assertOk()
+        ->assertSee('Showing 1–2 of 2');
+});

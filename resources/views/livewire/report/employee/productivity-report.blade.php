@@ -47,9 +47,12 @@
                         </span>
                         <select wire:model.live="perPage" class="form-select bg-white border-start-0 ps-0">
                             <option value="10">10 rows</option>
-                            <option value="25">25 rows</option>
+                            <option value="20">20 rows</option>
                             <option value="50">50 rows</option>
                             <option value="100">100 rows</option>
+                            <option value="200">200 rows</option>
+                            <option value="500">500 rows</option>
+                            <option value="1000">1000 rows</option>
                         </select>
                     </div>
                 </div>

@@ -170,8 +170,12 @@
 
                 <select wire:model.live="limit" class="p-sel" title="Rows per page">
                     <option value="10">Show 10</option>
+                    <option value="20">Show 20</option>
+                    <option value="50">Show 50</option>
                     <option value="100">Show 100</option>
+                    <option value="200">Show 200</option>
                     <option value="500">Show 500</option>
+                    <option value="1000">Show 1000</option>
                 </select>
 
                 <div class="dropdown">

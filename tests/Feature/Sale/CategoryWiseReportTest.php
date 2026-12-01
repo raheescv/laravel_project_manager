@@ -221,6 +221,15 @@ it('sorts only on whitelisted columns', function (): void {
     expect(collect($component->viewData('data')->items())->pluck('group_name')->first())->toBe('Shoes');
 });
 
+it('offers up to 1000 rows per page', function (): void {
+    Livewire::test(CategoryWiseReport::class)
+        ->assertSeeHtml('<option value="1000">1000 rows</option>')
+        ->set('limit', 1000)
+        ->assertSet('limit', 1000)
+        ->set('limit', 5000)
+        ->assertSet('limit', 20);
+});
+
 it('exports for permitted users only', function (): void {
     Livewire::test(CategoryWiseReport::class)
         ->call('export')

@@ -23,7 +23,7 @@ class CustomerAging extends Component
 
     public $to_date;
 
-    public $perPage = 25;
+    public $perPage = 20;
 
     public $sortField = 'accounts.name';
 

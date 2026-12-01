@@ -30,7 +30,7 @@ class CategoryWiseReport extends Component
 
     public const SORTABLE = ['group_name', 'products_count', 'bills_count', 'quantity', 'gross_amount', 'discount', 'tax_amount', 'return_total', 'net_total'];
 
-    public const PER_PAGE_OPTIONS = [10, 25, 50, 100];
+    public const PER_PAGE_OPTIONS = [10, 20, 50, 100, 200, 500, 1000];
 
     public const PRESETS = [
         'today' => 'Today',
@@ -62,7 +62,7 @@ class CategoryWiseReport extends Component
 
     public $to_date;
 
-    public $limit = 25;
+    public $limit = 20;
 
     public $sortField = 'net_total';
 
@@ -131,7 +131,7 @@ class CategoryWiseReport extends Component
             $this->preset = 'custom';
         }
         if (! in_array((int) $this->limit, self::PER_PAGE_OPTIONS, true)) {
-            $this->limit = 25;
+            $this->limit = 20;
         }
         $this->resetView();
     }

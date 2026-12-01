@@ -20,7 +20,7 @@ class Jobs extends Component
 
     public string $queue = '';
 
-    public int $limit = 25;
+    public int $limit = 20;
 
     public string $sortField = 'id';
 

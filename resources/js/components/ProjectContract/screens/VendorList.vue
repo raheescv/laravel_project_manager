@@ -76,7 +76,7 @@
             <div class="pa-pager">
                 <span class="d-flex align-items-center gap-2">
                     <select v-model.number="filters.per_page" class="form-select form-select-sm" style="width: auto" aria-label="Rows per page" @change="go(1)">
-                        <option :value="20">20</option><option :value="100">100</option><option :value="500">500</option>
+                        <option v-for="size in [10, 20, 50, 100, 200, 500, 1000]" :key="size" :value="size">{{ size }}</option>
                     </select>
                     {{ pagination.total ? `Showing ${(pagination.page - 1) * pagination.per_page + 1}–${Math.min(pagination.page * pagination.per_page, pagination.total)} of ${pagination.total}` : '' }}
                 </span>

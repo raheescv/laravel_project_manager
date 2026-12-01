@@ -204,9 +204,12 @@
                 </h5>
                 <select wire:model.live="perPage" class="form-select form-select-sm border-secondary-subtle shadow-sm" style="width: 120px">
                     <option value="10">10 per page</option>
-                    <option value="25">25 per page</option>
+                    <option value="20">20 per page</option>
                     <option value="50">50 per page</option>
                     <option value="100">100 per page</option>
+                    <option value="200">200 per page</option>
+                    <option value="500">500 per page</option>
+                    <option value="1000">1000 per page</option>
                 </select>
             </div>
         </div>

@@ -124,10 +124,12 @@
                 <div class="input-group input-group-sm inventory-limit-control">
                     <select wire:model.live="limit" class="form-select border-start-0">
                         <option value="10">10 rows</option>
+                        <option value="20">20 rows</option>
+                        <option value="50">50 rows</option>
                         <option value="100">100 rows</option>
+                        <option value="200">200 rows</option>
                         <option value="500">500 rows</option>
                         <option value="1000">1000 rows</option>
-                        <option value="1500">1500 rows</option>
                     </select>
                 </div>
                 <div class="input-group input-group-sm inventory-search-control">

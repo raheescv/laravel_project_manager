@@ -42,7 +42,7 @@ class TailoringNonDeliveryReport extends Component
 
     public $to_date = '';
 
-    public $limit = 25;
+    public $limit = 20;
 
     public $sortField = 'tailoring_orders.order_date';
 

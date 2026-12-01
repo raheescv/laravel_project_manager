@@ -28,7 +28,7 @@ class Dashboard extends Component
     #[Url]
     public string $category = '';
 
-    public int $perPage = 25;
+    public int $perPage = 20;
 
     public ?int $selectedId = null;
 

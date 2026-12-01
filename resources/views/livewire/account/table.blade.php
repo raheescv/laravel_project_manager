@@ -102,8 +102,12 @@
                 <div class="coax-divider d-none d-md-block"></div>
                 <select wire:model.live="limit" class="coax-select" aria-label="Rows per page">
                     <option value="10">10 / page</option>
+                    <option value="20">20 / page</option>
+                    <option value="50">50 / page</option>
                     <option value="100">100 / page</option>
+                    <option value="200">200 / page</option>
                     <option value="500">500 / page</option>
+                    <option value="1000">1000 / page</option>
                 </select>
                 <div class="dropdown">
                     <button class="coax-btn" type="button" data-bs-toggle="dropdown" aria-expanded="false" title="Visible columns">

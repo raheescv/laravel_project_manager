@@ -34,7 +34,7 @@ class RegistrationTable extends Component
     /** '' for all, 'new' or 'existing'. */
     public $parentType = '';
 
-    public $limit = 25;
+    public $limit = 20;
 
     public $selected = [];
 

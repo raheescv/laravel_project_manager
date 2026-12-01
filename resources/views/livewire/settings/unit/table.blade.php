@@ -25,8 +25,12 @@
                         </span>
                         <select wire:model.live="limit" class="form-select bg-transparent border-0 fw-semibold py-2" style="width: 80px; box-shadow: none; font-size: 0.875rem;">
                             <option value="10">10</option>
+                            <option value="20">20</option>
+                            <option value="50">50</option>
                             <option value="100">100</option>
+                            <option value="200">200</option>
                             <option value="500">500</option>
+                            <option value="1000">1000</option>
                         </select>
                     </div>
                     <div class="d-flex bg-light rounded-2 px-2 flex-grow-1 flex-md-grow-0" style="min-width: 250px;">

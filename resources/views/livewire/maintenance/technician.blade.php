@@ -98,10 +98,13 @@
                 <div class="col-md-2">
                     <label class="form-label fw-semibold small mb-1"><i class="fa fa-list text-muted me-1"></i>Per Page</label>
                     <select wire:model.live="limit" class="form-select form-select-sm">
-                        <option value="15">15</option>
+                        <option value="10">10</option>
+                        <option value="20">20</option>
                         <option value="50">50</option>
                         <option value="100">100</option>
+                        <option value="200">200</option>
                         <option value="500">500</option>
+                        <option value="1000">1000</option>
                     </select>
                 </div>
             </div>

@@ -25,7 +25,7 @@ class AmcReminder extends Component
 
     public bool $includeInactive = false;
 
-    public int $limit = 25;
+    public int $limit = 20;
 
     public string $sortField = 'renews_on';
 

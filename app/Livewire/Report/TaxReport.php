@@ -22,7 +22,7 @@ class TaxReport extends Component
 
     public $transaction_type = 'all'; // all, purchase, sale
 
-    public $limit = 25;
+    public $limit = 20;
 
     public $sortField = 'date';
 

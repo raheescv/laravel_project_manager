@@ -283,8 +283,12 @@
                     <div class="d-flex justify-content-between align-items-center">
                         <select wire:model.live="limit" class="form-select form-select-sm" style="width: auto;">
                             <option value="10">10 rows</option>
+                            <option value="20">20 rows</option>
                             <option value="50">50 rows</option>
                             <option value="100">100 rows</option>
+                            <option value="200">200 rows</option>
+                            <option value="500">500 rows</option>
+                            <option value="1000">1000 rows</option>
                         </select>
                         {{ $tableData->links() }}
                     </div>

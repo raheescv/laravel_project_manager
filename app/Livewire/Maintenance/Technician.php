@@ -14,7 +14,7 @@ class Technician extends Component
 
     public $search = '';
 
-    public $limit = 15;
+    public $limit = 20;
 
     public $sortField = 'maintenance_complaints.id';
 

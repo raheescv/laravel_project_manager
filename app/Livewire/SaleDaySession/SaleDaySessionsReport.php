@@ -24,7 +24,7 @@ class SaleDaySessionsReport extends Component
 
     public const STATUSES = ['' => 'All', 'open' => 'Open', 'closed' => 'Closed'];
 
-    public const PER_PAGE_OPTIONS = [10, 25, 50, 100];
+    public const PER_PAGE_OPTIONS = [10, 20, 50, 100, 200, 500, 1000];
 
     protected const SORTABLE = ['id', 'opened_at', 'difference_amount'];
 
@@ -43,7 +43,7 @@ class SaleDaySessionsReport extends Component
 
     public $sortDirection = 'desc';
 
-    public $perPage = 25;
+    public $perPage = 20;
 
     protected $paginationTheme = 'bootstrap';
 
@@ -114,7 +114,7 @@ class SaleDaySessionsReport extends Component
 
         $sortField = in_array($this->sortField, self::SORTABLE, true) ? $this->sortField : 'opened_at';
         $sortDirection = $this->sortDirection === 'asc' ? 'asc' : 'desc';
-        $perPage = in_array((int) $this->perPage, self::PER_PAGE_OPTIONS, true) ? (int) $this->perPage : 25;
+        $perPage = in_array((int) $this->perPage, self::PER_PAGE_OPTIONS, true) ? (int) $this->perPage : 20;
 
         $sessions = $base()
             ->with(['branch', 'opener', 'closer'])

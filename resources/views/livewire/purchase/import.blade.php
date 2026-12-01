@@ -549,9 +549,13 @@
                                     </span>
                                     <div class="d-flex align-items-center gap-2 ms-auto">
                                         <select class="form-select form-select-sm" style="width:auto" wire:model.live="perPage">
-                                            <option value="25">25 / page</option>
+                                            <option value="10">10 / page</option>
+                                            <option value="20">20 / page</option>
                                             <option value="50">50 / page</option>
                                             <option value="100">100 / page</option>
+                                            <option value="200">200 / page</option>
+                                            <option value="500">500 / page</option>
+                                            <option value="1000">1000 / page</option>
                                         </select>
                                         <div class="btn-group btn-group-sm">
                                             <button type="button" class="btn btn-outline-secondary" @disabled($page <= 1)

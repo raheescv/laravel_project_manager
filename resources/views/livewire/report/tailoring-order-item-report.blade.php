@@ -12,10 +12,12 @@
             <div class="col d-flex gap-2 justify-content-end align-items-center flex-wrap">
                 <select wire:model.live="limit" class="form-select form-select-sm" style="width: 6.5rem;">
                     <option value="10">10</option>
-                    <option value="25">25</option>
+                    <option value="20">20</option>
                     <option value="50">50</option>
                     <option value="100">100</option>
+                    <option value="200">200</option>
                     <option value="500">500</option>
+                    <option value="1000">1000</option>
                 </select>
                 <span class="text-muted small">rows</span>
                 <div class="input-group input-group-sm" style="width: 12rem;">

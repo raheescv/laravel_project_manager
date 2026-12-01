@@ -374,10 +374,13 @@
         <div class="pager">
             <span class="rows">Rows
                 <select wire:model.live="limit" class="ctl" aria-label="Rows per page">
-                    <option value="15">15</option>
+                    <option value="10">10</option>
+                    <option value="20">20</option>
                     <option value="50">50</option>
                     <option value="100">100</option>
-                    <option value="250">250</option>
+                    <option value="200">200</option>
+                    <option value="500">500</option>
+                    <option value="1000">1000</option>
                 </select>
             </span>
             {{ $list->links() }}

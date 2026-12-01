@@ -26,7 +26,7 @@ class BankReconciliationReport extends Component
     private const FILTER_PENDING = 'pending';
 
     // Default values
-    private const DEFAULT_PER_PAGE = 25;
+    private const DEFAULT_PER_PAGE = 20;
 
     private const DEFAULT_SORT_FIELD = 'journal_entries.date';
 

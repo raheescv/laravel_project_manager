@@ -21,7 +21,7 @@ class Table extends Component
 
     public $search = '';
 
-    public $limit = 15;
+    public $limit = 20;
 
     public $selected = [];
 

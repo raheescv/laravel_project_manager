@@ -19,7 +19,7 @@ class FailedJobs extends Component
 
     public $to_date;
 
-    public int $limit = 25;
+    public int $limit = 20;
 
     public string $sortField = 'failed_at';
 

@@ -32,9 +32,13 @@
                     <input type="text" wire:model.live.debounce.400ms="search" autofocus placeholder="Name, admission no, card, parent name or mobile…"
                         class="form-control form-control-sm border-secondary-subtle shadow-sm" autocomplete="off">
                     <select wire:model.live="limit" class="form-select form-select-sm border-secondary-subtle" style="max-width: 7rem" aria-label="Rows per page">
-                        <option value="25">25</option>
+                        <option value="10">10</option>
+                        <option value="20">20</option>
+                        <option value="50">50</option>
                         <option value="100">100</option>
+                        <option value="200">200</option>
                         <option value="500">500</option>
+                        <option value="1000">1000</option>
                     </select>
                 </div>
             </div>
