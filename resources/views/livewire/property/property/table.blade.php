@@ -79,7 +79,7 @@
             .propx .f-item .ts-wrapper{ font-size:11.5px; }
 
             /* Columns dropdown (bootstrap) reskin */
-            .propx .cols-menu{ background:var(--surface); border:1px solid var(--line); border-radius:12px; box-shadow:var(--shadow-lg); padding:8px; min-width:210px; }
+            .propx .cols-menu{ background:var(--surface); border:1px solid var(--line); border-radius:12px; box-shadow:var(--shadow-lg); padding:8px; min-width:210px; max-height:min(70vh, 520px); overflow-y:auto; }
             .propx .cols-menu .dh{ font-size:9.5px; font-weight:750; letter-spacing:.6px; text-transform:uppercase; color:var(--muted); padding:4px 8px; }
             .propx .cols-menu .form-check{ padding:5px 8px 5px 30px; border-radius:8px; margin:0; }
             .propx .cols-menu .form-check:hover{ background:var(--surface-2); }
@@ -286,6 +286,9 @@
                             @if($columns['parking'])<th>Parking</th>@endif
                             @if($columns['status'])<th><x-sortable-header :direction="$sortDirection" :sortField="$sortField" field="status" label="Status" /></th>@endif
                             @if($columns['availability'])<th><x-sortable-header :direction="$sortDirection" :sortField="$sortField" field="availability_status" label="Availability" /></th>@endif
+                            @foreach($optionalColumns as $key)
+                                @if($columns[$key])<th><x-sortable-header :direction="$sortDirection" :sortField="$sortField" :field="$key" :label="$columnLabels[$key]" /></th>@endif
+                            @endforeach
                             <th style="text-align:center">Actions</th>
                         </tr>
                     </thead>
@@ -361,6 +364,29 @@
                                     @endif
                                 </td>
                                 @endif
+                                @foreach($optionalColumns as $key)
+                                    @if($columns[$key])
+                                    <td>
+                                        @switch($key)
+                                            @case('size')
+                                                @if($item->size !== null){{ number_format($item->size, 2) }}@else<span class="faint">—</span>@endif
+                                                @break
+                                            @case('flag')
+                                                @if($item->flag)<span class="chip {{ $item->flag === 'active' ? 'soft' : 'acc' }}">{{ ucfirst($item->flag) }}</span>@else<span class="faint">—</span>@endif
+                                                @break
+                                            @case('remark')
+                                            @case('description')
+                                                @if($item->{$key})<span title="{{ $item->{$key} }}">{{ \Illuminate\Support\Str::limit($item->{$key}, 40) }}</span>@else<span class="faint">—</span>@endif
+                                                @break
+                                            @case('created_at')
+                                                @if($item->created_at){{ systemDateTime($item->created_at) }}@else<span class="faint">—</span>@endif
+                                                @break
+                                            @default
+                                                @if(filled($item->{$key})){{ $item->{$key} }}@else<span class="faint">—</span>@endif
+                                        @endswitch
+                                    </td>
+                                    @endif
+                                @endforeach
                                 <td style="text-align:center">
                                     <a href="{{ route('property::property::view', $item->id) }}" class="act-btn" title="View" data-bs-toggle="tooltip">
                                         <i class="fa fa-eye"></i>

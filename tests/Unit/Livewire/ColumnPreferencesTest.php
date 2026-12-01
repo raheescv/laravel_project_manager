@@ -77,3 +77,32 @@ it('offers a receipt for credit rows and a voucher for debit rows in the payment
         ->and($creditGuardPosition)->toBeLessThan($receiptPosition)
         ->and(substr($view, $receiptPosition, $voucherPosition - $receiptPosition))->toContain('@else');
 });
+
+it('offers every property field in the column menu with the new ones hidden by default', function (): void {
+    $table = new PropertyTable();
+    $defaults = defaultColumnsFor($table);
+
+    expect(array_keys($table->columnLabels))->toBe(array_keys($defaults))
+        ->and($defaults)->toMatchArray([
+            'type' => true,
+            'availability' => true,
+            'code' => false,
+            'size' => false,
+            'kahramaa' => false,
+            'gas_meter_number' => false,
+            'water_number' => false,
+            'btu_number' => false,
+            'flag' => false,
+            'remark' => false,
+            'created_at' => false,
+        ]);
+});
+
+it('keeps a saved property preference while hiding newly shipped columns', function (): void {
+    $resolved = resolveColumnsFor(new PropertyTable(), ['type' => false, 'rent' => true]);
+
+    expect($resolved['type'])->toBeFalse()
+        ->and($resolved['rent'])->toBeTrue()
+        ->and($resolved['kahramaa'])->toBeFalse()
+        ->and($resolved['code'])->toBeFalse();
+});

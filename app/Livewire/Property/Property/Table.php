@@ -52,6 +52,34 @@ class Table extends Component
         'parking' => 'Parking',
         'status' => 'Status',
         'availability' => 'Availability',
+        'code' => 'Code',
+        'unit_no' => 'Unit No',
+        'rooms' => 'Rooms',
+        'hall' => 'Hall',
+        'kitchen' => 'Kitchen',
+        'toilet' => 'Toilet',
+        'size' => 'Size',
+        'furniture' => 'Furniture',
+        'electricity' => 'Electricity',
+        'kahramaa' => 'Kahramaa',
+        'gas_meter_number' => 'Gas Meter No',
+        'water_number' => 'Water No',
+        'btu_number' => 'BTU No',
+        'flag' => 'Flag',
+        'remark' => 'Remark',
+        'description' => 'Description',
+        'created_at' => 'Created At',
+    ];
+
+    /**
+     * Columns rendered generically after the core set; hidden until the user opts in.
+     *
+     * @var list<string>
+     */
+    private const OPTIONAL_COLUMNS = [
+        'code', 'unit_no', 'rooms', 'hall', 'kitchen', 'toilet', 'size', 'furniture',
+        'electricity', 'kahramaa', 'gas_meter_number', 'water_number', 'btu_number',
+        'flag', 'remark', 'description', 'created_at',
     ];
 
     protected $paginationTheme = 'bootstrap';
@@ -77,6 +105,7 @@ class Table extends Component
             'parking' => true,
             'status' => true,
             'availability' => true,
+            ...array_fill_keys(self::OPTIONAL_COLUMNS, false),
         ];
     }
 
@@ -243,6 +272,7 @@ class Table extends Component
         return view('livewire.property.property.table', [
             'data' => $data,
             'stats' => $this->stats(),
+            'optionalColumns' => self::OPTIONAL_COLUMNS,
         ]);
     }
 }
