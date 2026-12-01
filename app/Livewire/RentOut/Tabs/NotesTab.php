@@ -2,7 +2,9 @@
 
 namespace App\Livewire\RentOut\Tabs;
 
+use App\Livewire\RentOut\Concerns\ExportsAgreementTab;
 use App\Models\RentOut;
+use App\Models\RentOutNote;
 use App\Models\User;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -11,6 +13,8 @@ use Livewire\Component;
 
 class NotesTab extends Component
 {
+    use ExportsAgreementTab;
+
     public $rentOutId;
 
     public $newNote = '';
@@ -64,6 +68,30 @@ class NotesTab extends Component
             DB::rollback();
             $this->dispatch('error', message: $e->getMessage());
         }
+    }
+
+    protected function exportSlug(): string
+    {
+        return 'notes';
+    }
+
+    protected function exportHeadings(): array
+    {
+        return ['#', 'Note', 'Created By', 'Created At'];
+    }
+
+    protected function exportRows(): array
+    {
+        $notes = RentOut::with('notes.creator')->find($this->rentOutId)?->notes ?? collect();
+
+        return $notes->values()
+            ->map(fn (RentOutNote $note, int $index): array => [
+                $index + 1,
+                $note->note,
+                $note->creator?->name,
+                $note->created_at?->format('d-m-Y H:i'),
+            ])
+            ->all();
     }
 
     public function render()

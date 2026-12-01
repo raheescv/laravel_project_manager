@@ -28,6 +28,7 @@
                 wire:click="openServicePaymentModal">
                 <i class="fa fa-money me-1"></i> Pay Existing
             </button>
+            @include('livewire.rent-out.partials.tab-export-button')
         </div>
     </div>
 

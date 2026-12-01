@@ -2,8 +2,16 @@
 
 use App\Exports\RentOut\AgreementPaymentsExport;
 use App\Exports\RentOut\AgreementPaymentTermsExport;
+use App\Exports\RentOut\AgreementTabExport;
+use App\Livewire\RentOut\Tabs\ChequesTab;
+use App\Livewire\RentOut\Tabs\CommissionTab;
+use App\Livewire\RentOut\Tabs\NotesTab;
 use App\Livewire\RentOut\Tabs\PaymentTab;
 use App\Livewire\RentOut\Tabs\PaymentTermsTab;
+use App\Livewire\RentOut\Tabs\RoiTab;
+use App\Livewire\RentOut\Tabs\SecurityTab;
+use App\Livewire\RentOut\Tabs\ServicesTab;
+use App\Livewire\RentOut\Tabs\TransactionsTab;
 use App\Models\Account;
 use App\Models\Branch;
 use App\Models\Property;
@@ -11,6 +19,8 @@ use App\Models\PropertyBuilding;
 use App\Models\PropertyGroup;
 use App\Models\PropertyType;
 use App\Models\RentOut;
+use App\Models\RentOutCheque;
+use App\Models\RentOutNote;
 use App\Models\RentOutPaymentTerm;
 use App\Models\RentOutTransaction;
 use App\Models\Tenant;
@@ -119,4 +129,84 @@ it('hides and blocks export without the export permission', function (): void {
         ->assertDontSeeHtml('wire:click="export"')
         ->call('export')
         ->assertForbidden();
+});
+
+dataset('management tabs', [
+    'services' => [ServicesTab::class, 'services'],
+    'roi' => [RoiTab::class, 'roi'],
+    'commission' => [CommissionTab::class, 'commission'],
+    'cheques' => [ChequesTab::class, 'cheques'],
+    'security' => [SecurityTab::class, 'security'],
+    'notes' => [NotesTab::class, 'notes'],
+    'transactions' => [TransactionsTab::class, 'transactions'],
+]);
+
+it('downloads each management tab as excel', function (string $component, string $slug): void {
+    $this->user->givePermissionTo(Permission::findOrCreate('rent out lease.export', 'web'));
+
+    Livewire::test($component, ['rentOutId' => $this->rentOut->id])
+        ->assertSeeHtml('wire:click="export"')
+        ->call('export');
+
+    Excel::assertDownloaded('agreement-'.$this->rentOut->id.'-'.$slug.'-'.now()->format('Y-m-d').'.xlsx', function (AgreementTabExport $export): bool {
+        return $export->headings()[0] === '#';
+    });
+})->with('management tabs');
+
+it('hides and blocks the management tab export without the export permission', function (string $component): void {
+    Livewire::test($component, ['rentOutId' => $this->rentOut->id])
+        ->assertDontSeeHtml('wire:click="export"')
+        ->call('export')
+        ->assertForbidden();
+})->with('management tabs');
+
+it('exports the services tab rows with a total', function (): void {
+    $this->user->givePermissionTo(Permission::findOrCreate('rent out lease.export', 'web'));
+
+    Livewire::test(ServicesTab::class, ['rentOutId' => $this->rentOut->id])->call('export');
+
+    Excel::assertDownloaded('agreement-'.$this->rentOut->id.'-services-'.now()->format('Y-m-d').'.xlsx', function (AgreementTabExport $export): bool {
+        $rows = $export->array();
+
+        return count($rows) === 2
+            && $rows[0][2] === 'Service' && $rows[0][4] === 'EX Cash' && $rows[0][5] === 500.0
+            && $rows[1][4] === 'Total' && $rows[1][5] === 500.0;
+    });
+});
+
+it('exports the transactions ledger with its running balance and totals', function (): void {
+    $this->user->givePermissionTo(Permission::findOrCreate('rent out lease.export', 'web'));
+
+    Livewire::test(TransactionsTab::class, ['rentOutId' => $this->rentOut->id])->call('export');
+
+    Excel::assertDownloaded('agreement-'.$this->rentOut->id.'-transactions-'.now()->format('Y-m-d').'.xlsx', function (AgreementTabExport $export): bool {
+        $rows = $export->array();
+        $total = array_pop($rows);
+
+        return count($rows) === 4
+            && $total === ['', '', '', 'Total', 1300.0, 1500.0, -200.0, '']
+            && end($rows)[6] === -200.0;
+    });
+});
+
+it('exports cheques and notes as shown on their tabs', function (): void {
+    $this->user->givePermissionTo(Permission::findOrCreate('rent out lease.export', 'web'));
+    RentOutCheque::create([
+        'tenant_id' => $this->rentOut->tenant_id, 'branch_id' => $this->rentOut->branch_id, 'rent_out_id' => $this->rentOut->id,
+        'cheque_no' => 'CHQ-1', 'bank_name' => 'EX Bank', 'amount' => 750, 'date' => now()->toDateString(),
+        'status' => 'uncleared', 'payee_name' => 'EX Customer', 'created_by' => $this->user->id,
+    ]);
+    RentOutNote::create(['tenant_id' => $this->rentOut->tenant_id, 'rent_out_id' => $this->rentOut->id, 'note' => 'Call the tenant', 'created_by' => $this->user->id]);
+
+    Livewire::test(ChequesTab::class, ['rentOutId' => $this->rentOut->id])->call('export');
+    Livewire::test(NotesTab::class, ['rentOutId' => $this->rentOut->id])->call('export');
+
+    Excel::assertDownloaded('agreement-'.$this->rentOut->id.'-cheques-'.now()->format('Y-m-d').'.xlsx', function (AgreementTabExport $export): bool {
+        $rows = $export->array();
+
+        return $rows[0][1] === 'CHQ-1' && $rows[0][4] === 750.0 && $rows[1][4] === 750.0;
+    });
+    Excel::assertDownloaded('agreement-'.$this->rentOut->id.'-notes-'.now()->format('Y-m-d').'.xlsx', function (AgreementTabExport $export): bool {
+        return $export->array() === [[1, 'Call the tenant', 'EX User', now()->format('d-m-Y H:i')]];
+    });
 });

@@ -19,6 +19,7 @@
                     <i class="fa fa-share me-1"></i> Pay ROI
                 </button>
             @endcan
+            @include('livewire.rent-out.partials.tab-export-button')
         </div>
     </div>
 

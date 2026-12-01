@@ -2,6 +2,7 @@
 
 namespace App\Livewire\RentOut\Tabs;
 
+use App\Livewire\RentOut\Concerns\ExportsAgreementTab;
 use App\Models\Journal;
 use App\Models\JournalEntry;
 use App\Models\RentOutRoi;
@@ -13,6 +14,8 @@ use Livewire\Component;
 
 class RoiTab extends Component
 {
+    use ExportsAgreementTab;
+
     public $rentOutId;
 
     public function mount($rentOutId)
@@ -148,6 +151,45 @@ class RoiTab extends Component
                 'balance' => $balance,
             ];
         });
+    }
+
+    protected function exportSlug(): string
+    {
+        return 'roi';
+    }
+
+    protected function exportHeadings(): array
+    {
+        return ['#', 'Date', 'Type', 'Details', 'Credit', 'Debit', 'Balance', 'Remark'];
+    }
+
+    protected function exportRows(): array
+    {
+        $totals = RentOutRoi::totalsFor($this->rentOutId);
+
+        return $this->ledger()
+            ->map(function (array $entry, int $index): array {
+                $transaction = $entry['transaction'];
+                $roi = $entry['roi'];
+                $isPayment = $transaction->source === RentOutRoi::PAYMENT_SOURCE;
+
+                return [
+                    $index + 1,
+                    $transaction->date?->format('d-m-Y'),
+                    $isPayment ? 'Payment' : 'ROI',
+                    match (true) {
+                        $isPayment => $transaction->account?->name,
+                        $roi !== null => $roi->start_date?->format('d-m-Y').' → '.$roi->end_date?->format('d-m-Y').' · '.$roi->no_of_months.' × '.number_format((float) $roi->per_month_roi, 2),
+                        default => null,
+                    },
+                    (float) $transaction->credit,
+                    (float) $transaction->debit,
+                    (float) $entry['balance'],
+                    $transaction->remark,
+                ];
+            })
+            ->push(['', '', '', 'Total', (float) $totals['accrued'], (float) $totals['paid'], (float) $totals['balance'], ''])
+            ->all();
     }
 
     public function render()

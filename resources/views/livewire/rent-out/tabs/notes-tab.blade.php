@@ -61,12 +61,13 @@
                 </div>
             </div>
         </div>
-        <div class="col-auto">
+        <div class="col-auto d-flex gap-1">
             <button type="button" class="btn btn-outline-primary d-inline-flex align-items-center"
                 style="font-size: .7rem; padding: .2rem .5rem; border-radius: 4px;"
                 wire:click="addNote">
                 <i class="fa fa-plus me-1"></i> Add Note
             </button>
+            @include('livewire.rent-out.partials.tab-export-button')
         </div>
     </div>
     @php

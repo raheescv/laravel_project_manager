@@ -452,7 +452,6 @@ it('prints the commission invoice after finance approval and the payment voucher
     };
 
     $approved = commissionAt($this->rentOutId, 'finance_approved');
-    file_put_contents('/private/tmp/claude-501/-Users-Shared-sites-personal-main-projects-project-manager/3752003b-2331-4a72-bfb8-8ca268173f53/scratchpad/inv.html', $render($approved, 'invoice'));
     expect($render($approved, 'invoice'))
         ->toContain('Commission Invoice')
         ->toContain($approved->invoice_no)
@@ -466,7 +465,6 @@ it('prints the commission invoice after finance approval and the payment voucher
         ->assertDontSee(route('print::rentout::commission', ['kind' => 'voucher', 'id' => $approved->id], false));
 
     $paid = commissionAt($this->rentOutId, 'paid', 2);
-    file_put_contents('/private/tmp/claude-501/-Users-Shared-sites-personal-main-projects-project-manager/3752003b-2331-4a72-bfb8-8ca268173f53/scratchpad/vou.html', $render($paid, 'voucher'));
     expect($render($paid, 'voucher'))
         ->toContain('Commission Payment Voucher')
         ->toContain($paid->voucherNo())

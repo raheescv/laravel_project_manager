@@ -3,6 +3,7 @@
 namespace App\Livewire\RentOut\Tabs;
 
 use App\Enums\RentOut\CommissionStatus;
+use App\Livewire\RentOut\Concerns\ExportsAgreementTab;
 use App\Livewire\RentOut\Concerns\ManagesCommissionWorkflow;
 use App\Models\RentOutCommission;
 use Carbon\CarbonInterface;
@@ -19,6 +20,7 @@ use Livewire\Component;
  */
 class CommissionTab extends Component
 {
+    use ExportsAgreementTab;
     use ManagesCommissionWorkflow;
 
     public $rentOutId;
@@ -122,12 +124,52 @@ class CommissionTab extends Component
             ->values();
     }
 
-    public function render()
+    /** @return Collection<int, RentOutCommission> */
+    protected function commissions(): Collection
     {
-        $commissions = RentOutCommission::with(['agent:id,name', 'creator:id,name', 'submitter:id,name', 'ceoApprover:id,name', 'ownerApprover:id,name', 'financeApprover:id,name', 'rejecter:id,name', 'paymentAccount:id,name'])
+        return RentOutCommission::with(['agent:id,name', 'creator:id,name', 'submitter:id,name', 'ceoApprover:id,name', 'ownerApprover:id,name', 'financeApprover:id,name', 'rejecter:id,name', 'paymentAccount:id,name'])
             ->where('rent_out_id', $this->rentOutId)
             ->orderBy('id')
             ->get();
+    }
+
+    protected function exportSlug(): string
+    {
+        return 'commission';
+    }
+
+    protected function exportHeadings(): array
+    {
+        return ['#', 'Date', 'Salesman', 'Type', '%', 'Commission', 'Status', 'Invoice No', 'Finance Approved', 'Paid Date', 'Paid From', 'Remark'];
+    }
+
+    protected function exportRows(): array
+    {
+        $commissions = $this->commissions();
+        $activeTotal = (float) $commissions->where('status', '!=', CommissionStatus::Rejected)->sum('amount');
+
+        return $commissions->values()
+            ->map(fn (RentOutCommission $commission, int $index): array => [
+                $index + 1,
+                $commission->date?->format('d-m-Y'),
+                $commission->agent?->name,
+                $commission->typeLabel(),
+                $commission->commission_type === RentOutCommission::TYPE_PERCENTAGE ? (float) $commission->commission_percentage : null,
+                (float) $commission->amount,
+                $commission->status->label(),
+                $commission->invoice_no,
+                $commission->finance_approved_at?->format('d-m-Y'),
+                $commission->paid_date?->format('d-m-Y'),
+                $commission->paymentAccount?->name,
+                $commission->remark,
+            ])
+            ->push(['', '', '', '', 'Total (excl. rejected)', $activeTotal, '', '', '', '', '', ''])
+            ->all();
+    }
+
+    public function render()
+    {
+        $commissions = $this->commissions();
 
         $selected = $commissions->firstWhere('id', $this->selectedId) ?? $commissions->last();
         $active = $commissions->where('status', '!=', CommissionStatus::Rejected);

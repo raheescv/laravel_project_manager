@@ -5,6 +5,7 @@ namespace App\Livewire\RentOut\Tabs;
 use App\Actions\RentOut\Cheque\DeleteAction;
 use App\Actions\RentOut\Cheque\UpdateStatusAction;
 use App\Enums\RentOut\AgreementType;
+use App\Livewire\RentOut\Concerns\ExportsAgreementTab;
 use App\Models\RentOut;
 use App\Models\RentOutCheque;
 use App\Models\RentOutPaymentTerm;
@@ -14,6 +15,8 @@ use Livewire\Component;
 
 class ChequesTab extends Component
 {
+    use ExportsAgreementTab;
+
     public $rentOutId;
 
     public $sortField = 'date';
@@ -237,6 +240,37 @@ class ChequesTab extends Component
             DB::rollback();
             $this->dispatch('error', message: $e->getMessage());
         }
+    }
+
+    protected function exportSlug(): string
+    {
+        return 'cheques';
+    }
+
+    protected function exportHeadings(): array
+    {
+        return ['#', 'Cheque No', 'Bank', 'Date', 'Amount', 'Payee', 'Status', 'Remarks'];
+    }
+
+    protected function exportRows(): array
+    {
+        $cheques = RentOutCheque::where('rent_out_id', $this->rentOutId)
+            ->orderBy($this->sortField, $this->sortDirection)
+            ->get();
+
+        return $cheques->values()
+            ->map(fn (RentOutCheque $cheque, int $index): array => [
+                $index + 1,
+                $cheque->cheque_no,
+                $cheque->bank_name,
+                $cheque->date?->format('d-m-Y'),
+                (float) $cheque->amount,
+                $cheque->payee_name,
+                $cheque->status?->label(),
+                $cheque->remarks,
+            ])
+            ->push(['', '', '', 'Total', (float) $cheques->sum('amount'), '', '', ''])
+            ->all();
     }
 
     public function render()

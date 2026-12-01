@@ -7,6 +7,7 @@
             <strong>{{ $entries->count() }}</strong> transaction(s)
             &middot; Balance: <strong class="{{ $balance > 0 ? 'text-danger' : 'text-success' }}">{{ number_format($balance, 2) }}</strong>
         </div>
+        @include('livewire.rent-out.partials.tab-export-button')
     </div>
 
     {{-- Table --}}

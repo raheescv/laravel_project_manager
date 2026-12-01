@@ -3,6 +3,7 @@
 namespace App\Livewire\RentOut\Tabs;
 
 use App\Actions\RentOut\Security\DeleteAction;
+use App\Livewire\RentOut\Concerns\ExportsAgreementTab;
 use App\Models\RentOut;
 use App\Models\RentOutSecurity;
 use App\Support\RentOutConfig;
@@ -12,6 +13,8 @@ use Livewire\Component;
 
 class SecurityTab extends Component
 {
+    use ExportsAgreementTab;
+
     public $rentOutId;
 
     public function mount($rentOutId)
@@ -85,6 +88,38 @@ class SecurityTab extends Component
             DB::rollback();
             $this->dispatch('error', message: $e->getMessage());
         }
+    }
+
+    protected function exportSlug(): string
+    {
+        return 'security';
+    }
+
+    protected function exportHeadings(): array
+    {
+        return ['#', 'Amount', 'Payment Method', 'Cheque No', 'Bank', 'Type', 'Status', 'Due Date', 'Collected Date', 'Returned Date', 'Remarks'];
+    }
+
+    protected function exportRows(): array
+    {
+        $securities = RentOut::with('securities.account')->find($this->rentOutId)?->securities ?? collect();
+
+        return $securities->values()
+            ->map(fn (RentOutSecurity $security, int $index): array => [
+                $index + 1,
+                (float) $security->amount,
+                $security->account?->name ?? $security->payment_mode?->label(),
+                $security->cheque_no,
+                $security->bank_name,
+                $security->type?->label(),
+                $security->status?->label(),
+                $security->due_date?->format('d-m-Y'),
+                $security->collected_date?->format('d-m-Y'),
+                $security->returned_date?->format('d-m-Y'),
+                $security->remarks,
+            ])
+            ->push(['Total', (float) $securities->sum('amount'), '', '', '', '', '', '', '', '', ''])
+            ->all();
     }
 
     public function render()

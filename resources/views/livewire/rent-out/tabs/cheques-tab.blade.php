@@ -25,6 +25,7 @@
                 wire:click="openMultipleChequeModal">
                 <i class="fa fa-copy me-1"></i> Multiple Cheques
             </button>
+            @include('livewire.rent-out.partials.tab-export-button')
         </div>
     </div>
 

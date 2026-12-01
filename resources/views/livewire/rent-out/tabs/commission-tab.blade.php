@@ -48,6 +48,7 @@
                     </button>
                 @endcan
             @endif
+            @include('livewire.rent-out.partials.tab-export-button')
         </div>
     </div>
 

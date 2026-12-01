@@ -3,6 +3,7 @@
 namespace App\Livewire\RentOut\Tabs;
 
 use App\Enums\RentOut\AgreementType;
+use App\Livewire\RentOut\Concerns\ExportsAgreementTab;
 use App\Models\Account;
 use App\Models\RentOut;
 use App\Models\RentOutPaymentTerm;
@@ -14,6 +15,8 @@ use Livewire\Component;
 
 class TransactionsTab extends Component
 {
+    use ExportsAgreementTab;
+
     public $rentOutId;
 
     public $sortField = 'date';
@@ -37,6 +40,37 @@ class TransactionsTab extends Component
 
     #[On('rent-out-updated')]
     public function refresh() {}
+
+    protected function exportSlug(): string
+    {
+        return 'transactions';
+    }
+
+    protected function exportHeadings(): array
+    {
+        return ['#', 'Date', 'Category', 'Payment Mode', 'Debit', 'Credit', 'Balance', 'Remark'];
+    }
+
+    protected function exportRows(): array
+    {
+        $ledger = $this->ledger();
+        $totalDebit = (float) $ledger->sum('debit');
+        $totalCredit = (float) $ledger->sum('credit');
+
+        return $this->sortForDisplay($ledger)
+            ->map(fn (array $entry, int $index): array => [
+                $index + 1,
+                $entry['date']?->format('d-m-Y'),
+                $entry['category'],
+                $entry['payment_mode'],
+                (float) $entry['debit'],
+                (float) $entry['credit'],
+                (float) $entry['balance'],
+                $entry['remark'],
+            ])
+            ->push(['', '', '', 'Total', $totalDebit, $totalCredit, $totalDebit - $totalCredit, ''])
+            ->all();
+    }
 
     public function render()
     {
