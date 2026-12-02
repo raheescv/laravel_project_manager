@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <title>Rentout Statement</title>
+    <title>Statement of Account</title>
     <style>
         * { box-sizing: border-box; }
 
@@ -35,6 +35,14 @@
         .info-table td.info-gap { width: 8px; }
 
         .box { border: 1px solid #c8d8e8; padding: 8px 10px; background: #f7fbff; }
+        .box-heading-row { display: flex; justify-content: space-between; align-items: baseline; }
+        .box-heading-row .box-heading { flex: 1; }
+        .generated-on {
+            font-size: 8px; color: #1e3a5f; font-weight: 700; white-space: nowrap;
+            border-bottom: 1px solid #d0e4f4; padding-bottom: 4px; margin-bottom: 6px;
+        }
+        .generated-on span { font-weight: 400; color: #666; text-transform: uppercase; letter-spacing: .6px; font-size: 7px; }
+        .row-category { display: block; font-size: 7.5px; color: #777; margin-top: 1px; }
         .box-heading {
             font-size: 7.5px; font-weight: 700; text-transform: uppercase;
             letter-spacing: 1.2px; color: #2563a8;
@@ -86,10 +94,6 @@
         .cr { color: #1a7a3c; font-weight: 700; }
         .muted { color: #bbb; }
 
-        .page-footer {
-            border-top: 1px solid #dce8f0; padding: 5px 18px;
-            text-align: center; font-size: 7.5px; color: #aaa;
-        }
     </style>
 </head>
 @php
@@ -119,7 +123,7 @@
 
     <table class="title-table" cellpadding="0" cellspacing="0">
         <tr>
-            <td><div class="doc-name">Rentout Statement</div></td>
+            <td><div class="doc-name">Statement of Account</div></td>
             <td class="title-right">
                 <strong>{{ $rentOut->customer?->name ?? '-' }}</strong><br>
                 Ref: {{ $rentOut->reference_no }}
@@ -154,7 +158,10 @@
             <td class="info-gap"></td>
             <td style="width:46%;">
                 <div class="box">
-                    <div class="box-heading">Balance Summary</div>
+                    <div class="box-heading-row">
+                        <div class="box-heading">Balance Summary</div>
+                        <div class="generated-on"><span>Generated</span> {{ systemDate($generatedAt) }} {{ $generatedAt->format('h:i A') }}</div>
+                    </div>
                     <table class="sum-grid" cellpadding="0" cellspacing="0">
                         <tr>
                             <td>
@@ -209,6 +216,9 @@
                             @if (!empty($single['cheque_no']))
                                 : {{ $single['cheque_no'] }}
                             @endif
+                            @if (!empty($single['category']))
+                                <span class="row-category">{{ $single['category'] }}</span>
+                            @endif
                         </td>
                         <td class="r">
                             @if (($single['debit'] ?? 0) > 0)
@@ -245,10 +255,6 @@
                 </tr>
             </tfoot>
         </table>
-    </div>
-
-    <div class="page-footer">
-        Computer generated document &bull; {{ now()->format('d/m/Y h:i A') }}
     </div>
 </body>
 </html>

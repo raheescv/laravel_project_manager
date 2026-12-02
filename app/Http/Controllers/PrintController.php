@@ -122,13 +122,18 @@ class PrintController extends Controller
         $this->authorizeRentOutPrint($rentOut, 'soaStatementPermission');
 
         $payments = (new StatementEntriesAction())->execute($rentOut, $fromDate, $toDate);
+        $generatedAt = now();
 
         $data = array_merge(
-            compact('rentOut', 'payments', 'fromDate', 'toDate'),
+            compact('rentOut', 'payments', 'fromDate', 'toDate', 'generatedAt'),
             $this->getCompanyInfo()
         );
 
-        return $this->browsershotPdf('print.rentout.statement', $data, 'rentout_statement.pdf');
+        // Every page carries the ref, unit and "Page x of y" so a loose page
+        // handed to a bank still says which agreement it belongs to.
+        $footerHtml = view('print.rentout.partials.statement-footer', compact('rentOut', 'generatedAt'))->render();
+
+        return $this->browsershotPdf('print.rentout.statement', $data, 'statement_of_account.pdf', ['top' => 10, 'right' => 10, 'bottom' => 16, 'left' => 10], $footerHtml);
     }
 
     /**
@@ -526,18 +531,25 @@ class PrintController extends Controller
      *
      * @param  array{top: int, right: int, bottom: int, left: int}|null  $margins  mm; null = 10mm all round
      */
-    private function browsershotPdf(string $view, array $data, string $filename, ?array $margins = null)
+    private function browsershotPdf(string $view, array $data, string $filename, ?array $margins = null, ?string $footerHtml = null)
     {
         $data['companyLogo'] = CompanyLogoResolver::dataUri();
         $html = view($view, $data)->render();
 
         $margins ??= ['top' => 10, 'right' => 10, 'bottom' => 10, 'left' => 10];
 
-        $pdf = $this->makeBrowsershot($html)
+        $browsershot = $this->makeBrowsershot($html)
             ->format('A4')
             ->margins($margins['top'], $margins['right'], $margins['bottom'], $margins['left'])
-            ->showBackground()
-            ->pdf();
+            ->showBackground();
+
+        if ($footerHtml !== null) {
+            $browsershot->showBrowserHeaderAndFooter()
+                ->headerHtml('<div></div>')
+                ->footerHtml($footerHtml);
+        }
+
+        $pdf = $browsershot->pdf();
 
         return response($pdf)
             ->header('Content-Type', 'application/pdf')
