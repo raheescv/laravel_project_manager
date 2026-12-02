@@ -106,6 +106,30 @@ it('keeps the main navigation expanded on other pages', function (): void {
         ->toContain('class="root mn--max tm--expanded-hd"');
 });
 
+it('saves the appointment slot duration', function (): void {
+    expect(App\Services\PropertyAppointment\SlotService::slotLengthMinutes())->toBe(120);
+
+    Livewire::test(RentOutConfiguration::class)
+        ->assertSet('appointment_slot_minutes', 120)
+        ->set('appointment_slot_minutes', 60)
+        ->call('save')
+        ->assertHasNoErrors()
+        ->assertSee('1 hr');
+
+    expect(App\Services\PropertyAppointment\SlotService::slotLengthMinutes())->toBe(60);
+
+    Livewire::test(RentOutConfiguration::class)
+        ->assertSet('appointment_slot_minutes', 60)
+        ->set('appointment_slot_minutes', 5)
+        ->call('save')
+        ->assertHasErrors(['appointment_slot_minutes' => 'min'])
+        ->set('appointment_slot_minutes', '')
+        ->call('save')
+        ->assertHasErrors(['appointment_slot_minutes' => 'required']);
+
+    expect(App\Services\PropertyAppointment\SlotService::slotLengthMinutes())->toBe(60);
+});
+
 it('switches appointment slots between individual and global', function (): void {
     expect(App\Services\PropertyAppointment\SlotService::slotScope())->toBe('individual');
 

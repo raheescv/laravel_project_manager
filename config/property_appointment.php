@@ -24,8 +24,8 @@ return [
     | everything here is ignored, including the times: a working day whose hours
     | are left blank borrows start_time/end_time from here, one column at a time.
     |
-    | slot_interval_minutes is the exception — it is the application's single
-    | slot length, has no UI anywhere, and is always read from here.
+    | slot_interval_minutes is the exception — it is the default slot length
+    | for a tenant who has not set one in Settings -> Rent Out -> Appointments.
     |
     | 0 = Sunday … 6 = Saturday. The default below is Sunday-Thursday, matching
     | the application's default country.

@@ -41,10 +41,11 @@
         'appointments' => [
             'icon' => 'fa-calendar',
             'title' => 'Appointments',
-            'status' => $appointment_slot_scope === \App\Services\PropertyAppointment\SlotService::SLOT_SCOPE_GLOBAL ? 'Global slot' : 'Individual slot',
+            'status' => ($appointment_slot_scope === \App\Services\PropertyAppointment\SlotService::SLOT_SCOPE_GLOBAL ? 'Global slot' : 'Individual slot')
+                . (is_numeric($appointment_slot_minutes) ? ' · ' . ((int) $appointment_slot_minutes % 60 === 0 ? ((int) $appointment_slot_minutes / 60) . ' hr' : (int) $appointment_slot_minutes . ' min') : ''),
             'ok' => true,
-            'sub' => 'Decides whether a booked appointment date and time is blocked only for the selected employee, or for every customer whichever employee is selected.',
-            'fields' => ['appointment_slot_scope'],
+            'sub' => 'How long each appointment slot runs, and whether a booked date and time is blocked only for the selected employee or for every customer.',
+            'fields' => ['appointment_slot_scope', 'appointment_slot_minutes'],
         ],
         'service_requests' => [
             'icon' => 'fa-plug',
@@ -229,6 +230,31 @@
                 {{-- ============ APPOINTMENTS ============ --}}
                 <section x-show="tab === 'appointments'" x-cloak>
                     @include('livewire.settings.partials.rent-out-pane-head', ['section' => $sections['appointments']])
+
+                    @php
+                        $slotDurations = [30 => '30 min', 45 => '45 min', 60 => '1 hour', 90 => '1½ hours', 120 => '2 hours', 180 => '3 hours'];
+                    @endphp
+                    <div class="card shadow-none border rounded-3 p-3 mb-3">
+                        <div class="fw-semibold mb-2"><i class="fa fa-fw fa-clock-o text-primary me-1"></i>Slot duration</div>
+                        <div class="d-flex flex-wrap align-items-center gap-2">
+                            @foreach ($slotDurations as $minutes => $label)
+                                <input type="radio" class="btn-check" id="appointment_slot_minutes_{{ $minutes }}" value="{{ $minutes }}" wire:model.live="appointment_slot_minutes">
+                                <label class="btn btn-sm btn-outline-primary mb-0" for="appointment_slot_minutes_{{ $minutes }}">{{ $label }}</label>
+                            @endforeach
+                            <div class="input-group input-group-sm" style="width:150px">
+                                <input type="number" id="appointment_slot_minutes" wire:model.live.debounce.400ms="appointment_slot_minutes" class="form-control @error('appointment_slot_minutes') is-invalid @enderror" min="15" max="720" step="5" aria-label="Slot duration in minutes">
+                                <span class="input-group-text">min</span>
+                            </div>
+                        </div>
+                        @error('appointment_slot_minutes')
+                            <div class="text-danger small mt-2">{{ $message }}</div>
+                        @enderror
+                        <div class="form-text mb-0">
+                            <i class="fa fa-info-circle me-1"></i>Suggested times are laid out from the day's opening time, one slot after another.
+                            The day's hours come from <a href="{{ route('settings::working_day::index') }}" class="link-primary">Working Day</a>
+                            (or an employee's own weekly hours), so 09:00–12:00 with 1-hour slots offers 3 times a day.
+                        </div>
+                    </div>
 
                     @php
                         $slotScopes = [

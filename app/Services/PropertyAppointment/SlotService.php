@@ -39,6 +39,9 @@ class SlotService
     /** Configuration key holding the tenant's slot scope. */
     public const SLOT_SCOPE_KEY = 'appointment_slot_scope';
 
+    /** Configuration key holding the tenant's slot duration in minutes. */
+    public const SLOT_MINUTES_KEY = 'appointment_slot_minutes';
+
     /** Every employee keeps their own calendar: two employees may share a time. */
     public const SLOT_SCOPE_INDIVIDUAL = 'individual';
 
@@ -99,14 +102,16 @@ class SlotService
     /**
      * How long one appointment runs, in minutes.
      *
-     * One number for the whole application, read from config wherever a grid is
-     * drawn or a finish time is printed. It is deliberately not stored: as data
-     * it was seven identical copies per employee and a question the UI had to
-     * ask before anyone could add an hour to a schedule.
+     * One number per tenant, set in Settings -> Rent Out -> Appointments and read
+     * wherever a grid is drawn or a finish time is printed. It is a tenant
+     * setting, never per employee: as employee data it was seven identical copies
+     * per person. A tenant who has not set it gets the config default.
      */
     public static function slotLengthMinutes(): int
     {
-        return max(5, (int) config('property_appointment.default_availability.slot_interval_minutes', self::SLOT_LENGTH_MINUTES));
+        $configured = (int) tenant_cache(self::SLOT_MINUTES_KEY);
+
+        return max(5, $configured ?: (int) config('property_appointment.default_availability.slot_interval_minutes', self::SLOT_LENGTH_MINUTES));
     }
 
     /**
@@ -129,6 +134,11 @@ class SlotService
         $workingDays = $this->workingDayIndexes();
         $holidays = $this->holidays($from, $to);
         $earliest = now()->addHours(self::minimumNoticeHours());
+        $slotLength = self::slotLengthMinutes();
+        // Bookings made under an earlier slot length, or as a typed window, do
+        // not sit on today's grid, so a start-time match alone would offer a
+        // slot that windowProblem() then refuses.
+        $busy = $this->busyStretches($employeeId, $from, $to, $ignoreAppointmentId);
 
         $slots = [];
 
@@ -166,6 +176,9 @@ class SlotService
                         continue;
                     }
                     if ($this->blockedByTimeOff($slot, $dayOffs)) {
+                        continue;
+                    }
+                    if ($this->overlapsBusy($slot, $slot->copy()->addMinutes($slotLength), $busy[$dayKey] ?? [])) {
                         continue;
                     }
 
@@ -498,13 +511,34 @@ class SlotService
         $cursor = $day->copy()->setTimeFromTimeString($rule->start_time);
         $end = $day->copy()->setTimeFromTimeString($rule->end_time);
 
+        // A slot must finish by closing time: windowProblem() refuses one that
+        // runs past it, so offering it would only fail at confirm.
         $slots = [];
-        while ($cursor->lt($end)) {
+        while ($cursor->copy()->addMinutes($interval)->lte($end)) {
             $slots[] = $cursor->copy();
             $cursor->addMinutes($interval);
         }
 
         return $slots;
+    }
+
+    /**
+     * Whether [start, end) overlaps any busy stretch of that day.
+     *
+     * @param  array<int, array{start: string, end: string, reason: string}>  $stretches
+     */
+    protected function overlapsBusy(Carbon $start, Carbon $end, array $stretches): bool
+    {
+        foreach ($stretches as $stretch) {
+            $busyStart = $start->copy()->setTimeFromTimeString($stretch['start']);
+            $busyEnd = $start->copy()->setTimeFromTimeString($stretch['end']);
+
+            if ($start->lt($busyEnd) && $end->gt($busyStart)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     protected function blockedByTimeOff(Carbon $slot, Collection $dayOffs): bool

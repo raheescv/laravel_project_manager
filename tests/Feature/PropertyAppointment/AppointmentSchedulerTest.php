@@ -1062,6 +1062,46 @@ it('offers exactly the hours saved on the Working Day screen, with no timezone s
         ->each->toBe(['start' => '09:00', 'end' => '12:00']);
 });
 
+/** Set the tenant's slot duration the way Settings -> Rent Out saves it. */
+function vsSlotMinutes(int $minutes): void
+{
+    App\Models\Configuration::updateOrCreate(['key' => SlotService::SLOT_MINUTES_KEY], ['value' => (string) $minutes]);
+    App\Support\TenantCache::forget(SlotService::SLOT_MINUTES_KEY);
+}
+
+/** @return list<string> the H:i starts offered on one day */
+function vsStartsOn(array $slots, string $day): array
+{
+    return collect($slots[$day] ?? [])->map(fn ($slot) => Carbon\Carbon::parse($slot['value'])->format('H:i'))->all();
+}
+
+it('lays the day out in the configured slot duration, each slot finishing by closing', function () {
+    $seed = vsSeed(); // 09:00-13:00 every day
+    $day = array_key_first(app(SlotService::class)->availableSlots($seed['employee']->id));
+
+    expect(SlotService::slotLengthMinutes())->toBe(120)
+        ->and(vsStartsOn(app(SlotService::class)->availableSlots($seed['employee']->id), $day))->toBe(['09:00', '11:00']);
+
+    vsSlotMinutes(60);
+    expect(vsStartsOn(app(SlotService::class)->availableSlots($seed['employee']->id), $day))
+        ->toBe(['09:00', '10:00', '11:00', '12:00']);
+
+    // 90 minutes fits twice into four hours; a third would end at 13:30.
+    vsSlotMinutes(90);
+    expect(vsStartsOn(app(SlotService::class)->availableSlots($seed['employee']->id), $day))
+        ->toBe(['09:00', '10:30']);
+});
+
+it('keeps a booking made under an older slot duration blocking every slot it overlaps', function () {
+    $seed = vsSeed(); // 09:00-13:00 every day, 2-hour slots
+    $appointment = vsBookedAppointment($seed); // 09:00-11:00
+    $day = $appointment->scheduled_at->toDateString();
+
+    vsSlotMinutes(60);
+
+    expect(vsStartsOn(app(SlotService::class)->availableSlots($seed['employee']->id), $day))->toBe(['11:00', '12:00']);
+});
+
 it('lets an employee\'s own hours override the company hours', function () {
     $seed = vsSeed(); // seeds the employee with 09:00-13:00 every day
 

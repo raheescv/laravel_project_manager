@@ -9,6 +9,7 @@ use App\Models\RentOut;
 use App\Services\PropertyAppointment\SlotService;
 use App\Support\RentOutChecklistNotes;
 use App\Support\RentOutPrintSettings;
+use App\Support\TenantCache;
 use Illuminate\Support\Facades\Artisan;
 use Livewire\Component;
 use Livewire\WithFileUploads;
@@ -84,6 +85,9 @@ class RentOutConfiguration extends Component
     // Appointment slots held per employee (individual) or once for everyone (global)
     public string $appointment_slot_scope = SlotService::SLOT_SCOPE_INDIVIDUAL;
 
+    // How long one appointment slot runs, in minutes
+    public $appointment_slot_minutes;
+
     private array $configKeys = [
         'reservation_bond_paper_mode',
         'reservation_logo_height',
@@ -145,6 +149,7 @@ class RentOutConfiguration extends Component
         $this->print_settings = RentOutPrintSettings::stored();
 
         $this->appointment_slot_scope = SlotService::slotScope();
+        $this->appointment_slot_minutes = SlotService::slotLengthMinutes();
     }
 
     public function applyColorPreset(int $index): void
@@ -188,6 +193,7 @@ class RentOutConfiguration extends Component
             'print_settings.lessor_email' => 'nullable|email|max:255',
             'print_settings.*' => 'nullable|string|max:2000',
             'appointment_slot_scope' => 'required|in:'.SlotService::SLOT_SCOPE_INDIVIDUAL.','.SlotService::SLOT_SCOPE_GLOBAL,
+            'appointment_slot_minutes' => 'required|integer|min:15|max:720',
             'service_request_connect_amount' => 'nullable|numeric|min:0',
             'broker_bond_paper_mode' => 'required|in:yes,no',
             'broker_logo_height' => 'nullable|integer|min:0|max:400',
@@ -200,6 +206,9 @@ class RentOutConfiguration extends Component
         ], [
             'print_settings.*.regex' => 'Enter a colour as #RRGGBB, e.g. #1b7bbc.',
             'print_settings.lessor_email.email' => 'Enter a valid lessor email address.',
+            'appointment_slot_minutes.required' => 'Set how long one appointment slot runs.',
+            'appointment_slot_minutes.min' => 'A slot must be at least 15 minutes.',
+            'appointment_slot_minutes.max' => 'A slot can be at most 12 hours (720 minutes).',
         ]);
 
         // Save text config keys
@@ -224,6 +233,8 @@ class RentOutConfiguration extends Component
         );
 
         Configuration::updateOrCreate(['key' => SlotService::SLOT_SCOPE_KEY], ['value' => $this->appointment_slot_scope]);
+        Configuration::updateOrCreate(['key' => SlotService::SLOT_MINUTES_KEY], ['value' => (string) (int) $this->appointment_slot_minutes]);
+        TenantCache::forget(SlotService::SLOT_MINUTES_KEY);
 
         foreach (RentOutPrintSettings::keys() as $key) {
             Configuration::updateOrCreate(['key' => $key], ['value' => trim((string) ($this->print_settings[$key] ?? ''))]);
