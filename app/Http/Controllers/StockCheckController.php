@@ -69,16 +69,22 @@ class StockCheckController extends Controller
         }
     }
 
-    public function show($id, Request $request)
+    public function show($id)
     {
         $stockCheck = StockCheck::with(['branch', 'createdBy'])->findOrFail($id);
 
-        if ($request->expectsJson()) {
-            return $this->sendSuccess($stockCheck, 'Stock check retrieved successfully');
-        }
-
-        // Categories and brands are now fetched via API endpoints in the Vue component
         return view('inventory.stock-check-show', compact('stockCheck'));
+    }
+
+    /**
+     * JSON for the show page lives on its own URL: sharing the page URL let the
+     * browser cache the JSON and replay it on back/restore instead of the page.
+     */
+    public function detail($id)
+    {
+        $stockCheck = StockCheck::with(['branch', 'createdBy'])->findOrFail($id);
+
+        return $this->sendSuccess($stockCheck, 'Stock check retrieved successfully');
     }
 
     public function update($id, UpdateStockCheckRequest $request, UpdateStockCheckAction $action)

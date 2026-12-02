@@ -1,0 +1,39 @@
+<?php
+
+use App\Actions\Product\Inventory\StockCheck\CreateStockCheckAction;
+use App\Models\StockCheck;
+use Spatie\Permission\Models\Permission;
+use Tests\Support\PosWorld;
+
+/**
+ * The show page URL must only ever answer with HTML; its JSON lives on /detail so
+ * the browser never caches JSON under the page URL and replays it on back/restore.
+ */
+beforeEach(function (): void {
+    $this->world = PosWorld::create(stock: 5);
+    $this->actingAs($this->world->user);
+    session(['branch_id' => $this->world->branch->id, 'tenant_id' => $this->world->tenant->id]);
+    $this->world->user->givePermissionTo(Permission::firstOrCreate(['name' => 'inventory.stock check', 'guard_name' => 'web']));
+
+    $response = (new CreateStockCheckAction())->execute([
+        'branch_id' => $this->world->branch->id,
+        'title' => 'Shelf count',
+        'date' => now()->toDateString(),
+    ], $this->world->user->id);
+
+    $this->stockCheck = StockCheck::findOrFail($response['data']['id']);
+});
+
+it('renders the show page as html even when json is requested', function (): void {
+    $this->getJson($this->world->url("/inventory/stock-check/{$this->stockCheck->id}"))
+        ->assertOk()
+        ->assertViewIs('inventory.stock-check-show');
+});
+
+it('serves the stock check json from the detail route', function (): void {
+    $this->getJson($this->world->url("/inventory/stock-check/{$this->stockCheck->id}/detail"))
+        ->assertOk()
+        ->assertJsonPath('success', true)
+        ->assertJsonPath('data.id', $this->stockCheck->id)
+        ->assertJsonPath('data.title', 'Shelf count');
+});

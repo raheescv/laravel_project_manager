@@ -3,7 +3,7 @@ import axios from 'axios'
 class GetStockCheckAction {
     async execute(stockCheckId) {
         try {
-            const response = await axios.get(`/inventory/stock-check/${stockCheckId}`, {
+            const response = await axios.get(`/inventory/stock-check/${stockCheckId}/detail`, {
                 headers: {
                     'Accept': 'application/json'
                 }

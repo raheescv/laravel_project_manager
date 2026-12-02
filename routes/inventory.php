@@ -59,6 +59,7 @@ Route::middleware('auth')->group(function (): void {
             Route::get('list', [StockCheckController::class, 'get'])->name('list');
             Route::post('create', [StockCheckController::class, 'store'])->name('create');
             Route::get('{id}', [StockCheckController::class, 'show'])->name('show');
+            Route::get('{id}/detail', [StockCheckController::class, 'detail'])->name('detail');
             Route::put('{id}', [StockCheckController::class, 'update'])->name('update');
             Route::put('{id}/metadata', [StockCheckController::class, 'updateMetadata'])->name('update-metadata');
             Route::put('{id}/status', [StockCheckController::class, 'updateStatus'])->name('update-status');
