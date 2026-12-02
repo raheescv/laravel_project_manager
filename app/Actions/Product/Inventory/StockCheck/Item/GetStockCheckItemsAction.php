@@ -109,7 +109,7 @@ class GetStockCheckItemsAction
             $sortDirection = $request->get('sort_direction', 'desc');
 
             // Apply sorting
-            $query->orderBy($sortField, $sortDirection);
+            $query->orderBy($sortField, $sortDirection)->orderBy('stock_check_items.id', $sortDirection);
 
             // Pagination
             $perPage = $request->get('per_page', 10);

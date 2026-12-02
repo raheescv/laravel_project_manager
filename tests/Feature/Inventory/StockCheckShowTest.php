@@ -54,3 +54,28 @@ it('explains that a barcode added after the check was created is not part of it'
     $this->postJson($this->world->url("/inventory/stock-check/{$this->stockCheck->id}/scan-barcode"), ['barcode' => 'NOT-IN-CHECK-999'])
         ->assertJsonPath('success', false);
 });
+
+it('lists the most recently scanned item first', function (): void {
+    $items = App\Models\StockCheckItem::where('stock_check_id', $this->stockCheck->id)->get();
+    $items->each(fn ($item) => $item->forceFill(['updated_at' => now()->subDay()])->saveQuietly());
+    $scanned = $items->first();
+    $barcode = App\Models\Inventory::withoutGlobalScope(App\Models\Scopes\AssignedBranchScope::class)->findOrFail($scanned->inventory_id)->barcode;
+
+    $this->postJson($this->world->url("/inventory/stock-check/{$this->stockCheck->id}/scan-barcode"), ['barcode' => $barcode])->assertOk();
+
+    $this->getJson($this->world->url("/inventory/stock-check/{$this->stockCheck->id}/items"))
+        ->assertOk()
+        ->assertJsonPath('data.data.0.id', $scanned->id);
+});
+
+it('saves one item physical quantity on its own, as the quantity input does on blur or change', function (): void {
+    $items = App\Models\StockCheckItem::where('stock_check_id', $this->stockCheck->id)->get();
+    $edited = $items->first();
+
+    $this->putJson($this->world->url("/inventory/stock-check/{$this->stockCheck->id}"), [
+        'items' => [['id' => $edited->id, 'physical_quantity' => 4]],
+    ])->assertOk()->assertJsonPath('success', true);
+
+    expect((float) $edited->fresh()->physical_quantity)->toBe(4.0)
+        ->and($edited->fresh()->status)->toBe('pending');
+});

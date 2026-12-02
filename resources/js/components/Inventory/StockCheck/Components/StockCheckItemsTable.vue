@@ -113,7 +113,10 @@ const handleProductFieldUpdate = (itemId, field, value, revert) => {
 }
 
 const handleSort = (field) => {
-    const direction = props.filters.sort_field === field && props.filters.sort_direction === 'asc' ? 'desc' : 'asc'
+    const newestFirst = field === 'stock_check_items.updated_at'
+    const direction = props.filters.sort_field === field
+        ? (props.filters.sort_direction === 'asc' ? 'desc' : 'asc')
+        : (newestFirst ? 'desc' : 'asc')
     emit('sort', field, direction)
 }
 

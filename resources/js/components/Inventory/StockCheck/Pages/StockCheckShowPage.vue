@@ -254,12 +254,23 @@ const handlePageChange = (page) => {
     fetchItems()
 }
 
-const handleUpdateQuantity = (itemId, quantity) => {
+const handleUpdateQuantity = async (itemId, quantity) => {
     const item = items.value.find(i => i.id === itemId)
-    if (item) {
-        item.physical_quantity = quantity
+    if (!item || !stockCheckId.value) return
+
+    const previousQuantity = item.physical_quantity
+    item.physical_quantity = quantity
+    item.difference = item.physical_quantity - item.recorded_quantity
+
+    const result = await updateStockCheckAction.execute(stockCheckId.value, [{ id: itemId, physical_quantity: quantity }])
+    if (!result.success) {
+        item.physical_quantity = previousQuantity
         item.difference = item.physical_quantity - item.recorded_quantity
+        toast.error(result.message || 'Failed to save quantity')
+        return
     }
+    item.updated_at = new Date().toISOString()
+    toast.success(`${item.product_name || 'Item'}: quantity saved`, { timeout: 1500 })
 }
 
 const productFieldLabels = { cost: 'Cost', mrp: 'MRP', barcode_number: 'Barcode' }
@@ -393,6 +404,7 @@ const handleScanSuccess = (item) => {
     const name = item?.product?.name || item?.product?.code || 'Item'
     const counted = Number(item?.physical_quantity ?? 0)
     toast.success(`${name}: counted ${counted}`, { timeout: 2500 })
+    filters.value = { ...filters.value, page: 1, sort_field: 'stock_check_items.updated_at', sort_direction: 'desc' }
     fetchItems()
 }
 
