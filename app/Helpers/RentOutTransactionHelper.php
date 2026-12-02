@@ -285,7 +285,7 @@ class RentOutTransactionHelper
             'bank_name' => $cheque->bank_name,
             'reason' => 'Cheque #'.($cheque->cheque_no ?? '').' cleared',
             'group' => $this->paymentGroupLabel($cheque->rentOut),
-            'payment_type' => 'Cheque',
+            'payment_type' => Account::whereKey($accountId)->value('name') ?: 'Cheque',
             'remark' => $remark ?: ('Cheque #'.($cheque->cheque_no ?? '').' cleared'),
             'created_by' => Auth::id(),
         ]);

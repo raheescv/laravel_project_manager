@@ -119,6 +119,16 @@ it('rolls back the clearance receipt when a cleared cheque is set back to unclea
         ->and(RentOutTransaction::where('model', 'RentOutCheque')->where('model_id', $cheque->id)->count())->toBe(0);
 });
 
+it('records the payment method the cheque cleared into as the payment type', function (): void {
+    ($this->makeTerm)(250000);
+    $cheque = ($this->makeCheque)(250000);
+    $cash = Account::create(['tenant_id' => $this->rentOut->tenant_id, 'account_type' => 'asset', 'name' => 'CQ Cash']);
+
+    (new UpdateStatusAction())->execute($cheque, ['status' => 'cleared', 'payment_method' => $cash->id]);
+
+    expect(RentOutTransaction::where('model', 'RentOutCheque')->where('model_id', $cheque->id)->value('payment_type'))->toBe('CQ Cash');
+});
+
 it('does not post a second receipt when an already cleared cheque is cleared again', function (): void {
     $term = ($this->makeTerm)(250000);
     $cheque = ($this->makeCheque)(250000);
