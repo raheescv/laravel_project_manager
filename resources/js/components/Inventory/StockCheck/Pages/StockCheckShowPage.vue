@@ -35,8 +35,11 @@
                     </div>
                 </div>
                 <StockCheckItemsTable :items="items" :loading="itemsLoading" :filters="filters" :pagination="pagination"
+                    :can-edit-price="canEditPrice" :can-edit-barcode="canEditBarcode"
+                    :can-refresh="stockCheck.status === 'pending'" :refreshing-item-id="refreshingItemId"
+                    @refresh-item="handleRefreshItem"
                     @sort="handleSort" @page-change="handlePageChange" @update-quantity="handleUpdateQuantity"
-                    @status-change-request="handleStatusChangeRequest" />
+                    @status-change-request="handleStatusChangeRequest" @update-product-field="handleProductFieldUpdate" />
             </section>
 
             <div class="action-bar">
@@ -74,12 +77,20 @@ import GetStockCheckAction from '../Apis/GetStockCheckAction.js'
 import GetStockCheckItemsAction from '../Apis/GetStockCheckItemsAction.js'
 import UpdateStockCheckAction from '../Apis/UpdateStockCheckAction.js'
 import UpdateStockCheckStatusAction from '../Apis/UpdateStockCheckStatusAction.js'
+import UpdateStockCheckItemProductAction from '../Apis/UpdateStockCheckItemProductAction.js'
+import RefreshStockCheckItemAction from '../Apis/RefreshStockCheckItemAction.js'
 
 const toast = useToast()
 const getStockCheckAction = new GetStockCheckAction()
 const getStockCheckItemsAction = new GetStockCheckItemsAction()
 const updateStockCheckAction = new UpdateStockCheckAction()
 const updateStockCheckStatusAction = new UpdateStockCheckStatusAction()
+const updateStockCheckItemProductAction = new UpdateStockCheckItemProductAction()
+const refreshStockCheckItemAction = new RefreshStockCheckItemAction()
+
+const metaFlag = (name) => document.querySelector(`meta[name="${name}"]`)?.content === '1'
+const canEditPrice = metaFlag('can-edit-stock-check-price')
+const canEditBarcode = metaFlag('can-edit-stock-check-barcode')
 
 const stockCheckId = ref(null)
 const stockCheck = ref({})
@@ -96,6 +107,7 @@ const showHeaderStatusModal = ref(false)
 const pendingHeaderStatus = ref(null)
 const statusUpdating = ref(false)
 const exporting = ref(false)
+const refreshingItemId = ref(null)
 const importing = ref(false)
 const importFileInput = ref(null)
 const importProgress = ref(0)
@@ -247,6 +259,51 @@ const handleUpdateQuantity = (itemId, quantity) => {
     if (item) {
         item.physical_quantity = quantity
         item.difference = item.physical_quantity - item.recorded_quantity
+    }
+}
+
+const productFieldLabels = { cost: 'Cost', mrp: 'MRP', barcode_number: 'Barcode' }
+
+const handleProductFieldUpdate = async (itemId, field, value, revert) => {
+    if (!stockCheckId.value) return
+    const result = await updateStockCheckItemProductAction.execute(stockCheckId.value, itemId, { [field]: value })
+    if (!result.success) {
+        revert?.()
+        toast.error(result.message)
+        return
+    }
+    items.value
+        .filter(i => i.product_id === result.data.product_id)
+        .forEach(i => {
+            if (canEditPrice) {
+                i.cost = result.data.cost
+                i.mrp = result.data.mrp
+            }
+            i.barcode_number = result.data.barcode_number
+            i.barcode = result.data.barcode
+        })
+    toast.success(`${productFieldLabels[field] || 'Product'} updated`)
+}
+
+const handleRefreshItem = async (itemId) => {
+    if (!stockCheckId.value || refreshingItemId.value) return
+    refreshingItemId.value = itemId
+    try {
+        const result = await refreshStockCheckItemAction.execute(stockCheckId.value, itemId)
+        if (!result.success) {
+            toast.error(result.message)
+            return
+        }
+        const item = items.value.find(i => i.id === itemId)
+        if (item) {
+            item.recorded_quantity = result.data.recorded_quantity
+            item.live_quantity = result.data.recorded_quantity
+            item.difference = item.physical_quantity - item.recorded_quantity
+            item.updated_at = result.data.updated_at
+        }
+        toast.success(result.message)
+    } finally {
+        refreshingItemId.value = null
     }
 }
 

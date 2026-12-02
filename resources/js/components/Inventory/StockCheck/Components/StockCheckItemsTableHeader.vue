@@ -31,6 +31,16 @@
                 <i v-if="sortField === 'inventories.barcode'"
                     :class="sortDirection === 'asc' ? 'fa fa-sort-up' : 'fa fa-sort-down'"></i>
             </th>
+            <th v-if="showPrice" @click="handleSort('products.cost')" class="pointer text-end d-none d-lg-table-cell">
+                Cost
+                <i v-if="sortField === 'products.cost'"
+                    :class="sortDirection === 'asc' ? 'fa fa-sort-up' : 'fa fa-sort-down'"></i>
+            </th>
+            <th v-if="showPrice" @click="handleSort('products.mrp')" class="pointer text-end d-none d-lg-table-cell">
+                MRP
+                <i v-if="sortField === 'products.mrp'"
+                    :class="sortDirection === 'asc' ? 'fa fa-sort-up' : 'fa fa-sort-down'"></i>
+            </th>
             <th @click="handleSort('stock_check_items.physical_quantity')" class="pointer text-end">
                 Physical Qty
                 <i v-if="sortField === 'stock_check_items.physical_quantity'"
@@ -65,6 +75,10 @@ defineProps({
     sortDirection: {
         type: String,
         default: 'desc'
+    },
+    showPrice: {
+        type: Boolean,
+        default: false
     }
 })
 

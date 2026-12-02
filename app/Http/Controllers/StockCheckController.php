@@ -5,12 +5,15 @@ namespace App\Http\Controllers;
 use App\Actions\Product\Inventory\StockCheck\CreateStockCheckAction;
 use App\Actions\Product\Inventory\StockCheck\DeleteStockCheckAction;
 use App\Actions\Product\Inventory\StockCheck\Item\GetStockCheckItemsAction;
+use App\Actions\Product\Inventory\StockCheck\Item\RefreshStockCheckItemAction;
 use App\Actions\Product\Inventory\StockCheck\Item\ScanBarcodeAction;
 use App\Actions\Product\Inventory\StockCheck\Item\UpdateStockCheckAction;
+use App\Actions\Product\Inventory\StockCheck\Item\UpdateStockCheckItemProductAction;
 use App\Actions\Product\Inventory\StockCheck\UpdateStockCheckMetadataAction;
 use App\Actions\Product\Inventory\StockCheck\UpdateStockCheckStatusAction;
 use App\Exports\StockCheckItemExport;
 use App\Http\Requests\Inventory\StockCheck\CreateStockCheckRequest;
+use App\Http\Requests\Inventory\StockCheck\UpdateStockCheckItemProductRequest;
 use App\Http\Requests\Inventory\StockCheck\UpdateStockCheckRequest;
 use App\Http\Requests\Inventory\StockCheck\UpdateStockCheckStatusRequest;
 use App\Jobs\StockCheck\ImportStockCheckItemJob;
@@ -18,6 +21,7 @@ use App\Models\StockCheck;
 use App\Traits\ApiResponseTrait;
 use Exception;
 use Illuminate\Http\Request;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Auth;
 use Maatwebsite\Excel\Facades\Excel;
 
@@ -143,6 +147,38 @@ class StockCheckController extends Controller
     {
         try {
             $response = $action->execute($id, $request->validated()['status'], Auth::id());
+            if (! $response['success']) {
+                throw new Exception($response['message']);
+            }
+
+            return $this->sendSuccess($response['data'], $response['message']);
+        } catch (Exception $e) {
+            return $this->sendError($e->getMessage(), []);
+        }
+    }
+
+    public function updateItemProduct(int $id, int $itemId, UpdateStockCheckItemProductRequest $request, UpdateStockCheckItemProductAction $action)
+    {
+        try {
+            $response = $action->execute($id, $itemId, $request->validated(), Auth::id());
+            if (! $response['success']) {
+                throw new Exception($response['message']);
+            }
+
+            $data = $request->user()->can('inventory.stock check price edit')
+                ? $response['data']
+                : Arr::except($response['data'], ['cost', 'mrp']);
+
+            return $this->sendSuccess($data, $response['message']);
+        } catch (Exception $e) {
+            return $this->sendError($e->getMessage(), []);
+        }
+    }
+
+    public function refreshItem(int $id, int $itemId, RefreshStockCheckItemAction $action)
+    {
+        try {
+            $response = $action->execute($id, $itemId);
             if (! $response['success']) {
                 throw new Exception($response['message']);
             }

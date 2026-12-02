@@ -2,6 +2,8 @@
 
 namespace App\Actions\Product\Inventory\StockCheck\Item;
 
+use App\Models\Inventory;
+use App\Models\Scopes\AssignedBranchScope;
 use App\Models\StockCheck;
 use App\Models\StockCheckItem;
 use Exception;
@@ -73,8 +75,23 @@ class GetStockCheckItemsAction
                 'brands.name as brand_name',
                 'categories.name as category_name',
                 'inventories.barcode',
+                'products.barcode_prefix',
+                'products.barcode_number',
                 'stock_check_items.difference',
             ]);
+
+            if ($request->user()?->can('inventory.stock check price edit')) {
+                $query->addSelect(['products.cost', 'products.mrp']);
+            }
+
+            $query->selectSub(
+                Inventory::withoutGlobalScope(AssignedBranchScope::class)
+                    ->selectRaw('coalesce(sum(inventories.quantity), 0)')
+                    ->whereColumn('inventories.product_id', 'stock_check_items.product_id')
+                    ->where('inventories.branch_id', $stockCheck->branch_id)
+                    ->whereNull('inventories.employee_id'),
+                'live_quantity'
+            );
 
             // Apply difference filter after selecting
             if ($request->filled('difference_condition')) {

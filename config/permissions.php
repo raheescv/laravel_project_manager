@@ -48,6 +48,7 @@ return [
         'stock adjustment',
         'reset stock',
         'stock check',
+        'stock check price edit',
     ],
     'inventory transfer' => ['create', 'view', 'edit', 'edit completed', 'delete', 'import', 'export'],
     'issue' => ['create', 'view', 'edit', 'delete', 'print'],

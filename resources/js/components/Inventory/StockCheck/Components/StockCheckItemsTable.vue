@@ -27,10 +27,14 @@
             <div class="d-none d-lg-block">
                 <table class="table table-sm table-striped table-hover">
                     <StockCheckItemsTableHeader :sort-field="filters.sort_field" :sort-direction="filters.sort_direction"
+                        :show-price="canEditPrice"
                         @sort="handleSort" />
                     <tbody>
                         <StockCheckItemsTableRow v-for="(item, index) in items" :key="item.id" :item="item" :index="index"
-                            @update-quantity="handleUpdateQuantity" @status-change-request="handleStatusChangeRequest" />
+                            :can-edit-price="canEditPrice" :can-edit-barcode="canEditBarcode"
+                            :can-refresh="canRefresh" :refreshing="refreshingItemId === item.id" @refresh-item="handleRefreshItem"
+                            @update-quantity="handleUpdateQuantity" @status-change-request="handleStatusChangeRequest"
+                            @update-product-field="handleProductFieldUpdate" />
                     </tbody>
                 </table>
             </div>
@@ -39,7 +43,10 @@
             <div class="d-lg-none">
                 <div class="row g-3">
                     <StockCheckItemsTableCard v-for="(item, index) in items" :key="item.id" :item="item" :index="index"
-                        @update-quantity="handleUpdateQuantity" @status-change-request="handleStatusChangeRequest" />
+                        :can-edit-price="canEditPrice" :can-edit-barcode="canEditBarcode"
+                            :can-refresh="canRefresh" :refreshing="refreshingItemId === item.id" @refresh-item="handleRefreshItem"
+                            @update-quantity="handleUpdateQuantity" @status-change-request="handleStatusChangeRequest"
+                            @update-product-field="handleProductFieldUpdate" />
                 </div>
             </div>
 
@@ -68,6 +75,22 @@ const props = defineProps({
         type: Object,
         default: () => ({})
     },
+    canEditPrice: {
+        type: Boolean,
+        default: false
+    },
+    canRefresh: {
+        type: Boolean,
+        default: false
+    },
+    refreshingItemId: {
+        type: Number,
+        default: null
+    },
+    canEditBarcode: {
+        type: Boolean,
+        default: false
+    },
     pagination: {
         type: Object,
         default: () => ({
@@ -79,7 +102,15 @@ const props = defineProps({
     }
 })
 
-const emit = defineEmits(['sort', 'page-change', 'update-quantity', 'status-change-request'])
+const emit = defineEmits(['sort', 'page-change', 'update-quantity', 'status-change-request', 'update-product-field', 'refresh-item'])
+
+const handleRefreshItem = (itemId) => {
+    emit('refresh-item', itemId)
+}
+
+const handleProductFieldUpdate = (itemId, field, value, revert) => {
+    emit('update-product-field', itemId, field, value, revert)
+}
 
 const handleSort = (field) => {
     const direction = props.filters.sort_field === field && props.filters.sort_direction === 'asc' ? 'desc' : 'asc'
