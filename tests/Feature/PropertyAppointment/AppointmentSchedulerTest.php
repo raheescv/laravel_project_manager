@@ -1038,6 +1038,30 @@ it('offers the company hours to an employee who has none of their own', function
     expect(PropertyAppointmentAvailability::where('user_id', $seed['employee']->id)->count())->toBe(0);
 });
 
+it('offers exactly the hours saved on the Working Day screen, with no timezone shift', function () {
+    $seed = vsSeed();
+    PropertyAppointmentAvailability::where('user_id', $seed['employee']->id)->forceDelete();
+    vsWorkingWeek($seed['tenant']->id, [
+        'Sunday' => ['start_time' => '11:00', 'end_time' => '19:00'],
+        'Monday' => ['start_time' => '11:00', 'end_time' => '19:00'],
+    ]);
+
+    vsGrant($seed['employee'], 'configuration.settings');
+    $this->actingAs($seed['employee']);
+
+    $component = Livewire::test(App\Livewire\Settings\WorkingDay::class);
+    foreach ($component->get('days') as $index => $day) {
+        $component->set("days.{$index}.start_time", '09:00')->set("days.{$index}.end_time", '12:00');
+    }
+    $component->call('updateSettings')->assertDispatched('success');
+
+    expect(WorkingDay::schedule())->each->toBe(['start_time' => '09:00', 'end_time' => '12:00']);
+
+    $windows = app(SlotService::class)->openWindows($seed['employee']->id);
+    expect($windows)->not->toBeEmpty()
+        ->each->toBe(['start' => '09:00', 'end' => '12:00']);
+});
+
 it('lets an employee\'s own hours override the company hours', function () {
     $seed = vsSeed(); // seeds the employee with 09:00-13:00 every day
 
