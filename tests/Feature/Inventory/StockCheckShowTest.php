@@ -37,3 +37,20 @@ it('serves the stock check json from the detail route', function (): void {
         ->assertJsonPath('data.id', $this->stockCheck->id)
         ->assertJsonPath('data.title', 'Shelf count');
 });
+
+it('counts a scanned barcode and returns the product for the scan toast', function (): void {
+    $item = App\Models\StockCheckItem::where('stock_check_id', $this->stockCheck->id)->firstOrFail();
+    $barcode = App\Models\Inventory::withoutGlobalScope(App\Models\Scopes\AssignedBranchScope::class)->findOrFail($item->inventory_id)->barcode;
+    $url = $this->world->url("/inventory/stock-check/{$this->stockCheck->id}/scan-barcode");
+
+    $this->postJson($url, ['barcode' => $barcode])->assertOk();
+    $this->postJson($url, ['barcode' => $barcode])
+        ->assertOk()
+        ->assertJsonPath('data.physical_quantity', '2.00')
+        ->assertJsonPath('data.product.id', $item->product_id);
+});
+
+it('explains that a barcode added after the check was created is not part of it', function (): void {
+    $this->postJson($this->world->url("/inventory/stock-check/{$this->stockCheck->id}/scan-barcode"), ['barcode' => 'NOT-IN-CHECK-999'])
+        ->assertJsonPath('success', false);
+});

@@ -390,7 +390,9 @@ const handleCancelHeaderStatusChange = () => {
 }
 
 const handleScanSuccess = (item) => {
-    // Always refresh the items table to get the latest data from the server
+    const name = item?.product?.name || item?.product?.code || 'Item'
+    const counted = Number(item?.physical_quantity ?? 0)
+    toast.success(`${name}: counted ${counted}`, { timeout: 2500 })
     fetchItems()
 }
 

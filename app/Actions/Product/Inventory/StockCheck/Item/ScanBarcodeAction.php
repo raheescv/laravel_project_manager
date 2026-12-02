@@ -33,12 +33,12 @@ class ScanBarcodeAction
                 ->first();
 
             if (! $item) {
-                throw new Exception('Item not found in stock check');
+                throw new Exception("Barcode {$barcode} is not part of this stock check (stock added after the check was created)");
             }
 
             // Increment physical_quantity
             $item->increment('physical_quantity', 1);
-            $item->refresh();
+            $item->refresh()->load('product:id,name,code');
 
             $return['success'] = true;
             $return['message'] = 'Barcode scanned successfully';
