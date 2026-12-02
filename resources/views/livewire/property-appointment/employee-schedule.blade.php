@@ -71,7 +71,7 @@
                                 <div class="v d-flex gap-2 flex-wrap">
                                     @foreach ($availabilities[$index] as $rule)
                                         <span class="apx-chip chip-scheduled" wire:key="rule-{{ $rule->id }}">
-                                            {{ \Illuminate\Support\Str::of($rule->start_time)->substr(0, 5) }}–{{ \Illuminate\Support\Str::of($rule->end_time)->substr(0, 5) }}
+                                            {{ appointmentTime($rule->start_time) }} – {{ appointmentTime($rule->end_time) }}
                                             @can('property appointment.manage availability')
                                                 <a href="#" wire:click.prevent="removeAvailability({{ $rule->id }})"
                                                     style="color:inherit"><i class="fa fa-times"></i></a>
@@ -99,7 +99,7 @@
                                     @foreach ($companyHours as $dayIndex => $timing)
                                         <span class="apx-chip chip-scheduled" wire:key="company-{{ $dayIndex }}">
                                             {{ \Illuminate\Support\Str::of($days[$dayIndex])->substr(0, 3) }}
-                                            {{ $timing['start_time'] }}–{{ $timing['end_time'] }}
+                                            {{ appointmentTime($timing['start_time']) }} – {{ appointmentTime($timing['end_time']) }}
                                         </span>
                                     @endforeach
                                 </div>
@@ -125,7 +125,7 @@
 
                     @can('property appointment.manage availability')
                         <div class="row g-2 mt-3 pt-3" style="border-top:1px solid var(--border)">
-                            <div class="col-5">
+                            <div class="col-12">
                                 <label class="form-label" style="font-size:10.5px;font-weight:700">Day</label>
                                 <select class="form-select form-select-sm" wire:model="day_of_week">
                                     @foreach ($days as $index => $dayName)
@@ -133,13 +133,13 @@
                                     @endforeach
                                 </select>
                             </div>
-                            <div class="col-3">
+                            <div class="col-6">
                                 <label class="form-label" style="font-size:10.5px;font-weight:700">From</label>
-                                <input type="time" class="form-control form-control-sm" wire:model="start_time">
+                                <input type="time" class="form-control" wire:model="start_time">
                             </div>
-                            <div class="col-4">
+                            <div class="col-6">
                                 <label class="form-label" style="font-size:10.5px;font-weight:700">To</label>
-                                <input type="time" class="form-control form-control-sm" wire:model="end_time">
+                                <input type="time" class="form-control" wire:model="end_time">
                             </div>
                             <div class="col-12">
                                 <button type="button" class="apx-btn apx-btn-primary apx-btn-block" wire:click="addAvailability">
@@ -182,7 +182,7 @@
                             <div class="v flex-grow-1">
                                 {{ $off->isFullDay()
                                     ? 'Full day'
-                                    : \Illuminate\Support\Str::of($off->start_time)->substr(0, 5).'–'.\Illuminate\Support\Str::of($off->end_time)->substr(0, 5) }}
+                                    : appointmentTime($off->start_time).' – '.appointmentTime($off->end_time) }}
                                 @if ($off->reason)
                                     <span style="color:var(--text-3);font-weight:500"> &middot; {{ $off->reason }}</span>
                                 @endif
@@ -198,17 +198,17 @@
 
                     @can('property appointment.manage availability')
                         <div class="row g-2 mt-3 pt-3" style="border-top:1px solid var(--border)">
-                            <div class="col-6">
+                            <div class="col-12">
                                 <label class="form-label" style="font-size:10.5px;font-weight:700">Date</label>
                                 <input type="date" class="form-control form-control-sm" wire:model="off_date">
                             </div>
-                            <div class="col-3">
+                            <div class="col-6">
                                 <label class="form-label" style="font-size:10.5px;font-weight:700">From</label>
-                                <input type="time" class="form-control form-control-sm" wire:model="off_start_time">
+                                <input type="time" class="form-control" wire:model="off_start_time">
                             </div>
-                            <div class="col-3">
+                            <div class="col-6">
                                 <label class="form-label" style="font-size:10.5px;font-weight:700">To</label>
-                                <input type="time" class="form-control form-control-sm" wire:model="off_end_time">
+                                <input type="time" class="form-control" wire:model="off_end_time">
                             </div>
                             <div class="col-8">
                                 <input type="text" class="form-control form-control-sm" wire:model="off_reason"
