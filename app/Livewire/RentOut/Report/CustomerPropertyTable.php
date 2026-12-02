@@ -2,6 +2,7 @@
 
 namespace App\Livewire\RentOut\Report;
 
+use App\Livewire\RentOut\Concerns\CascadesLocationFilters;
 use App\Models\PropertyBuilding;
 use App\Models\PropertyGroup;
 use App\Models\PropertyType;
@@ -10,6 +11,8 @@ use Livewire\Component;
 
 class CustomerPropertyTable extends Component
 {
+    use CascadesLocationFilters;
+
     public $filterCustomer = '';
 
     public $filterGroup = '';
@@ -45,7 +48,7 @@ class CustomerPropertyTable extends Component
         $this->js("
             ['cp_filterCustomer', 'cp_filterGroup', 'cp_filterBuilding', 'cp_filterType', 'cp_filterProperty'].forEach(id => {
                 const el = document.getElementById(id);
-                if (el && el.tomSelect) { el.tomSelect.clear(); }
+                if (el && el.tomselect) { el.tomselect.clear(true); }
             });
         ");
     }

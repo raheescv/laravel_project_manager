@@ -765,23 +765,20 @@
             $(document).ready(function() {
                 function clearAndReload(id) {
                     var el = document.getElementById(id);
-                    if (el && el.tomSelect) {
-                        el.tomSelect.clear();
-                        el.tomSelect.clearOptions();
-                        el.tomSelect.load('');
+                    if (el && el.tomselect) {
+                        el.tomselect.clear(true);
+                        el.tomselect.clearOptions();
+                        el.tomselect.load('');
                     }
                 }
                 $('#svc_filterGroup').on('change', function() {
                     @this.set('filterGroup', $(this).val() || '');
                     clearAndReload('svc_filterBuilding');
                     clearAndReload('svc_filterProperty');
-                    @this.set('filterBuilding', '');
-                    @this.set('filterProperty', '');
                 });
                 $('#svc_filterBuilding').on('change', function() {
                     @this.set('filterBuilding', $(this).val() || '');
                     clearAndReload('svc_filterProperty');
-                    @this.set('filterProperty', '');
                 });
                 $('#svc_filterProperty').on('change', function() {
                     @this.set('filterProperty', $(this).val() || '');

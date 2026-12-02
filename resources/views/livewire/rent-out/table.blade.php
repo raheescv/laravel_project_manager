@@ -347,10 +347,10 @@
                 // ── Helper: clear & reload a TomSelect by ID ──
                 function clearAndReload(id) {
                     var el = document.getElementById(id);
-                    if (el && el.tomSelect) {
-                        el.tomSelect.clear();
-                        el.tomSelect.clearOptions();
-                        el.tomSelect.load('');
+                    if (el && el.tomselect) {
+                        el.tomselect.clear(true);
+                        el.tomselect.clearOptions();
+                        el.tomselect.load('');
                     }
                 }
 
@@ -359,13 +359,10 @@
                     @this.set('filterGroup', $(this).val() || '');
                     clearAndReload('rent_out_filterBuilding');
                     clearAndReload('rent_out_filterProperty');
-                    @this.set('filterBuilding', '');
-                    @this.set('filterProperty', '');
                 });
                 $('#rent_out_filterBuilding').on('change', function(e) {
                     @this.set('filterBuilding', $(this).val() || '');
                     clearAndReload('rent_out_filterProperty');
-                    @this.set('filterProperty', '');
                 });
                 $('#rent_out_filterProperty').on('change', function(e) {
                     @this.set('filterProperty', $(this).val() || '');
@@ -380,8 +377,8 @@
                         'rent_out_filterCustomer'
                     ].forEach(id => {
                         const el = document.getElementById(id);
-                        if (el && el.tomSelect) {
-                            el.tomSelect.clear();
+                        if (el && el.tomselect) {
+                            el.tomselect.clear(true);
                         }
                     });
                 });

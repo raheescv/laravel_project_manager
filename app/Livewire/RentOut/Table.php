@@ -4,6 +4,7 @@ namespace App\Livewire\RentOut;
 
 use App\Actions\RentOut\DeleteAction;
 use App\Exports\RentOut\RentOutTableExport;
+use App\Livewire\RentOut\Concerns\CascadesLocationFilters;
 use App\Models\Configuration;
 use App\Models\RentOut;
 use App\Support\RentOutConfig;
@@ -18,7 +19,7 @@ use Maatwebsite\Excel\Facades\Excel;
  */
 class Table extends Component
 {
-    use WithPagination;
+    use CascadesLocationFilters, WithPagination;
 
     public $search = '';
 

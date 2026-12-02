@@ -6,6 +6,7 @@ use App\Actions\RentOut\DeleteAction;
 use App\Enums\RentOut\RentOutBookingStatus;
 use App\Enums\RentOut\RentOutStatus;
 use App\Exports\RentOut\BookingExport;
+use App\Livewire\RentOut\Concerns\CascadesLocationFilters;
 use App\Models\Configuration;
 use App\Models\RentOut;
 use App\Support\RentOutConfig;
@@ -20,7 +21,7 @@ use Maatwebsite\Excel\Facades\Excel;
  */
 class BookingTable extends Component
 {
-    use WithPagination;
+    use CascadesLocationFilters, WithPagination;
 
     public $search = '';
 

@@ -10,6 +10,8 @@ use Illuminate\Database\Eloquent\Builder;
 
 trait HasRentOutReportFilters
 {
+    use CascadesLocationFilters;
+
     // Property & Location Filters
     public $filterGroup = '';
 

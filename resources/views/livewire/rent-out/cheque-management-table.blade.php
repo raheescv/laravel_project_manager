@@ -340,7 +340,7 @@
                 function clearAndReload(id) {
                     var el = document.getElementById(id);
                     if (el && el.tomselect) {
-                        el.tomselect.clear();
+                        el.tomselect.clear(true);
                         el.tomselect.clearOptions();
                         el.tomselect.load('');
                     }
@@ -350,13 +350,10 @@
                     @this.set('filterGroup', $(this).val() || '');
                     clearAndReload('cheque_filterBuilding');
                     clearAndReload('cheque_filterProperty');
-                    @this.set('filterBuilding', '');
-                    @this.set('filterProperty', '');
                 });
                 $('#cheque_filterBuilding').on('change', function(e) {
                     @this.set('filterBuilding', $(this).val() || '');
                     clearAndReload('cheque_filterProperty');
-                    @this.set('filterProperty', '');
                 });
                 $('#cheque_filterProperty').on('change', function(e) {
                     @this.set('filterProperty', $(this).val() || '');
