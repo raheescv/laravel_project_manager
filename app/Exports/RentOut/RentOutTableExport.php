@@ -21,7 +21,7 @@ class RentOutTableExport implements FromQuery, WithHeadings, WithMapping
         $agreementType = AgreementType::from($this->filters['agreementType'] ?? 'lease');
 
         return RentOut::query()
-            ->with(['customer', 'property', 'building', 'group'])
+            ->with(['customer', 'property', 'building', 'group', 'type'])
             ->where('agreement_type', $agreementType)
             ->excludingBookings()
             ->when($this->filters['filterGroup'] ?? '', fn ($q, $v) => $q->where('property_group_id', $v))
@@ -44,9 +44,42 @@ class RentOutTableExport implements FromQuery, WithHeadings, WithMapping
             ->orderBy('id', 'desc');
     }
 
+    private int $rowNumber = 0;
+
+    /**
+     * Same columns, order and wording as the accounts software's rent-out export.
+     *
+     * @return list<string>
+     */
     public function headings(): array
     {
-        return ['#', 'Customer', 'Group/Project', 'Building', 'Property/Unit', 'Start Date', 'End Date', $this->isSale() ? 'Sales' : 'Rent', 'Status'];
+        $isSale = $this->isSale();
+
+        return [
+            '#',
+            $isSale ? 'Purchase Date' : 'Start Date',
+            'End Date',
+            'Vacate Date',
+            'Type',
+            'Group',
+            'Building',
+            'Property No/Unit',
+            'Ownership',
+            'Customer',
+            'Mobile',
+            'Email',
+            'Nationality',
+            'ID No',
+            'Remark',
+            'Agreement Type',
+            'Booking Type',
+            $isSale ? 'Sale' : 'Rent',
+            $isSale ? 'Total Sale' : 'Total Rent',
+            $isSale ? 'Current Total Due' : 'Current Total Rent',
+            'Total Paid',
+            'Remaining Payment',
+            'Status',
+        ];
     }
 
     /**
@@ -64,17 +97,38 @@ class RentOutTableExport implements FromQuery, WithHeadings, WithMapping
         return AgreementType::from($this->filters['agreementType'] ?? 'lease') === AgreementType::Lease;
     }
 
+    /**
+     * @param  RentOut  $row
+     * @return list<mixed>
+     */
     public function map($row): array
     {
+        $currentTotal = (float) $row->total_current_rent;
+        $totalPaid = (float) $row->total_paid;
+
         return [
-            $row->id,
-            $row->customer?->name,
+            ++$this->rowNumber,
+            $row->start_date?->format('d-m-Y'),
+            $row->end_date?->format('d-m-Y'),
+            $row->vacate_date?->format('d-m-Y'),
+            $row->type?->name,
             $row->group?->name,
             $row->building?->name,
             $row->property?->number,
-            $row->start_date?->format('d-m-Y'),
-            $row->end_date?->format('d-m-Y'),
-            $row->rent,
+            $row->property?->ownership,
+            $row->customer?->name,
+            $row->customer?->mobile,
+            $row->customer?->email,
+            $row->customer?->nationality,
+            $row->customer?->id_no,
+            $row->remark,
+            $row->agreement_type?->label(),
+            $row->booking_type,
+            (float) $row->rent,
+            (float) $row->payment_term_total,
+            $currentTotal,
+            $totalPaid,
+            $currentTotal - $totalPaid,
             $row->status?->label(),
         ];
     }
