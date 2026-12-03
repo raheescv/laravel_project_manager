@@ -50,7 +50,7 @@ class PropertyExport implements FromQuery, WithColumnFormatting, WithHeadings, W
             ->when($this->filters['filterOwnership'] ?? '', function ($query, $value) {
                 return $query->where('ownership', $value);
             })
-            ->orderBy('name');
+            ->orderBy('number');
     }
 
     public function headings(): array
@@ -102,7 +102,7 @@ class PropertyExport implements FromQuery, WithColumnFormatting, WithHeadings, W
     public function columnFormats(): array
     {
         return [
-            'H' => NumberFormat::FORMAT_NUMBER_00,
+            'G' => NumberFormat::FORMAT_NUMBER_00,
         ];
     }
 }

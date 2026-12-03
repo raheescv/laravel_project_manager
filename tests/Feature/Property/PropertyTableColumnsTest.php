@@ -1,5 +1,6 @@
 <?php
 
+use App\Exports\PropertyExport;
 use App\Livewire\Property\Property\Table;
 use App\Models\Property;
 use App\Models\PropertyBuilding;
@@ -7,6 +8,7 @@ use App\Models\PropertyGroup;
 use App\Models\PropertyType;
 use App\Models\UserPreference;
 use Livewire\Livewire;
+use Maatwebsite\Excel\Facades\Excel;
 use Tests\Support\PosWorld;
 
 /**
@@ -62,4 +64,18 @@ it('renders with every column switched on', function (): void {
         ->set('columns', array_fill_keys(array_keys((new Table())->columnLabels), true))
         ->assertOk()
         ->assertSee(['PTC-101', 'CODE-PTC-101', 'Created At']);
+});
+
+it('exports the listed properties ordered by unit number', function (): void {
+    $this->freezeTime();
+    Excel::fake();
+    $this->world->user->givePermissionTo(config('permission.models.permission')::firstOrCreate(['name' => 'property.export', 'guard_name' => 'web']));
+
+    Livewire::test(Table::class)
+        ->call('export')
+        ->assertOk();
+
+    Excel::assertDownloaded('properties_'.now()->timestamp.'.xlsx', function (PropertyExport $export): bool {
+        return $export->query()->pluck('number')->all() === ['PTC-101'];
+    });
 });
