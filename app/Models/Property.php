@@ -108,6 +108,24 @@ class Property extends Model implements AuditableContracts
         return $return;
     }
 
+    /** @return BelongsTo<Branch, $this> */
+    public function branch(): BelongsTo
+    {
+        return $this->belongsTo(Branch::class);
+    }
+
+    /** @return BelongsTo<User, $this> */
+    public function createdUser(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'created_by');
+    }
+
+    /** @return BelongsTo<User, $this> */
+    public function updatedUser(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'updated_by');
+    }
+
     /** @return BelongsTo<PropertyGroup, $this> */
     public function group(): BelongsTo
     {

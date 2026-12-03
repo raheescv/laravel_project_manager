@@ -19,7 +19,7 @@ class PropertyExport implements FromQuery, WithColumnFormatting, WithHeadings, W
 
     public function query(): Builder
     {
-        return Property::with(['building.group', 'type'])
+        return Property::with(['branch', 'group', 'building.group', 'type', 'createdUser', 'updatedUser'])
             ->when($this->filters['search'] ?? '', function ($query, $value) {
                 return $query->where(function ($q) use ($value) {
                     $q->where('number', 'like', "%{$value}%")
@@ -57,13 +57,22 @@ class PropertyExport implements FromQuery, WithColumnFormatting, WithHeadings, W
     {
         return [
             '#',
+            'Branch',
             'Number',
+            'Code',
+            'Unit No',
             'Type',
             'Group',
             'Building',
             'Floor',
+            'Rooms',
+            'Hall',
+            'Kitchen',
+            'Toilet',
+            'Size',
             'Rent',
             'Ownership',
+            'Electricity',
             'Kahramaa',
             'Gas Meter Number',
             'Water Number',
@@ -73,20 +82,39 @@ class PropertyExport implements FromQuery, WithColumnFormatting, WithHeadings, W
             'Status',
             'Availability Status',
             'Flag',
+            'Remark',
+            'Description',
+            'Floor Plan',
+            'Created By',
+            'Updated By',
+            'Created At',
+            'Updated At',
         ];
     }
 
+    /**
+     * @param  Property  $row
+     */
     public function map($row): array
     {
         return [
             $row->id,
+            $row->branch?->name,
             $row->number,
+            $row->code,
+            $row->unit_no,
             $row->type?->name,
-            $row->building?->group?->name,
+            $row->group?->name ?? $row->building?->group?->name,
             $row->building?->name,
             $row->floor,
+            $row->rooms,
+            $row->hall,
+            $row->kitchen,
+            $row->toilet,
+            $row->size,
             $row->rent,
             $row->ownership,
+            $row->electricity,
             $row->kahramaa,
             $row->gas_meter_number,
             $row->water_number,
@@ -96,13 +124,21 @@ class PropertyExport implements FromQuery, WithColumnFormatting, WithHeadings, W
             $row->status?->label(),
             ucfirst($row->availability_status ?? ''),
             ucfirst($row->flag ?? ''),
+            $row->remark,
+            $row->description,
+            $row->floor_plan ? asset('storage/'.$row->floor_plan) : null,
+            $row->createdUser?->name,
+            $row->updatedUser?->name,
+            $row->created_at ? systemDateTime($row->created_at) : null,
+            $row->updated_at ? systemDateTime($row->updated_at) : null,
         ];
     }
 
     public function columnFormats(): array
     {
         return [
-            'G' => NumberFormat::FORMAT_NUMBER_00,
+            'N' => NumberFormat::FORMAT_NUMBER_00,
+            'O' => NumberFormat::FORMAT_NUMBER_00,
         ];
     }
 }

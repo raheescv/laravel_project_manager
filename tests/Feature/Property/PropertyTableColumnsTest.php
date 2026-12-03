@@ -66,7 +66,7 @@ it('renders with every column switched on', function (): void {
         ->assertSee(['PTC-101', 'CODE-PTC-101', 'Created At']);
 });
 
-it('exports the listed properties ordered by unit number', function (): void {
+it('exports every property field for the listed properties', function (): void {
     $this->freezeTime();
     Excel::fake();
     $this->world->user->givePermissionTo(config('permission.models.permission')::firstOrCreate(['name' => 'property.export', 'guard_name' => 'web']));
@@ -76,6 +76,17 @@ it('exports the listed properties ordered by unit number', function (): void {
         ->assertOk();
 
     Excel::assertDownloaded('properties_'.now()->timestamp.'.xlsx', function (PropertyExport $export): bool {
-        return $export->query()->pluck('number')->all() === ['PTC-101'];
+        $rows = $export->query()->get();
+        $exported = array_combine($export->headings(), $export->map($rows->first()));
+
+        return $rows->pluck('number')->all() === ['PTC-101']
+            && count($export->headings()) === count($export->map($rows->first()))
+            && $exported['Branch'] === $this->world->branch->name
+            && $exported['Code'] === 'CODE-PTC-101'
+            && $exported['Group'] === 'PTC Group'
+            && $exported['Building'] === 'PTC Tower'
+            && $exported['Kahramaa'] === 'KH-PTC-101'
+            && $exported['Size'] === '125.50'
+            && $exported['Remark'] === 'Corner unit facing the park';
     });
 });
