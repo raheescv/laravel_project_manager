@@ -28,6 +28,18 @@ return [
         'key' => env('RESEND_KEY'),
     ],
 
+    /*
+     * `php artisan ticket:fetch <link>`: API tokens per ticket host, as
+     * "bas.astraqatar.com=12|abc,project_manager.test=3|def".
+     */
+    'ticket_fetch' => [
+        'tokens' => collect(explode(',', (string) env('TICKET_FETCH_TOKENS', '')))
+            ->map(fn (string $pair): array => array_map('trim', explode('=', $pair, 2)))
+            ->filter(fn (array $pair): bool => count($pair) === 2 && $pair[0] !== '' && $pair[1] !== '')
+            ->mapWithKeys(fn (array $pair): array => [$pair[0] => $pair[1]])
+            ->all(),
+    ],
+
     'slack' => [
         'notifications' => [
             'bot_user_oauth_token' => env('SLACK_BOT_USER_OAUTH_TOKEN'),

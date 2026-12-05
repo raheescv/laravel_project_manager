@@ -26,6 +26,7 @@ use App\Http\Controllers\Api\V1\StorefrontAddressController;
 use App\Http\Controllers\Api\V1\StorefrontCheckoutController;
 use App\Http\Controllers\Api\V1\StorefrontController;
 use App\Http\Controllers\Api\V1\StudentCardController;
+use App\Http\Controllers\Api\V1\TicketController;
 use App\Http\Middleware\EnsureMobilePermission;
 use App\Http\Middleware\EnsureModuleEnabled;
 use App\Http\Middleware\IdentifyTenant;
@@ -275,6 +276,14 @@ Route::prefix('v1')->group(function () {
                     Route::match(['put', 'patch'], '/{id}/status', [StockCheckController::class, 'updateStatus'])->whereNumber('id')->name('api.v1.stock-check.update-status');
                     Route::delete('/{id}', [StockCheckController::class, 'destroy'])->whereNumber('id')->name('api.v1.stock-check.destroy');
                 });
+
+            // Ticketing board — read one ticket (description, comments, attachments)
+            // by the id in a shared `/ticket?ticket={id}` link, with a token
+            // instead of a browser session.
+            Route::get('tickets/{id}', [TicketController::class, 'show'])
+                ->whereNumber('id')
+                ->middleware(EnsureMobilePermission::class.':ticket.view')
+                ->name('api.v1.tickets.show');
 
             // Admin routes — access is permission-driven (Spatie), not the is_admin
             // flag, so any staff role granted the permission can reach them.
