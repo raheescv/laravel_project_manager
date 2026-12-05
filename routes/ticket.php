@@ -3,8 +3,17 @@
 use App\Http\Controllers\TicketCommentController;
 use App\Http\Controllers\TicketController;
 use App\Http\Controllers\TicketImportController;
+use App\Http\Controllers\TicketShareController;
 use App\Http\Controllers\TicketStatusController;
 use Illuminate\Support\Facades\Route;
+
+// A signed, expiring link opens one ticket (description, comments, attachments)
+// as JSON without a login; the signature covers the host, so it only ever reads
+// the tenant it was issued on.
+Route::get('ticket/share/{id}', [TicketShareController::class, 'show'])
+    ->whereNumber('id')
+    ->middleware('signed')
+    ->name('ticket::share');
 
 Route::middleware('auth')->group(function (): void {
     Route::name('ticket::')->prefix('ticket')->group(function (): void {
@@ -19,6 +28,7 @@ Route::middleware('auth')->group(function (): void {
                 Route::post('{id}', 'update')->whereNumber('id')->name('update')->can('ticket.edit');
                 Route::patch('{id}/status', 'status')->whereNumber('id')->name('status')->can('ticket.edit');
                 Route::delete('{id}', 'destroy')->whereNumber('id')->name('destroy')->can('ticket.delete');
+                Route::get('{id}/share-link', [TicketShareController::class, 'link'])->whereNumber('id')->name('share-link')->can('ticket.view');
                 Route::delete('{id}/attachment/{attachmentId}', 'destroyAttachment')->whereNumber(['id', 'attachmentId'])->name('attachment.destroy')->can('ticket.edit');
             });
 

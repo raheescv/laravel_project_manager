@@ -24,12 +24,7 @@ class TicketController extends Controller
      */
     public function show(int $id): JsonResponse
     {
-        $ticket = Ticket::with([
-            'attachments',
-            'comments' => fn ($query) => $query->with('creator:id,name')->oldest()->oldest('id'),
-            'creator:id,name',
-            'updater:id,name',
-        ])->find($id);
+        $ticket = Ticket::withDetails()->find($id);
 
         if (! $ticket) {
             return $this->sendNotFoundError('Ticket not found.');

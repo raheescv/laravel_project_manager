@@ -13,12 +13,14 @@ use App\Enums\RentOut\AgreementType;
 use App\Enums\RentOut\ChecklistPhase;
 use App\Enums\RentOut\ChecklistSignatoryRole;
 use App\Enums\RentOut\FixtureStatus;
+use App\Enums\RentOut\HandoverGuideline;
 use App\Models\Checklist;
 use App\Models\RentOut;
 use App\Models\RentOutChecklistLine;
 use App\Models\RentOutFixtureArea;
 use App\Support\ChecklistPhoto;
 use App\Support\RentOutChecklistState;
+use App\Support\RentOutHandoverGuidelines;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\On;
@@ -529,6 +531,26 @@ class ChecklistTab extends Component
         ])->all();
     }
 
+    /**
+     * One button per hand-over guideline document on a sale: whether Settings has
+     * its wording yet, and whether this owner has signed it.
+     *
+     * @return list<array{document: HandoverGuideline, ready: bool, signed_at: ?string}>
+     */
+    protected function guidelineStatus(): array
+    {
+        $rentOut = RentOut::with('guidelineSignatures')->find($this->rentOutId);
+        if (! RentOutHandoverGuidelines::appliesTo($rentOut)) {
+            return [];
+        }
+
+        return collect(HandoverGuideline::cases())->map(fn (HandoverGuideline $document) => [
+            'document' => $document,
+            'ready' => RentOutHandoverGuidelines::isReady($document),
+            'signed_at' => RentOutHandoverGuidelines::signatureFor($rentOut, $document)?->signed_at?->format('d M Y'),
+        ])->all();
+    }
+
     /** Clear the line's own image so it falls back to the master item image. */
     public function removeLineImage($index): void
     {
@@ -744,6 +766,7 @@ class ChecklistTab extends Component
             'availableCategories' => $availableCategories,
             'statusOptions' => FixtureStatus::options(),
             'handover' => $this->handoverStatus(),
+            'guidelines' => $this->guidelineStatus(),
         ]);
     }
 }

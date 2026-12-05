@@ -331,6 +331,17 @@ class Account extends Model implements AuditableContracts
     }
 
     /**
+     * Emails are stored trimmed and lowercased so lookups and duplicate checks
+     * never miss on casing.
+     */
+    public function setEmailAttribute(?string $value): void
+    {
+        $value = $value === null ? null : strtolower(trim($value));
+
+        $this->attributes['email'] = $value === '' ? null : $value;
+    }
+
+    /**
      * Resolve a usable URL for the account's profile photo, falling back to the
      * default placeholder avatar when none has been uploaded.
      */

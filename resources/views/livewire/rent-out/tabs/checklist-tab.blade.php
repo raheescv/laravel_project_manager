@@ -48,6 +48,25 @@
                 @endif
             </div>
             <div class="clx-actions">
+                {{-- The fixed hand-over documents the owner signs (Settings → Rent Out Settings → Handover Guidelines) --}}
+                @foreach ($guidelines as $guideline)
+                    @if ($guideline['ready'] || $guideline['signed_at'])
+                        <a href="{{ route('property::rent_out::guideline::sign', [$rentOutId, $guideline['document']->value]) }}" target="_blank"
+                            @class(['clx-btn clx-guide', 'is-signed' => $guideline['signed_at']])
+                            title="{{ $guideline['signed_at'] ? 'Signed by the owner on ' . $guideline['signed_at'] : 'Not signed yet — open to view and sign' }}">
+                            <i class="fa {{ $guideline['document']->icon() }}"></i> {{ $guideline['document']->label() }}
+                            @if ($guideline['signed_at'])
+                                <i class="fa fa-check-circle clx-guide-ok"></i>
+                            @else
+                                <span class="clx-guide-due"></span>
+                            @endif
+                        </a>
+                    @else
+                        <span class="clx-btn clx-guide is-off" title="Not set up — add the wording in Settings → Rent Out Settings → Handover Guidelines">
+                            <i class="fa {{ $guideline['document']->icon() }}"></i> {{ $guideline['document']->label() }}
+                        </span>
+                    @endif
+                @endforeach
                 <a href="{{ route('print::rentout::checklist', $rentOutId) }}" target="_blank" class="clx-btn"><i class="fa fa-file-pdf-o"></i> PDF</a>
                 <a href="{{ route('property::rent_out::checklist::print', $rentOutId) }}" target="_blank" class="clx-btn"><i class="fa fa-pencil-square-o"></i> Sign hand-over</a>
                 <button type="button" class="clx-btn is-primary" wire:click="openAddItems"><i class="fa fa-plus"></i> Add items</button>

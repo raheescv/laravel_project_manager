@@ -75,3 +75,23 @@ it('reports the api error', function (): void {
         ->expectsOutputToContain('bas.astraqatar.com answered 403: Forbidden.')
         ->assertFailed();
 });
+
+it('reads a signed share link without a token', function (): void {
+    config(['services.ticket_fetch.tokens' => []]);
+    $link = 'https://bas.astraqatar.com/ticket/share/16?expires=1999999999&signature=abc123';
+
+    Http::fake([
+        $link => Http::response(['success' => true, 'data' => [
+            'id' => 16, 'title' => 'Printer offline', 'description' => 'Stops after the first sale.',
+            'status' => 'open', 'priority' => null, 'group' => null, 'creator' => 'Sara', 'created_at' => null,
+            'attachments' => [], 'comments' => [],
+        ]]),
+    ]);
+
+    $this->artisan('ticket:fetch', ['link' => $link])
+        ->expectsOutputToContain('#16 Printer offline')
+        ->assertSuccessful();
+
+    Http::assertSent(fn (Request $request): bool => $request->url() === $link && ! $request->hasHeader('Authorization'));
+    Storage::disk('local')->assertExists('ticket-fetch/bas.astraqatar.com/16/ticket.json');
+});

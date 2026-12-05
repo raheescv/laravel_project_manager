@@ -7,9 +7,11 @@ use App\Actions\RentOut\Checklist\GeneratePdfAction;
 use App\Actions\RentOut\GenerateBrokerAgreementAction;
 use App\Actions\RentOut\GenerateReservationFormAction;
 use App\Actions\RentOut\GenerateResidentialLeaseAction;
+use App\Actions\RentOut\Guideline\GeneratePdfAction as GenerateGuidelinePdfAction;
 use App\Actions\RentOut\Payment\TransferTransactionAction;
 use App\Actions\RentOut\StatementEntriesAction;
 use App\Actions\Student\PreOrder\PrintListAction;
+use App\Enums\RentOut\HandoverGuideline;
 use App\Helpers\Facades\SaleHelper;
 use App\Models\Account;
 use App\Models\Configuration;
@@ -25,6 +27,7 @@ use App\Models\RentOutTransaction;
 use App\Services\CompanyLogoResolver;
 use App\Support\ProjectContract\ApprovalGate;
 use App\Support\RentOutConfig;
+use App\Support\RentOutHandoverGuidelines;
 use App\Traits\RendersEscPosReceipts;
 use App\Traits\UsesBrowsershot;
 use Carbon\Carbon;
@@ -55,6 +58,20 @@ class PrintController extends Controller
         return response($pdf)
             ->header('Content-Type', 'application/pdf')
             ->header('Content-Disposition', 'inline; filename="move_in_out_checklist.pdf"');
+    }
+
+    public function rentOutGuideline(int $id, string $document)
+    {
+        $guideline = HandoverGuideline::from($document);
+        $rentOut = RentOut::findOrFail($id);
+        abort_unless(RentOutHandoverGuidelines::appliesTo($rentOut), 404);
+        abort_unless(RentOutHandoverGuidelines::isReady($guideline) || $rentOut->guidelineSignatures()->where('document', $guideline->value)->exists(), 404);
+
+        $pdf = (new GenerateGuidelinePdfAction())->execute($id, $guideline);
+
+        return response($pdf)
+            ->header('Content-Type', 'application/pdf')
+            ->header('Content-Disposition', 'inline; filename="'.str_replace('_', '-', $guideline->value).'-'.$rentOut->id.'.pdf"');
     }
 
     public function daySessionReport($id)

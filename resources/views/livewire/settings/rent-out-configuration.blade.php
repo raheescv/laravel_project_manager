@@ -18,6 +18,8 @@
     $brokerSet = collect($brokerFields)->keys()->filter(fn ($key) => filled($print_settings[$key] ?? null))->count();
     $brokerClauseCount = count($broker_clauses);
     $handoverSampleCount = count($handover_sample['clauses']);
+    $canEditGuidelines = auth()->user()?->can('rent out checklist.edit');
+    $guidelinesReady = collect(\App\Enums\RentOut\HandoverGuideline::cases())->filter(fn ($document) => \App\Support\RentOutHandoverGuidelines::isReady($document));
     $agreementPrimary = $print_settings[\App\Support\RentOutPrintSettings::PRIMARY_COLOR_KEY] ?? '';
     $agreementSecondary = $print_settings[\App\Support\RentOutPrintSettings::SECONDARY_COLOR_KEY] ?? '';
     $customColors = filled($agreementPrimary) || filled($agreementSecondary);
@@ -71,6 +73,14 @@
             'ok' => $handoverSampleCount > 0,
             'sub' => 'Starter clauses filled in by "Load Sample" on a sale\'s Checklist → Handover Terms tab. A booking prints only what it saved, so editing this sample never changes a booking already saved.',
             'fields' => ['handover_sample.heading_en', 'handover_sample.heading_ar', 'handover_sample.clauses', 'handover_sample.clauses.*'],
+        ],
+        'guidelines' => [
+            'icon' => 'fa-building-o',
+            'title' => 'Handover Guidelines',
+            'status' => $guidelinesReady->isEmpty() ? 'Not set up' : $guidelinesReady->map(fn ($document) => $document->label())->implode(' · '),
+            'ok' => $guidelinesReady->isNotEmpty(),
+            'sub' => 'Building Rules and Owner Guidelines — the same for every sale. They open from the buttons on a sale\'s Checklist tab, where the owner signs digitally at the end. A signed booking keeps the wording it was signed with.',
+            'fields' => [],
         ],
         'wording' => [
             'icon' => 'fa-file-text-o',
@@ -140,6 +150,10 @@
             'fields' => ['lpo_header_image_file'],
         ],
     ];
+
+    if (! $canEditGuidelines) {
+        unset($sections['guidelines']);
+    }
 
     foreach ($sections as $key => $section) {
         $sections[$key]['hasError'] = collect($section['fields'])->contains(fn ($field) => $errors->has($field));
@@ -430,6 +444,14 @@
                         Use <strong>RTL</strong> on a paragraph for Arabic lines and <strong>HTML</strong> to edit the markup directly.
                     </div>
                 </section>
+
+                {{-- ============ HANDOVER GUIDELINES ============ --}}
+                @if ($canEditGuidelines)
+                    <section x-show="tab === 'guidelines'" x-cloak>
+                        @include('livewire.settings.partials.rent-out-pane-head', ['section' => $sections['guidelines']])
+                        @livewire('settings.rent-out-guidelines', key('rent-out-guidelines'))
+                    </section>
+                @endif
 
                 {{-- ============ AGREEMENT TEXT ============ --}}
                 <section x-show="tab === 'wording'" x-cloak>

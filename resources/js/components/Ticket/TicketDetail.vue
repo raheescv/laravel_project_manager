@@ -10,6 +10,7 @@
                     </button>
                 </div>
                 <div class="acts">
+                    <button v-if="ticket && !editing" type="button" class="tkx-btn" :disabled="sharing" title="Copy a link that opens this ticket without a login" @click="copyShareLink"><i class="fa fa-link"></i> Share link</button>
                     <button v-if="ticket && !editing && permissions.edit" type="button" class="tkx-btn" @click="startEdit"><i class="fa fa-pencil"></i> Edit</button>
                     <button type="button" class="tkx-x" aria-label="Close" @click="close"><i class="fa fa-times"></i></button>
                 </div>
@@ -166,6 +167,26 @@ let dirty = false
 
 const currentStatus = computed(() => (editing.value ? form.status : ticket.value?.status))
 const canChangeStatus = computed(() => (ticket.value ? props.permissions.edit : props.permissions.create))
+
+const sharing = ref(false)
+
+/** Copy a signed, expiring link that reads this ticket without a login. */
+async function copyShareLink() {
+    sharing.value = true
+    try {
+        const response = await ticketApi.shareLink(ticket.value.id)
+        try {
+            await navigator.clipboard.writeText(response.data.url)
+            toast.success(response.message)
+        } catch {
+            window.prompt('Copy this share link:', response.data.url)
+        }
+    } catch (error) {
+        toast.error(errorMessage(error))
+    } finally {
+        sharing.value = false
+    }
+}
 
 async function load() {
     try {

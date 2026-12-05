@@ -1,0 +1,191 @@
+{
+    "_comment": "The Building Rules sheet. A tenant that has never saved Settings → Rent Out Settings → Handover Guidelines → Building Rules prints and signs this as-is; once it saves that screen, its own copy wins. Artwork files are in resources/data/guideline-art. A clause that names a section opens a new section band.",
+    "title_en": "Building Rules, Regulations",
+    "title_ar": "لائحة أنظمة وتعليمات المبنى وإقرار",
+    "subtitle_en": "Bin Al Sheikh Marina Residences • Lusail, Qatar\nVersion 1.0 | Owner handover copy",
+    "subtitle_ar": "بن الشيخ مارينا ريزيدنسز • لوسيل، قطر\nالإصدار ١.٠ | نسخة استلام المالك",
+    "header_image": "building-rules-header.png",
+    "footer_image": "building-rules-footer.png",
+    "clauses": [
+        {
+            "section_en": "",
+            "section_ar": "",
+            "title_en": "Purpose and application",
+            "title_ar": "الغرض ونطاق التطبيق",
+            "body_en": "These rules apply to owners, occupants, tenants, guests, household staff, contractors and delivery personnel. Management means the developer or its duly authorized representative, including the appointed property or facility manager within its delegated authority. Owners shall provide these rules to persons using their unit and take reasonable measures to ensure compliance.",
+            "body_ar": "تسري هذه اللائحة على الملاك والشاغلين والمستأجرين والضيوف والعاملين بالمنازل والمقاولين ومندوبي التوصيل. ويقصد بالإدارة المطور أو ممثله المفوض أصولاً، بما في ذلك مدير العقار أو المرافق المعين في حدود صلاحياته. يلتزم المالك بإبلاغ مستخدمي وحدته بهذه اللائحة واتخاذ التدابير المعقولة لضمان الالتزام بها."
+        },
+        {
+            "section_en": "",
+            "section_ar": "",
+            "title_en": "Soft handover",
+            "title_ar": "الاستلام المرحلي",
+            "body_en": "During soft handover, access is limited to authorized routes and areas. The amenities floor, pool, gym and any unfinished or restricted areas shall not be used until formal opening by Management. Obey barriers, signage and staff directions. Handover does not constitute a waiver of contractual defect, warranty or statutory rights, or authorization to occupy where required approvals are outstanding.",
+            "body_ar": "خلال الاستلام المرحلي يقتصر الدخول على المسارات والمناطق المصرح بها. يحظر استخدام طابق المرافق والمسبح والنادي الرياضي وأي مناطق غير مكتملة أو مقيدة حتى إعلان الإدارة افتتاحها رسمياً. يجب احترام الحواجز واللوحات وتعليمات الموظفين. ولا يعد الاستلام تنازلاً عن حقوق العيوب أو الضمان أو الحقوق القانونية، أو إذناً بالإشغال قبل استكمال الموافقات اللازمة."
+        },
+        {
+            "section_en": "Safety & balcony protection",
+            "section_ar": "السلامة وحماية الشرفات",
+            "title_en": "Zero tolerance for falling objects",
+            "title_ar": "حظر إلقاء الأجسام",
+            "body_en": "Throwing, dropping, shaking or allowing ANY object or substance to fall from balconies, windows or terraces is strictly prohibited. This includes cigarette butts, ash, matches, shisha charcoal, food, glass, bottles, rubbish, toys, cleaning water and plant drainage. First-floor terraces and units below are particularly exposed to fire, injury and property damage. Even extinguished cigarette butts must never be thrown. Report any incident immediately; the responsible party may be liable for proven damage, cleaning, restoration and injury as permitted by law.",
+            "body_ar": "يحظر منعاً باتاً رمي أو إسقاط أو نفض أو السماح بسقوط أي جسم أو مادة من الشرفات أو النوافذ أو التراسات، بما في ذلك أعقاب السجائر والرماد وأعواد الثقاب وفحم الشيشة والطعام والزجاج والعبوات والنفايات والألعاب ومياه التنظيف وتصريف النباتات. وتتعرض تراسات ووحدات الطابق الأول والطوابق الأدنى بشكل خاص لخطر الحريق والإصابة وتلف الممتلكات. ويحظر رمي أعقاب السجائر حتى بعد إطفائها. يجب الإبلاغ فوراً عن أي حادث، ويتحمل المسؤول الأضرار المثبتة وتكاليف التنظيف والإصلاح والإصابات وفقاً للقانون."
+        },
+        {
+            "section_en": "",
+            "section_ar": "",
+            "title_en": "Balcony use",
+            "title_ar": "استخدام الشرفات",
+            "body_en": "No smoking, shisha, candles, fireworks, charcoal or gas barbecues, open flames or combustible storage on balconies or terraces. Secure permitted outdoor furniture against wind; keep items away from railings. No hanging laundry, carpets, planters or objects over railings; no climbing, sitting on railings or leaving children unattended. Do not hose balconies or allow water to drain onto lower units. Do not drill, modify or enclose balconies or attach screens without written approvals.",
+            "body_ar": "يحظر التدخين والشيشة والشموع والألعاب النارية والشواء بالفحم أو الغاز واللهب المكشوف وتخزين المواد القابلة للاشتعال في الشرفات والتراسات. تثبت الأثاثات الخارجية المسموح بها ضد الرياح وتبعد عن الدرابزين. يحظر تعليق الغسيل أو السجاد أو الأصص أو الأشياء على الدرابزين، أو التسلق أو الجلوس عليه أو ترك الأطفال دون رقابة. يمنع غسل الشرفات بخرطوم أو تسرب المياه إلى الوحدات السفلى. ولا يجوز الحفر أو تعديل الشرفات أو إغلاقها أو تركيب حواجز دون الموافقات الكتابية."
+        },
+        {
+            "section_en": "",
+            "section_ar": "",
+            "title_en": "Fire and emergency response",
+            "title_ar": "الحريق والطوارئ",
+            "body_en": "Keep fire doors closed and escape routes clear. Never disable detectors, sprinklers, alarms, extinguishers or emergency lighting. No flammable liquids, fuel cylinders or hazardous substances except lawful domestic products safely stored. In case of fire or serious danger call 999, follow the approved evacuation plan, use stairs rather than ordinary lifts, and do not re-enter until authorized. Report gas smells immediately; avoid flames and electrical switches, leave the affected area and call from a safe place.",
+            "body_ar": "تبقى أبواب الحريق مغلقة ومسارات الإخلاء خالية. يحظر تعطيل الكواشف والرشاشات والإنذارات والطفايات وإنارة الطوارئ. يمنع تخزين السوائل القابلة للاشتعال أو أسطوانات الوقود أو المواد الخطرة باستثناء المنتجات المنزلية المشروعة المخزنة بأمان. عند الحريق أو الخطر الجسيم اتصل بالرقم 999 واتبع خطة الإخلاء المعتمدة واستخدم السلالم بدلاً من المصاعد العادية ولا تعد قبل التصريح. عند شم رائحة الغاز تجنب اللهب والمفاتيح الكهربائية وغادر المكان واتصل من موقع آمن."
+        },
+        {
+            "section_en": "Property protection & technical services",
+            "section_ar": "حماية العقار والخدمات الفنية",
+            "title_en": "Alterations and façade",
+            "title_ar": "التعديلات والواجهات",
+            "body_en": "No structural changes, removal of walls, drilling into slabs, changes to façade, glazing, external doors, signage, satellite dishes, AC equipment or external lighting without prior written approval and required permits. No interference with waterproofing, load-bearing elements, shared pipes, electrical risers or fire systems. Approved work must follow technical specifications and be carried out by qualified, insured contractors where required.",
+            "body_ar": "يحظر إجراء تعديلات إنشائية أو إزالة الجدران أو الحفر في البلاطات أو تغيير الواجهات والزجاج والأبواب الخارجية واللافتات وأطباق الاستقبال وأجهزة التكييف والإضاءة الخارجية دون موافقة كتابية مسبقة والتصاريح اللازمة. يمنع المساس بالعزل المائي أو العناصر الحاملة أو الأنابيب المشتركة أو التمديدات الكهربائية الرأسية أو أنظمة الحريق. تنفذ الأعمال المعتمدة وفق المواصفات الفنية بواسطة مقاولين مؤهلين ومؤمن عليهم عند الاقتضاء."
+        },
+        {
+            "section_en": "",
+            "section_ar": "",
+            "title_en": "Utilities and appliances",
+            "title_ar": "المرافق والأجهزة",
+            "body_en": "Use only authorized connections for electricity, water, district cooling and central gas where provided. No unauthorized meters, bypasses, modifications or portable gas cylinders. Do not operate appliances not yet commissioned or connected. Keep ventilation openings clear and do not overload sockets. Use qualified technicians and report faults immediately. Owners shall settle applicable utility charges from the contractual handover date or other agreed billing commencement.",
+            "body_ar": "تستخدم التوصيلات المعتمدة فقط للكهرباء والمياه والتبريد المركزي والغاز المركزي حيثما يتوفر. يحظر العبث بالعدادات أو تجاوزها أو تعديلها أو استخدام أسطوانات الغاز المحمولة. لا تشغل الأجهزة التي لم يتم توصيلها أو تشغيلها رسمياً. تبقى فتحات التهوية خالية ويمنع تحميل المقابس فوق طاقتها. يجب الاستعانة بفنيين مؤهلين والإبلاغ فوراً عن الأعطال. يسدد المالك رسوم الخدمات الاستهلاكية من تاريخ الاستلام التعاقدي أو تاريخ بدء الفوترة المتفق عليه."
+        },
+        {
+            "section_en": "",
+            "section_ar": "",
+            "title_en": "Leaks and maintenance",
+            "title_ar": "التسربات والصيانة",
+            "body_en": "Maintain private fixtures, hoses, drains and appliances in safe condition. Do not dispose of grease, wipes, chemicals or solid waste into drains. Report water leaks, dampness, cracks, unusual smells and electrical faults without delay; isolate supplies only if safe. Permit lawful access on reasonable notice for inspection or repair of common systems; in emergencies, Management may arrange necessary access in accordance with law to prevent imminent harm, documenting actions taken.",
+            "body_ar": "يحافظ المالك على التركيبات والخراطيم والمصارف والأجهزة الخاصة بحالة آمنة. يمنع التخلص من الدهون والمناديل والمواد الكيميائية والنفايات الصلبة عبر المصارف. يبلغ فوراً عن التسربات والرطوبة والشقوق والروائح غير المعتادة والأعطال الكهربائية، وتعزل مصادر التغذية فقط إذا كان ذلك آمناً. يسمح بالدخول المشروع بعد إشعار معقول لفحص الأنظمة المشتركة أو إصلاحها. وفي الطوارئ يجوز للإدارة ترتيب الدخول اللازم وفق القانون لمنع الضرر الوشيك مع توثيق الإجراءات."
+        },
+        {
+            "section_en": "",
+            "section_ar": "",
+            "title_en": "Defects and insurance",
+            "title_ar": "العيوب والتأمين",
+            "body_en": "Record defects through the official snagging channel. Unauthorized repairs may affect related warranty claims only to the extent permitted by contract and law. Owners are encouraged to maintain contents and third-party liability insurance. Building insurance, if any, does not necessarily cover personal belongings or owner-caused damage.",
+            "body_ar": "تسجل العيوب عبر القناة الرسمية للملاحظات. قد تؤثر الإصلاحات غير المصرح بها على مطالبات الضمان المرتبطة بها في حدود العقد والقانون. ينصح المالك بالتأمين على المحتويات والمسؤولية تجاه الغير. ولا يغطي تأمين المبنى، إن وجد، بالضرورة الممتلكات الشخصية أو الأضرار التي يتسبب بها المالك."
+        },
+        {
+            "section_en": "Access, moving & common areas",
+            "section_ar": "الدخول ونقل الأثاث والمناطق المشتركة",
+            "title_en": "Elevators and moving",
+            "title_ar": "المصاعد ونقل الأثاث",
+            "body_en": "Book moves and bulky deliveries in advance. Use the designated protected service elevator and approved route only. During soft handover, follow the posted allocation of passenger and protected lifts. Do not remove protective coverings, exceed rated load, force doors, hold doors open or transport leaking or hazardous materials. Report breakdowns; if trapped, use the alarm and wait for trained assistance. Owners are responsible for documented damage caused by their movers, subject to law.",
+            "body_ar": "يحجز نقل الأثاث والتسليمات الكبيرة مسبقاً. يستخدم مصعد الخدمة المحمي والمسار المعتمد فقط. خلال الاستلام المرحلي تراعى التخصيصات المعلنة لمصاعد الركاب والمصاعد المحمية. يمنع إزالة الحماية أو تجاوز الحمولة أو فتح الأبواب بالقوة أو إبقاؤها مفتوحة أو نقل مواد متسربة أو خطرة. يبلغ عن الأعطال، وعند الاحتجاز يستخدم زر الإنذار وتنتظر المساعدة المختصة. يتحمل المالك الأضرار المثبتة التي يتسبب بها ناقلو أثاثه وفق القانون."
+        },
+        {
+            "section_en": "",
+            "section_ar": "",
+            "title_en": "Security and access credentials",
+            "title_ar": "الأمن وبطاقات الدخول",
+            "body_en": "Register occupants and authorized visitors as reasonably required. Keep keys, cards, remotes and access codes secure; report loss immediately. No copying, sharing with unauthorized persons, tailgating or propping open secure doors. Contractors and deliveries shall follow identification and access procedures. Security may verify access authorization without unlawfully restricting an owner’s access to their unit.",
+            "body_ar": "يسجل الشاغلون والزوار المصرح لهم وفق المتطلبات المعقولة. تحفظ المفاتيح والبطاقات وأجهزة التحكم والرموز بأمان ويبلغ فوراً عن فقدانها. يحظر النسخ أو المشاركة مع غير المصرح لهم أو الدخول خلف الآخرين دون تصريح أو تثبيت الأبواب الأمنية مفتوحة. يلتزم المقاولون ومندوبو التوصيل بإجراءات الهوية والدخول. يجوز للأمن التحقق من التصريح دون تقييد دخول المالك إلى وحدته بشكل غير قانوني."
+        },
+        {
+            "section_en": "",
+            "section_ar": "",
+            "title_en": "Common areas and waste",
+            "title_ar": "المناطق المشتركة والنفايات",
+            "body_en": "Keep lobbies, corridors, stairs, landings and entrances unobstructed. No shoes, bicycles, scooters, furniture, decorations, storage, smoking or litter in common areas unless specifically designated. Use sealed bags and designated waste points; arrange separate collection of bulky, electronic, hazardous or renovation waste. Do not leave waste outside units or discharge liquids into common areas.",
+            "body_ar": "تبقى الردهات والممرات والسلالم والبسطات والمداخل خالية من العوائق. يمنع وضع الأحذية والدراجات والسكوترات والأثاث والزينة والتخزين والتدخين ورمي المخلفات في المناطق المشتركة إلا في الأماكن المخصصة. تستخدم أكياس محكمة ونقاط النفايات المعتمدة، وترتب إزالة النفايات الكبيرة والإلكترونية والخطرة ومخلفات التجديد بشكل منفصل. يمنع ترك النفايات أمام الوحدات أو سكب السوائل في المناطق المشتركة."
+        },
+        {
+            "section_en": "",
+            "section_ar": "",
+            "title_en": "Parking and vehicle safety",
+            "title_ar": "المواقف وسلامة المركبات",
+            "body_en": "Use assigned bays only; do not block ramps, fire access, other bays or accessible parking. Follow posted speed limits. No vehicle repairs, washing, fuel storage or abandoned vehicles. EV charging only at approved points; no extension cables or unauthorized charging of vehicles or mobility devices. Visitor parking is subject to availability and posted rules.",
+            "body_ar": "تستخدم المواقف المخصصة فقط، ويمنع إعاقة المنحدرات أو مداخل الطوارئ أو مواقف الغير أو مواقف ذوي الإعاقة. تراعى السرعات المعلنة. يمنع إصلاح المركبات أو غسلها أو تخزين الوقود أو ترك المركبات المهجورة. يتم شحن المركبات الكهربائية في النقاط المعتمدة فقط دون وصلات تمديد أو شحن غير مصرح به للمركبات أو وسائل التنقل. تخضع مواقف الزوار للتوافر والتعليمات المعلنة."
+        },
+        {
+            "section_en": "Residential conduct & amenities",
+            "section_ar": "السلوك السكني والمرافق",
+            "title_en": "Noise, nuisance and privacy",
+            "title_ar": "الضوضاء والإزعاج والخصوصية",
+            "body_en": "Respect neighbors at all times. No excessive music, parties, shouting, vibration, offensive odors, harassment or unlawful conduct. Proposed quiet hours: 10 pm–8 am, subject to the approved operating schedule. Do not photograph or record residents or their private areas without lawful consent. No unauthorized drones or surveillance directed at neighboring units or common areas.",
+            "body_ar": "تحترم حقوق الجيران في جميع الأوقات. يمنع رفع صوت الموسيقى والحفلات المزعجة والصراخ والاهتزاز والروائح المؤذية والمضايقات والسلوك غير المشروع. ساعات الهدوء المقترحة من العاشرة مساءً إلى الثامنة صباحاً وفق الجدول التشغيلي المعتمد. يمنع تصوير السكان أو مناطقهم الخاصة دون موافقة مشروعة، كما يمنع استخدام الطائرات المسيرة أو المراقبة غير المصرح بها الموجهة إلى الوحدات المجاورة أو المناطق المشتركة."
+        },
+        {
+            "section_en": "",
+            "section_ar": "",
+            "title_en": "Children, pets and domestic staff",
+            "title_ar": "الأطفال والحيوانات الأليفة والعاملون",
+            "body_en": "Children must be supervised as appropriate to age and risk, especially around balconies, lifts, traffic and water. Pets are subject to applicable law and the approved pet policy; keep them controlled, clean up waste and prevent noise, aggression and damage. Owners shall communicate applicable rules to domestic staff and service providers.",
+            "body_ar": "تجب مراقبة الأطفال بما يتناسب مع أعمارهم والمخاطر، خاصة قرب الشرفات والمصاعد وحركة المركبات والمياه. تخضع الحيوانات الأليفة للقانون وسياسة الحيوانات المعتمدة، ويجب السيطرة عليها وإزالة مخلفاتها ومنع الضوضاء والعدوان والأضرار. يلتزم المالك بإبلاغ العاملين بالمنازل ومقدمي الخدمات بالتعليمات المطبقة."
+        },
+        {
+            "section_en": "",
+            "section_ar": "",
+            "title_en": "Pool, gym and amenities",
+            "title_ar": "المسبح والنادي والمرافق",
+            "body_en": "Access only after formal opening and during posted hours. Follow capacity, age, supervision, dress, hygiene and equipment rules. No glass, smoking, intoxication, diving where prohibited, running on wet surfaces or unauthorized events. Shower before swimming; supervise children continuously. Gym users must follow equipment instructions and age restrictions; report defective equipment. Management may temporarily close facilities for safety, maintenance or operational necessity.",
+            "body_ar": "لا يسمح بالدخول إلا بعد الافتتاح الرسمي وخلال الساعات المعلنة. تراعى السعة والعمر والإشراف والملابس والنظافة وتعليمات المعدات. يمنع الزجاج والتدخين والدخول تحت تأثير المسكرات والغطس حيث يحظر والجري على الأسطح المبتلة والفعاليات غير المصرح بها. يجب الاستحمام قبل السباحة ومراقبة الأطفال باستمرار. يلتزم مستخدمو النادي بتعليمات المعدات وقيود العمر ويبلغون عن الأعطال. يجوز للإدارة إغلاق المرافق مؤقتاً للسلامة أو الصيانة أو الضرورة التشغيلية."
+        },
+        {
+            "section_en": "",
+            "section_ar": "",
+            "title_en": "Leasing and occupancy",
+            "title_ar": "التأجير والإشغال",
+            "body_en": "Use units for lawful approved purposes only. No unauthorized commercial activity, overcrowding, unlawful subletting or partitions. Owners must ensure tenants receive and acknowledge the rules and provide required registration details. Short-stay or holiday-home operations require applicable licences, permissions and compliance with approved building procedures. No advertising or guest access arrangements that compromise security.",
+            "body_ar": "تستخدم الوحدات للأغراض المشروعة والمعتمدة فقط. يمنع النشاط التجاري غير المصرح به والاكتظاظ والتأجير من الباطن غير المشروع والتقسيمات غير المعتمدة. يضمن المالك تسليم المستأجرين اللائحة وإقرارهم بها وتقديم بيانات التسجيل المطلوبة. يخضع التأجير قصير الأجل وبيوت العطلات للتراخيص والموافقات اللازمة وإجراءات المبنى المعتمدة. يمنع الإعلان أو تنظيم دخول الضيوف بما يخل بالأمن."
+        },
+        {
+            "section_en": "Administration, accountability & enforcement",
+            "section_ar": "الإدارة والمسؤولية والإنفاذ",
+            "title_en": "Service charges and records",
+            "title_ar": "رسوم الخدمات والسجلات",
+            "body_en": "Owners shall pay properly assessed service charges and other contractual sums when due. Charges, allocation and commencement are governed by the sale agreement, title documents, approved budgets and applicable law. Keep contact and occupancy details current; provide emergency contact information. Transfer of ownership or tenancy must be notified through the applicable procedure.",
+            "body_ar": "يسدد المالك رسوم الخدمات المستحقة والمبالغ التعاقدية الأخرى في مواعيدها. تخضع الرسوم وتوزيعها وتاريخ بدء استحقاقها لعقد البيع ووثائق الملكية والموازنات المعتمدة والقانون. تحدث بيانات الاتصال والإشغال وتقدم بيانات الاتصال للطوارئ. يبلغ عن نقل الملكية أو التأجير وفق الإجراءات المطبقة."
+        },
+        {
+            "section_en": "",
+            "section_ar": "",
+            "title_en": "Incidents and evidence",
+            "title_ar": "الحوادث والأدلة",
+            "body_en": "Report hazards, injuries, damage, falling objects and security incidents promptly to Management; call 999 for emergencies. Do not confront suspected offenders or interfere with evidence. Management may document incidents, review lawful CCTV and access records, obtain statements and refer matters to competent authorities. Personal information shall be handled lawfully and only for legitimate purposes.",
+            "body_ar": "يبلغ فوراً عن المخاطر والإصابات والأضرار والأجسام الساقطة والحوادث الأمنية للإدارة، ويتصل بالرقم 999 في الطوارئ. يمنع مواجهة المشتبه بهم أو العبث بالأدلة. يجوز للإدارة توثيق الحوادث ومراجعة تسجيلات المراقبة وسجلات الدخول بصورة مشروعة وأخذ الإفادات وإحالة المسائل للجهات المختصة. تعالج البيانات الشخصية وفق القانون ولأغراض مشروعة فقط."
+        },
+        {
+            "section_en": "",
+            "section_ar": "",
+            "title_en": "Violations and remedies",
+            "title_ar": "المخالفات والإجراءات",
+            "body_en": "Management may issue a written notice describing the breach, evidence, required remedy and reasonable correction period, except where immediate intervention is necessary for safety. The affected person may submit a response. Repeated or serious violations may be referred to competent authorities or pursued through lawful contractual or judicial remedies. Any fines require an independently valid legal or contractual basis and approved schedule. No arbitrary lockout, utility disconnection or deprivation of essential access.",
+            "body_ar": "يجوز للإدارة إصدار إشعار كتابي يبين المخالفة والأدلة والإجراء المطلوب والمهلة المعقولة للتصحيح، إلا عند ضرورة التدخل الفوري للسلامة. ويحق للمعني تقديم رده. يجوز إحالة المخالفات المتكررة أو الجسيمة إلى الجهات المختصة أو اتخاذ الإجراءات التعاقدية أو القضائية المشروعة. ولا تفرض الغرامات إلا بسند قانوني أو تعاقدي صحيح وجدول معتمد. ويحظر الإغلاق التعسفي أو قطع الخدمات أو الحرمان من الدخول الأساسي."
+        },
+        {
+            "section_en": "",
+            "section_ar": "",
+            "title_en": "Liability and recovery",
+            "title_ar": "المسؤولية واسترداد التكاليف",
+            "body_en": "To the extent permitted by law, the owner shall be responsible for proven losses attributable to their breach or to persons for whom they are legally or contractually responsible, including reasonable documented cleaning, repair, replacement and third-party claims. No double recovery. Liability is determined on evidence and causation; nothing excludes liability for Management’s own actionable fault, mandatory duties or statutory rights. Personal belongings remain the owner’s responsibility except where another party is legally liable.",
+            "body_ar": "في حدود القانون يتحمل المالك الخسائر المثبتة الناشئة عن مخالفته أو عن الأشخاص الذين يسأل عنهم قانوناً أو تعاقداً، بما في ذلك تكاليف التنظيف والإصلاح والاستبدال المعقولة والموثقة ومطالبات الغير. يمنع الاسترداد المزدوج. تحدد المسؤولية وفق الأدلة وعلاقة السببية، ولا يعفي أي نص الإدارة من خطئها الموجب للمسؤولية أو واجباتها الإلزامية أو الحقوق القانونية. تبقى الممتلكات الشخصية مسؤولية المالك ما لم يكن طرف آخر مسؤولاً عنها قانوناً."
+        },
+        {
+            "section_en": "Owner acknowledgment & signature",
+            "section_ar": "إقرار المالك والتوقيع",
+            "title_en": "Governance and amendments",
+            "title_ar": "الحوكمة والتعديلات",
+            "body_en": "These rules supplement, and do not override, applicable laws, title deeds, sale agreements and binding community rules. Management may issue reasonable operational updates within its authority on notice; substantive new financial or ownership obligations require the applicable legal or contractual basis. Qatar law governs. Disputes shall follow applicable contractual procedures and competent Qatari authorities or courts. Both language texts are intended to have equivalent meaning; mandatory legal interpretation rules apply.",
+            "body_ar": "تكمل هذه اللائحة القوانين ووثائق الملكية وعقود البيع وأنظمة المجتمع الملزمة ولا تتجاوزها. يجوز للإدارة إصدار تحديثات تشغيلية معقولة ضمن صلاحياتها بعد الإشعار، وتستلزم الالتزامات المالية أو المتعلقة بالملكية الجديدة سنداً قانونياً أو تعاقدياً مناسباً. يسري قانون دولة قطر، وتتبع المنازعات الإجراءات التعاقدية المطبقة والجهات أو المحاكم القطرية المختصة. يقصد بالنصين المعنى المتكافئ وتطبق قواعد التفسير القانونية الإلزامية."
+        }
+    ],
+    "acknowledgment_en": "I acknowledge receipt of this document, confirm that I have read and understood it, and undertake to comply and communicate it to all persons using my unit. I specifically acknowledge the absolute prohibition on throwing cigarette butts or any object or liquid from balconies, and the fire and injury risk to first-floor and lower-level residents. I understand the lawful remedies and liability provisions above. My signature does not waive mandatory legal or contractual rights.",
+    "acknowledgment_ar": "أقر باستلام هذه الوثيقة وبأنني قرأتها وفهمتها، وأتعهد بالالتزام بها وإبلاغ جميع مستخدمي وحدتي بمضمونها. وأقر تحديداً بالحظر المطلق لرمي أعقاب السجائر أو أي جسم أو سائل من الشرفات وبمخاطر الحريق والإصابة على سكان الطابق الأول والطوابق الأدنى. وأفهم الإجراءات المشروعة وأحكام المسؤولية المبينة أعلاه. ولا يعد توقيعي تنازلاً عن الحقوق القانونية أو التعاقدية الإلزامية.",
+    "footnote_en": "Legal reference: Qatar Civil Code, Law No. 22 of 2004, Articles 884–892 (Al Meezan).",
+    "footnote_ar": "المرجع القانوني: القانون المدني القطري رقم 22 لسنة 2004، المواد 884–892 (الميزان)."
+}

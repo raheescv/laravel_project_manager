@@ -37,6 +37,7 @@ export function ticketForm(fields, files = []) {
 export const ticketApi = {
     board: (params, signal) => http.get('board', { params, signal }).then(data),
     show: (id) => http.get(`${id}`).then(data),
+    shareLink: (id) => http.get(`${id}/share-link`).then(data),
     store: (form) => http.post('', form).then(data),
     update: (id, form) => http.post(`${id}`, form).then(data),
     status: (id, status) => http.patch(`${id}/status`, { status }).then(data),

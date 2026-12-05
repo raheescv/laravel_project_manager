@@ -101,6 +101,29 @@
         opacity: .6;
     }
 
+    /* Hand-over guideline documents: amber dot until the owner signs, green tick after. */
+    .clx .clx-guide-due {
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        background: var(--bs-warning, #f0ad4e);
+    }
+
+    .clx .clx-guide-ok {
+        color: var(--clx-ok);
+    }
+
+    .clx .clx-guide.is-off {
+        opacity: .55;
+        border-style: dashed;
+        cursor: not-allowed;
+    }
+
+    .clx .clx-guide.is-off:hover {
+        border-color: var(--clx-line);
+        color: var(--bs-body-color);
+    }
+
     .clx .clx-icon-btn {
         width: 38px;
         height: 38px;

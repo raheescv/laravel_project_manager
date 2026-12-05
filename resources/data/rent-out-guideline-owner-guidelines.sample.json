@@ -1,0 +1,66 @@
+{
+    "_comment": "The Owner Guidelines sheet — laid out as the Key Handover Form. A tenant that has never saved Settings → Rent Out Settings → Handover Guidelines → Owner Guidelines prints and signs this as-is; once it saves that screen, its own copy wins. The subtitle lines fill the letterhead band (the last line is set small); items are the key cards listed by default on every booking; a highlighted clause is tinted; **text** prints bold.",
+    "title_en": "Key Handover Form",
+    "title_ar": "نموذج تسليم واستلام المفاتيح",
+    "subtitle_en": "BIN AL SHEIKH\nMARINA RESIDENCES\nLUSAIL · QATAR",
+    "subtitle_ar": "بن الشيخ مارينا ريزيدنسز\nلوسيل · قطر",
+    "header_image": "",
+    "footer_image": "",
+    "clauses": [
+        {
+            "section_en": "Terms and acknowledgment",
+            "section_ar": "الشروط والإقرار",
+            "title_en": "Receipt of keys",
+            "title_ar": "استلام المفاتيح",
+            "body_en": "I acknowledge receipt of the keys and access devices listed above for the specified unit and accept responsibility for their safekeeping and authorized use.",
+            "body_ar": "أقر باستلام المفاتيح ووسائل الدخول المبينة أعلاه للوحدة المحددة، وأتحمل مسؤولية حفظها واستخدامها من قبل الأشخاص المصرح لهم.",
+            "highlight": false
+        },
+        {
+            "section_en": "",
+            "section_ar": "",
+            "title_en": "Security and authorized use",
+            "title_ar": "الأمن والاستخدام المصرح به",
+            "body_en": "Keys, access cards, remotes and access codes must be kept secure. Unauthorized copying, sharing or transfer is prohibited. Do not permit unauthorized entry or leave secure doors open.",
+            "body_ar": "يجب حفظ المفاتيح وبطاقات الدخول وأجهزة التحكم ورموز الدخول بأمان. ويحظر نسخها أو مشاركتها أو تسليمها دون تصريح، كما يحظر السماح بالدخول لغير المصرح لهم أو ترك الأبواب الأمنية مفتوحة.",
+            "highlight": false
+        },
+        {
+            "section_en": "",
+            "section_ar": "",
+            "title_en": "Loss and replacement",
+            "title_ar": "الفقدان والاستبدال",
+            "body_en": "Any lost or stolen key or access card must be reported immediately to the Management Office. Management may deactivate lost electronic credentials for security purposes. A replacement fee of **QAR 300 per lost key or access card** shall be payable prior to issuance of the replacement.",
+            "body_ar": "يجب إبلاغ مكتب الإدارة فوراً عند فقدان أو سرقة أي مفتاح أو بطاقة دخول. ويمكن للإدارة إلغاء تفعيل وسائل الدخول الإلكترونية المفقودة لأسباب أمنية. وتستحق رسوم استبدال قدرها **300 ريال قطري عن كل مفتاح أو بطاقة دخول مفقودة**، وتدفع قبل إصدار البديل.",
+            "highlight": true
+        },
+        {
+            "section_en": "",
+            "section_ar": "",
+            "title_en": "Building rules and soft handover",
+            "title_ar": "لوائح المبنى والاستلام المرحلي",
+            "body_en": "The recipient shall comply with the Building Guidelines and Soft Handover Guidelines, including visitor registration, security procedures and restrictions on facilities and common areas until officially opened.",
+            "body_ar": "يلتزم المستلم بإرشادات المبنى وإرشادات الاستلام المرحلي، بما في ذلك تسجيل الزوار والإجراءات الأمنية والقيود على استخدام المرافق والمناطق المشتركة إلى حين افتتاحها رسمياً.",
+            "highlight": false
+        },
+        {
+            "section_en": "",
+            "section_ar": "",
+            "title_en": "Acknowledgment",
+            "title_ar": "الإقرار",
+            "body_en": "By signing below, I confirm that the listed items have been received and that I have read and understood the above conditions. This form records key handover only and does not replace the other contractual handover documents.",
+            "body_ar": "بتوقيعي أدناه، أؤكد استلام الأصناف المبينة واطلاعي على الشروط الواردة أعلاه وفهمها. ويقتصر هذا النموذج على إثبات تسليم المفاتيح ولا يحل محل مستندات الاستلام التعاقدية الأخرى.",
+            "highlight": false
+        }
+    ],
+    "items": [
+        {
+            "item_en": "Apartment key card",
+            "item_ar": "بطاقة دخول الوحدة"
+        }
+    ],
+    "acknowledgment_en": "",
+    "acknowledgment_ar": "",
+    "footnote_en": "Bin Al Sheikh Real Estate Brokerage | Handover record",
+    "footnote_ar": "بن الشيخ للوساطة العقارية | سجل تسليم المفاتيح"
+}

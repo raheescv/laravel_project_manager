@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\RentOut\HandoverGuideline;
 use App\Http\Controllers\Property\MaintenanceController;
 use App\Http\Controllers\Property\PropertyAppointmentController;
 use App\Http\Controllers\Property\PropertyBuildingController;
@@ -129,6 +130,11 @@ Route::middleware('auth')->group(function (): void {
         // RentOut - Move-In / Move-Out Checklist (handover print + sign)
         Route::name('rent_out::checklist::')->prefix('rent-out/checklist')->controller(RentOutChecklistController::class)->group(function (): void {
             Route::get('print/{id}', 'print')->name('print')->can('rent out checklist.print');
+        });
+
+        // RentOut - Hand-over guideline documents (Building Rules, Owner Guidelines): view + owner signs
+        Route::name('rent_out::guideline::')->prefix('rent-out/guideline')->controller(RentOutChecklistController::class)->group(function (): void {
+            Route::get('{id}/{document}', 'guideline')->whereNumber('id')->whereIn('document', array_column(HandoverGuideline::cases(), 'value'))->name('sign')->can('rent out checklist.print');
         });
 
         // Reports

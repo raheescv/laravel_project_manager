@@ -86,6 +86,20 @@ class Ticket extends Model
         ];
     }
 
+    /**
+     * Everything a full read-out of one ticket needs: attachments, comments
+     * oldest-first with their author, and who created and last edited it.
+     */
+    public function scopeWithDetails(Builder $query): Builder
+    {
+        return $query->with([
+            'attachments',
+            'comments' => fn ($comments) => $comments->with('creator:id,name')->oldest()->oldest('id'),
+            'creator:id,name',
+            'updater:id,name',
+        ]);
+    }
+
     public function scopeFilter(Builder $query, array $filter): Builder
     {
         return $query

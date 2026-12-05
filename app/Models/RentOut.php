@@ -94,6 +94,7 @@ class RentOut extends Model implements AuditableContracts
         'reservation_fees_disclaimer_en',
         'reservation_fees_disclaimer_ar',
         'handover_terms',
+        'key_handover',
         'payment_term_rent',
         'payment_term_discount',
         'payment_term_total',
@@ -129,6 +130,7 @@ class RentOut extends Model implements AuditableContracts
         'reservation_fees_disclaimer_en' => 'array',
         'reservation_fees_disclaimer_ar' => 'array',
         'handover_terms' => 'array',
+        'key_handover' => 'array',
         'rent' => 'decimal:2',
         'discount' => 'decimal:2',
         'total' => 'decimal:2',
@@ -503,6 +505,16 @@ class RentOut extends Model implements AuditableContracts
     public function checklistSignatures(): HasMany
     {
         return $this->hasMany(RentOutChecklistSignature::class, 'rent_out_id');
+    }
+
+    /**
+     * The owner's signatures under the hand-over guideline documents.
+     *
+     * @return HasMany<RentOutGuidelineSignature, $this>
+     */
+    public function guidelineSignatures(): HasMany
+    {
+        return $this->hasMany(RentOutGuidelineSignature::class, 'rent_out_id');
     }
 
     /**

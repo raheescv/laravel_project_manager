@@ -16,7 +16,7 @@ class FetchTicketCommand extends Command
      * @var string
      */
     protected $signature = 'ticket:fetch
-                            {link : A shared ticket link, e.g. https://bas.astraqatar.com/ticket?ticket=16}
+                            {link : A signed share link (ticket "Share link" button), or https://host/ticket?ticket=16 with a token}
                             {--token= : API token for the link\'s host (defaults to TICKET_FETCH_TOKENS)}';
 
     /**
@@ -42,17 +42,21 @@ class FetchTicketCommand extends Command
             return self::FAILURE;
         }
 
-        $token = $this->option('token') ?: (config('services.ticket_fetch.tokens')[$host] ?? null);
+        if ($this->isSignedShareLink($link)) {
+            $response = $this->client($host)->get($link);
+        } else {
+            $token = $this->option('token') ?: (config('services.ticket_fetch.tokens')[$host] ?? null);
 
-        if (! $token) {
-            $this->error("No API token for {$host}. Pass --token or add \"{$host}=<token>\" to TICKET_FETCH_TOKENS.");
+            if (! $token) {
+                $this->error("No API token for {$host}. Use the ticket's \"Share link\" button, pass --token, or add \"{$host}=<token>\" to TICKET_FETCH_TOKENS.");
 
-            return self::FAILURE;
+                return self::FAILURE;
+            }
+
+            $response = $this->client($host)
+                ->withToken($token)
+                ->get("{$scheme}://{$host}/api/v1/tickets/{$ticketId}");
         }
-
-        $response = $this->client($host)
-            ->withToken($token)
-            ->get("{$scheme}://{$host}/api/v1/tickets/{$ticketId}");
 
         if (! $response->successful()) {
             $this->error("{$host} answered {$response->status()}: ".($response->json('message') ?? Str::limit($response->body(), 200)));
@@ -98,6 +102,16 @@ class FetchTicketCommand extends Command
         $this->info('Saved to '.$disk->path($folder));
 
         return self::SUCCESS;
+    }
+
+    /**
+     * A link from the ticket's "Share link" button: `/ticket/share/16?expires=…&signature=…`.
+     */
+    protected function isSignedShareLink(string $link): bool
+    {
+        parse_str((string) parse_url($link, PHP_URL_QUERY), $query);
+
+        return isset($query['signature']) && str_contains((string) parse_url($link, PHP_URL_PATH), '/ticket/share/');
     }
 
     /**
