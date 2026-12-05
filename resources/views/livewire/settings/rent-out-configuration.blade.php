@@ -17,6 +17,7 @@
     $lessorSet = collect($lessorFields)->keys()->filter(fn ($key) => filled($print_settings[$key] ?? null))->count();
     $brokerSet = collect($brokerFields)->keys()->filter(fn ($key) => filled($print_settings[$key] ?? null))->count();
     $brokerClauseCount = count($broker_clauses);
+    $handoverSampleCount = count($handover_sample['clauses']);
     $agreementPrimary = $print_settings[\App\Support\RentOutPrintSettings::PRIMARY_COLOR_KEY] ?? '';
     $agreementSecondary = $print_settings[\App\Support\RentOutPrintSettings::SECONDARY_COLOR_KEY] ?? '';
     $customColors = filled($agreementPrimary) || filled($agreementSecondary);
@@ -62,6 +63,14 @@
             'ok' => true,
             'sub' => 'Heading and declaration printed above the signature block of the Unit Handover & Snagging checklist — the Move-In block on a rental, the Handover block on a sale.',
             'fields' => ['checklist_notes.*'],
+        ],
+        'handover_sample' => [
+            'icon' => 'fa-gavel',
+            'title' => 'Handover Terms Sample',
+            'status' => $handoverSampleCount ? $handoverSampleCount . ' ' . str('clause')->plural($handoverSampleCount) : 'Empty',
+            'ok' => $handoverSampleCount > 0,
+            'sub' => 'Starter clauses filled in by "Load Sample" on a sale\'s Checklist → Handover Terms tab. A booking prints only what it saved, so editing this sample never changes a booking already saved.',
+            'fields' => ['handover_sample.heading_en', 'handover_sample.heading_ar', 'handover_sample.clauses', 'handover_sample.clauses.*'],
         ],
         'wording' => [
             'icon' => 'fa-file-text-o',
@@ -346,6 +355,79 @@
                     <div class="form-text">
                         <i class="fa fa-info-circle me-1"></i>Clear a field to fall back to the built-in default text.
                         Use <strong>RTL</strong> on a paragraph for Arabic clauses, and <strong>HTML</strong> to edit the markup directly.
+                    </div>
+                </section>
+
+                {{-- ============ HANDOVER TERMS SAMPLE ============ --}}
+                <section x-show="tab === 'handover_sample'" x-cloak>
+                    @include('livewire.settings.partials.rent-out-pane-head', ['section' => $sections['handover_sample']])
+
+                    <div class="card shadow-none border rounded-3 p-3 mb-3">
+                        <div class="row g-3">
+                            <div class="col-12 col-md-6">
+                                <label class="form-label fw-semibold small" for="handover_sample_heading_en">Section heading (English)</label>
+                                <input type="text" id="handover_sample_heading_en" class="form-control form-control-sm" wire:model="handover_sample.heading_en"
+                                    placeholder="{{ \App\Support\RentOutHandoverTerms::FALLBACK_HEADING }}">
+                                @error('handover_sample.heading_en') <div class="text-danger small mt-1">{{ $message }}</div> @enderror
+                            </div>
+                            <div class="col-12 col-md-6">
+                                <label class="form-label fw-semibold small" for="handover_sample_heading_ar">Section heading (Arabic)</label>
+                                <input type="text" id="handover_sample_heading_ar" class="form-control form-control-sm" dir="rtl" wire:model="handover_sample.heading_ar"
+                                    placeholder="شروط الضمان">
+                                @error('handover_sample.heading_ar') <div class="text-danger small mt-1">{{ $message }}</div> @enderror
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="card shadow-none border rounded-3 p-3">
+                        <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-2">
+                            <div class="fw-semibold small"><i class="fa fa-list-ol me-1"></i> Clauses</div>
+                            <div class="d-flex gap-1 flex-wrap">
+                                <button type="button" class="btn btn-sm btn-outline-secondary" wire:click="restoreShippedHandoverSample"
+                                    wire:confirm="Replace these clauses with the built-in sample warranty terms? Nothing is saved until you press Save changes.">
+                                    <i class="fa fa-undo me-1"></i> Restore built-in
+                                </button>
+                                <button type="button" class="btn btn-sm btn-outline-primary" wire:click="addHandoverSampleClause">
+                                    <i class="fa fa-plus me-1"></i> Add clause
+                                </button>
+                            </div>
+                        </div>
+                        @error('handover_sample.clauses') <div class="text-danger small mb-2">{{ $message }}</div> @enderror
+
+                        @forelse ($handover_sample['clauses'] as $key => $clause)
+                            <div class="border rounded-3 p-2 mb-2" wire:key="handover-sample-{{ $key }}">
+                                <div class="d-flex align-items-center justify-content-between gap-2 mb-2">
+                                    <span class="badge bg-primary-subtle text-primary-emphasis">{{ $loop->iteration }}</span>
+                                    <button type="button" class="btn btn-sm btn-outline-danger" wire:click="removeHandoverSampleClause('{{ $key }}')" title="Remove">
+                                        <i class="fa fa-trash"></i>
+                                    </button>
+                                </div>
+                                <div class="row g-2">
+                                    <div class="col-12 col-lg-6">
+                                        <input type="text" class="form-control form-control-sm mb-2" wire:model="handover_sample.clauses.{{ $key }}.title_en"
+                                            placeholder="Clause heading — e.g. Furniture">
+                                        <x-rich-text-editor wire:model="handover_sample.clauses.{{ $key }}.body_en" id="hts-{{ $key }}-en" :height="160"
+                                            placeholder="Clause text in English…" />
+                                    </div>
+                                    <div class="col-12 col-lg-6">
+                                        <input type="text" class="form-control form-control-sm mb-2" dir="rtl" wire:model="handover_sample.clauses.{{ $key }}.title_ar"
+                                            placeholder="عنوان البند — مثال: الأثاث">
+                                        <x-rich-text-editor wire:model="handover_sample.clauses.{{ $key }}.body_ar" id="hts-{{ $key }}-ar" :height="160" rtl
+                                            placeholder="نص البند بالعربية…" />
+                                    </div>
+                                </div>
+                                @error("handover_sample.clauses.{$key}.*")
+                                    <div class="text-danger small mt-1">{{ $message }}</div>
+                                @enderror
+                            </div>
+                        @empty
+                            <div class="text-body-secondary small">No sample clauses. "Load Sample" on a booking will have nothing to fill in.</div>
+                        @endforelse
+                    </div>
+
+                    <div class="form-text">
+                        <i class="fa fa-info-circle me-1"></i>Clause numbers print from position. A clause left completely empty is dropped on save.
+                        Use <strong>RTL</strong> on a paragraph for Arabic lines and <strong>HTML</strong> to edit the markup directly.
                     </div>
                 </section>
 

@@ -3,6 +3,7 @@
 use App\Enums\RentOut\AgreementType;
 use App\Models\RentOut;
 use App\Support\RentOutHandoverTerms;
+use Tests\Support\PosWorld;
 
 it('prints nothing for a booking that has no terms', function () {
     // An untouched booking prints the checklist exactly as it printed before
@@ -90,4 +91,31 @@ it('offers a loadable sample that survives sanitising', function () {
     expect($sample['clauses'][1]['title_en'])->toBe('Electrical Appliances & Electronics');
     expect($sample['clauses'][3]['body_en'])->toContain('<li>Normal wear and tear.</li>');
     expect($sample['clauses'][3]['body_ar'])->toContain('dir="rtl"');
+});
+
+it('offers the tenant\'s saved sample instead of the shipped one', function () {
+    $this->actingAs(PosWorld::create()->user);
+
+    RentOutHandoverTerms::saveSample([
+        'heading_en' => 'Handover Conditions',
+        'clauses' => [
+            ['title_en' => 'Keys', 'body_en' => '<p>Two sets of keys.</p><script>x()</script>'],
+            ['title_en' => '', 'body_en' => '<p><br></p>'],
+        ],
+    ]);
+
+    $sample = RentOutHandoverTerms::sample();
+
+    expect($sample['heading_en'])->toBe('Handover Conditions');
+    expect($sample['clauses'])->toHaveCount(1);
+    expect($sample['clauses'][0]['body_en'])->toContain('Two sets of keys.')->not->toContain('script');
+    expect(RentOutHandoverTerms::shippedSample()['clauses'])->toHaveCount(4);
+});
+
+it('keeps an emptied sample empty rather than falling back to the shipped one', function () {
+    $this->actingAs(PosWorld::create()->user);
+
+    RentOutHandoverTerms::saveSample(['clauses' => []]);
+
+    expect(RentOutHandoverTerms::sample()['clauses'])->toBe([]);
 });

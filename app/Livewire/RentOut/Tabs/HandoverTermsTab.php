@@ -70,13 +70,13 @@ class HandoverTermsTab extends Component
         }
     }
 
-    /** Fill the form with the shipped starter clauses — nothing is stored until Save. */
+    /** Fill the form with the starter clauses from Settings — nothing is stored until Save. */
     public function loadSample(): void
     {
         $sample = RentOutHandoverTerms::sample();
 
         if ($sample['clauses'] === []) {
-            $this->dispatch('error', message: 'No sample clauses are available.');
+            $this->dispatch('error', message: 'No sample clauses are set up — add them in Settings → Rent Out Settings → Handover Terms Sample.');
 
             return;
         }

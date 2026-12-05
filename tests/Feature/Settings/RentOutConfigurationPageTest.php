@@ -150,3 +150,33 @@ it('switches appointment slots between individual and global', function (): void
 
     expect(App\Services\PropertyAppointment\SlotService::slotsAreGlobal())->toBeTrue();
 });
+
+it('edits the handover terms sample that Load Sample fills a booking with', function (): void {
+    $component = Livewire::test(RentOutConfiguration::class)
+        ->assertSee('Handover Terms Sample')
+        ->assertSee('4 clauses');
+
+    $component->call('addHandoverSampleClause');
+    $newKey = array_key_last($component->get('handover_sample')['clauses']);
+
+    $component
+        ->set("handover_sample.clauses.{$newKey}.title_en", 'Access Cards')
+        ->set("handover_sample.clauses.{$newKey}.body_en", '<p>Two access cards are handed over.</p>')
+        ->call('save')
+        ->assertHasNoErrors()
+        ->assertSee('5 clauses');
+
+    $sample = App\Support\RentOutHandoverTerms::sample();
+    expect($sample['clauses'])->toHaveCount(5);
+    expect($sample['clauses'][4]['title_en'])->toBe('Access Cards');
+
+    $firstKey = array_key_first($component->get('handover_sample')['clauses']);
+    $component->call('removeHandoverSampleClause', $firstKey)
+        ->call('save')
+        ->assertSee('4 clauses');
+
+    expect(App\Support\RentOutHandoverTerms::sample()['clauses'][0]['title_en'])->toBe('Electrical Appliances & Electronics');
+
+    $component->call('restoreShippedHandoverSample')->call('save');
+    expect(App\Support\RentOutHandoverTerms::sample()['clauses'][0]['title_en'])->toBe('Furniture');
+});

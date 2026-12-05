@@ -8,9 +8,11 @@ use App\Models\DocumentType;
 use App\Models\RentOut;
 use App\Services\PropertyAppointment\SlotService;
 use App\Support\RentOutChecklistNotes;
+use App\Support\RentOutHandoverTerms;
 use App\Support\RentOutPrintSettings;
 use App\Support\TenantCache;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Str;
 use Livewire\Component;
 use Livewire\WithFileUploads;
 
@@ -79,6 +81,16 @@ class RentOutConfiguration extends Component
     // Handover checklist print headings + declarations, per agreement type / phase
     public array $checklist_notes = [];
 
+    /**
+     * Starter clauses offered by "Load Sample" on a booking's Checklist → Handover
+     * Terms tab. Clauses are keyed by a throwaway id, not listed: their bodies use
+     * the wire:ignore'd rich-text editor, which must stay bound to the same clause
+     * when one above it is removed.
+     *
+     * @var array{heading_en: string, heading_ar: string, clauses: array<string, array{title_en: string, title_ar: string, body_en: string, body_ar: string}>}
+     */
+    public array $handover_sample = ['heading_en' => '', 'heading_ar' => '', 'clauses' => []];
+
     // Agreement wording, lessor details and colours, keyed by configuration key
     public array $print_settings = [];
 
@@ -146,6 +158,8 @@ class RentOutConfiguration extends Component
         // Load checklist print headings / declarations
         $this->checklist_notes = RentOutChecklistNotes::all();
 
+        $this->fillHandoverSample(RentOutHandoverTerms::sample());
+
         $this->print_settings = RentOutPrintSettings::stored();
 
         $this->appointment_slot_scope = SlotService::slotScope();
@@ -203,12 +217,21 @@ class RentOutConfiguration extends Component
             'broker_clauses.*.heading_ar' => 'nullable|string|max:255',
             'broker_clauses.*.text_en' => 'nullable|string|max:3000',
             'broker_clauses.*.text_ar' => 'nullable|string|max:3000',
+            'handover_sample.heading_en' => 'nullable|string|max:255',
+            'handover_sample.heading_ar' => 'nullable|string|max:255',
+            'handover_sample.clauses' => 'array|max:30',
+            'handover_sample.clauses.*.title_en' => 'nullable|string|max:255',
+            'handover_sample.clauses.*.title_ar' => 'nullable|string|max:255',
+            'handover_sample.clauses.*.body_en' => 'nullable|string|max:20000',
+            'handover_sample.clauses.*.body_ar' => 'nullable|string|max:20000',
         ], [
             'print_settings.*.regex' => 'Enter a colour as #RRGGBB, e.g. #1b7bbc.',
             'print_settings.lessor_email.email' => 'Enter a valid lessor email address.',
             'appointment_slot_minutes.required' => 'Set how long one appointment slot runs.',
             'appointment_slot_minutes.min' => 'A slot must be at least 15 minutes.',
             'appointment_slot_minutes.max' => 'A slot can be at most 12 hours (720 minutes).',
+            'handover_sample.clauses.max' => 'The handover terms sample can hold at most 30 clauses.',
+            'handover_sample.clauses.*.*.max' => 'A handover terms sample clause is too long.',
         ]);
 
         // Save text config keys
@@ -246,6 +269,13 @@ class RentOutConfiguration extends Component
         // Save checklist print headings / declarations (blanks fall back to defaults)
         RentOutChecklistNotes::save($this->checklist_notes);
         $this->checklist_notes = RentOutChecklistNotes::all();
+
+        // Re-read so the editors show the sanitised, blank-clauses-dropped sample.
+        $this->fillHandoverSample(RentOutHandoverTerms::saveSample([
+            ...$this->handover_sample,
+            'clauses' => array_values($this->handover_sample['clauses']),
+        ]));
+        $this->dispatch('rich-text:refresh');
 
         // Save logo uploads
         foreach ($this->logoKeys as $property => $configKey) {
@@ -294,6 +324,23 @@ class RentOutConfiguration extends Component
         Artisan::call('optimize:clear');
     }
 
+    public function addHandoverSampleClause(): void
+    {
+        $this->handover_sample['clauses']['c'.Str::random(12)] = RentOutHandoverTerms::emptyClause();
+    }
+
+    public function removeHandoverSampleClause(string $key): void
+    {
+        unset($this->handover_sample['clauses'][$key]);
+    }
+
+    /** Replace the form with the sample shipped with the app — nothing is stored until Save. */
+    public function restoreShippedHandoverSample(): void
+    {
+        $this->fillHandoverSample(RentOutHandoverTerms::shippedSample());
+        $this->dispatch('rich-text:refresh');
+    }
+
     public function addBrokerClause(): void
     {
         $this->broker_clauses[] = ['heading_en' => '', 'heading_ar' => '', 'text_en' => '', 'text_ar' => ''];
@@ -313,6 +360,21 @@ class RentOutConfiguration extends Component
         }
 
         [$this->broker_clauses[$index], $this->broker_clauses[$target]] = [$this->broker_clauses[$target], $this->broker_clauses[$index]];
+    }
+
+    /** @param  array{heading_en: string, heading_ar: string, clauses: list<array<string, string>>}  $terms */
+    private function fillHandoverSample(array $terms): void
+    {
+        $clauses = [];
+        foreach ($terms['clauses'] as $clause) {
+            $clauses['c'.Str::random(12)] = $clause;
+        }
+
+        $this->handover_sample = [
+            'heading_en' => $terms['heading_en'],
+            'heading_ar' => $terms['heading_ar'],
+            'clauses' => $clauses,
+        ];
     }
 
     public function render()

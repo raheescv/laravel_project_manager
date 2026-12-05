@@ -3,6 +3,7 @@
 namespace App\Support;
 
 use App\Enums\RentOut\AgreementType;
+use App\Models\Configuration;
 use App\Models\RentOut;
 
 /**
@@ -23,9 +24,11 @@ use App\Models\RentOut;
  * Only a sale prints them: a rental hands the unit back rather than
  * handing it over, and its checklist carries the Move-Out block instead.
  *
- * There is deliberately no wording in this class. Starter clauses live in
- * resources/data/rent-out-handover-terms.sample.json and reach a booking only
- * when somebody loads them on the tab and saves.
+ * There is deliberately no wording in this class. Starter clauses are edited in
+ * Settings → Rent Out Settings → Handover Terms Sample (SAMPLE_CONFIG_KEY); until
+ * a tenant saves that screen, resources/data/rent-out-handover-terms.sample.json
+ * stands in. Either way they reach a booking only when somebody loads them on
+ * the tab and saves.
  *
  * @see \App\Support\RentOutChecklistNotes for the declaration above the signatures
  */
@@ -33,6 +36,9 @@ class RentOutHandoverTerms
 {
     /** Printed above the clauses when the booking left the English heading empty. */
     public const FALLBACK_HEADING = 'Handover Terms';
+
+    /** The tenant's starter clauses, offered by "Load Sample" on the tab. */
+    public const SAMPLE_CONFIG_KEY = 'rent_out_handover_terms_sample';
 
     private const SAMPLE_FILE = 'data/rent-out-handover-terms.sample.json';
 
@@ -76,15 +82,46 @@ class RentOutHandoverTerms
     }
 
     /**
-     * Starter clauses shipped as data, offered behind a button on the tab. They
-     * are never printed until they have been loaded onto a booking and saved.
+     * Starter clauses offered behind a button on the tab. They are never
+     * printed until they have been loaded onto a booking and saved.
+     *
+     * The tenant's saved sample wins — even an emptied one, so a tenant can
+     * withdraw the sample altogether. A tenant that never saved the settings
+     * screen gets the shipped file.
      */
     public static function sample(): array
+    {
+        $stored = Configuration::where('key', self::SAMPLE_CONFIG_KEY)->value('value');
+
+        if ($stored !== null) {
+            $data = json_decode((string) $stored, true);
+
+            return self::normalize(is_array($data) ? $data : []);
+        }
+
+        return self::shippedSample();
+    }
+
+    /** The sample shipped in resources/data, used until a tenant saves its own. */
+    public static function shippedSample(): array
     {
         $path = resource_path(self::SAMPLE_FILE);
         $data = is_file($path) ? json_decode((string) file_get_contents($path), true) : null;
 
         return self::normalize(is_array($data) ? $data : []);
+    }
+
+    /** Store the tenant's starter clauses, sanitised the same way a booking's are. */
+    public static function saveSample(array $terms): array
+    {
+        $normalized = self::normalize($terms);
+
+        Configuration::updateOrCreate(
+            ['key' => self::SAMPLE_CONFIG_KEY],
+            ['value' => json_encode($normalized, JSON_UNESCAPED_UNICODE)]
+        );
+
+        return $normalized;
     }
 
     /**
