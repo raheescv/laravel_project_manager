@@ -129,6 +129,18 @@ class PaginatedListCubit extends Cubit<PaginatedListState> {
     }
   }
 
+  /// Rewrite the rows matching [test] in place (e.g. a balance changed on the
+  /// detail page) without refetching, so the scroll position and later pages
+  /// survive.
+  void updateWhere(bool Function(Map<String, dynamic> row) test, Map<String, dynamic> Function(Map<String, dynamic> row) update) {
+    var changed = false;
+    final items = [
+      for (final r in state.items)
+        if (test(r)) (changed = true, update(r)).$2 else r,
+    ];
+    if (changed) emit(state.copyWith(items: items));
+  }
+
   /// Drop a row that no longer exists (e.g. after a delete) without refetching.
   void removeWhere(bool Function(Map<String, dynamic> row) test) {
     final kept = state.items.where((r) => !test(r)).toList();

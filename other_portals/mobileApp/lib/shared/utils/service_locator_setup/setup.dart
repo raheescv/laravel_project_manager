@@ -22,7 +22,14 @@ import 'package:invo/features/stock_check/domain/repository/stock_check_reposito
 import 'package:invo/features/student_card/domain/repository/student_card_repository.dart';
 import 'package:invo/features/student_card/domain/services/student_card_cache.dart';
 import 'package:invo/features/student_card/domain/services/student_card_service.dart';
+import 'package:invo/features/student_card/domain/repository/student_repository.dart';
+import 'package:invo/features/student_card/domain/services/student_service.dart';
 import 'package:invo/features/student_card/logic/student_card_cubit/student_card_cubit.dart';
+import 'package:invo/features/student_card/logic/student_detail_cubit/student_detail_cubit.dart';
+import 'package:invo/features/student_card/logic/student_form_cubit/student_form_cubit.dart';
+import 'package:invo/features/student_card/logic/students_cubit/students_cubit.dart';
+import 'package:invo/features/student_card/logic/registrations_cubit/registrations_cubit.dart';
+import 'package:invo/features/student_card/logic/student_updates_cubit/student_updates_cubit.dart';
 import 'package:invo/features/stock_check/domain/services/stock_check_service.dart';
 import 'package:invo/features/settings/logic/pos_settings_cubit/pos_settings_cubit.dart';
 import 'package:invo/features/settings/logic/print_settings_cubit/print_settings_cubit.dart';
@@ -91,6 +98,7 @@ Future<void> setUpServiceLocator() async {
     ..registerLazySingleton<AdminRepository>(AdminService.new)
     ..registerLazySingleton<StudentCardRepository>(StudentCardService.new)
     ..registerLazySingleton<StudentCardCache>(StudentCardCache.new)
+    ..registerLazySingleton<StudentRepository>(StudentService.new)
     ..registerLazySingleton<TokenRepository>(TokenService.new)
     // ---- App-wide cubits (survive the whole session) ----
     ..registerLazySingleton<AuthCubit>(AuthCubit.new)
@@ -108,8 +116,15 @@ Future<void> setUpServiceLocator() async {
     ..registerLazySingleton<TokenCubit>(() => TokenCubit(serviceLocator()))
     ..registerLazySingleton<CatalogOptionsCubit>(() => CatalogOptionsCubit(serviceLocator()))
     ..registerLazySingleton<OfflineSyncCubit>(() => OfflineSyncCubit(onlineSales))
+    ..registerLazySingleton<StudentUpdatesCubit>(StudentUpdatesCubit.new)
     // One per tap sheet / Link Card screen; the owner closes it.
-    ..registerFactory<StudentCardCubit>(() => StudentCardCubit(serviceLocator()));
+    ..registerFactory<StudentCardCubit>(() => StudentCardCubit(serviceLocator()))
+    // One per Students list / student page; the owner closes it.
+    ..registerFactory<StudentsCubit>(() => StudentsCubit(serviceLocator()))
+    ..registerFactory<RegistrationsCubit>(() => RegistrationsCubit(serviceLocator()))
+    ..registerFactoryParam<StudentDetailCubit, int, void>((accountId, _) => StudentDetailCubit(serviceLocator(), accountId, updates: serviceLocator(), cards: serviceLocator()))
+    // Add (no id) or edit one student.
+    ..registerFactoryParam<StudentFormCubit, int?, void>((accountId, _) => StudentFormCubit(serviceLocator(), accountId, updates: serviceLocator()));
 }
 
 /// The build identity sent with every API call. A platform that will not

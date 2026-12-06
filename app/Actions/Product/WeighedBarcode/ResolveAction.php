@@ -67,17 +67,17 @@ class ResolveAction
     }
 
     /**
-     * An EAN-13 in the in-store range: the prefix, the row id padded to ten
-     * digits, and the check digit. Should a product already use that number,
-     * a random one in the same range is taken instead.
+     * A short in-store code: the prefix, the row id and a check digit (e.g.
+     * 2955), printed as Code 128. Should a product already use that number,
+     * a random one with the same prefix is taken instead.
      */
     private function mint(WeighedBarcode $model): string
     {
-        $body = WeighedBarcode::PREFIX.str_pad((string) $model->id, 10, '0', STR_PAD_LEFT);
+        $body = WeighedBarcode::PREFIX.$model->id;
         $barcode = $body.self::checkDigit($body);
 
         while ($this->isTaken($barcode)) {
-            $body = WeighedBarcode::PREFIX.str_pad((string) random_int(0, 9_999_999_999), 10, '0', STR_PAD_LEFT);
+            $body = WeighedBarcode::PREFIX.random_int(1_000_000, 9_999_999);
             $barcode = $body.self::checkDigit($body);
         }
 

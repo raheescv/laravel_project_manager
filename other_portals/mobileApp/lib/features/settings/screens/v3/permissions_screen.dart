@@ -24,12 +24,12 @@ class PermissionsScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final auth = context.watch<AuthCubit>();
-    final allowed = mobilePermissions.where((m) => auth.hasPermission(m.slug)).length;
-    final restricted = mobilePermissions.length - allowed;
+    final allowed = shownMobilePermissions.where((m) => auth.hasPermission(m.slug)).length;
+    final restricted = shownMobilePermissions.length - allowed;
 
     // Preserve declaration order of both the groups and the rows within them.
     final groups = <String, List<MobilePermission>>{};
-    for (final perm in mobilePermissions) {
+    for (final perm in shownMobilePermissions) {
       groups.putIfAbsent(perm.group, () => []).add(perm);
     }
 
@@ -52,7 +52,7 @@ class PermissionsScreen extends StatelessWidget {
                         const SizedBox(width: 9),
                         _statChip(restricted.toString(), 'Restricted'),
                         const SizedBox(width: 9),
-                        _statChip(mobilePermissions.length.toString(), 'Total', gold: true),
+                        _statChip(shownMobilePermissions.length.toString(), 'Total', gold: true),
                       ],
                     ),
                   ),
@@ -95,7 +95,7 @@ class PermissionsScreen extends StatelessWidget {
                 child: _kpi(context, restricted.toString(), 'Restricted',
                     restricted == 0 ? p.textMuted : AstraPalette.danger)),
             const SizedBox(width: 10),
-            Expanded(child: _kpi(context, mobilePermissions.length.toString(), 'Total', p.accent)),
+            Expanded(child: _kpi(context, shownMobilePermissions.length.toString(), 'Total', p.accent)),
           ],
         ),
         const SizedBox(height: 16),
@@ -124,7 +124,7 @@ class PermissionsScreen extends StatelessWidget {
             _kpi(context, allowed.toString(), 'Allowed', AstraPalette.success),
             _kpi(context, restricted.toString(), 'Restricted',
                 restricted == 0 ? context.astra.textMuted : AstraPalette.danger),
-            _kpi(context, mobilePermissions.length.toString(), 'Total', context.astra.accent),
+            _kpi(context, shownMobilePermissions.length.toString(), 'Total', context.astra.accent),
           ],
         ),
         Expanded(

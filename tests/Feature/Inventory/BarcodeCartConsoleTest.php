@@ -236,7 +236,7 @@ it('resets a jewellery tag to name, weight, amount, tax and MRP, sized to fit', 
         ->toBeLessThanOrEqual(((float) $settings['height'] - 2 * (float) $settings['inner_padding']) * 96 / 25.4);
 });
 
-it('prints the quantity, not a stale weight, when quantities print as qty', function (): void {
+it('prints the row value as its qty, not as grams, when quantities print as qty', function (): void {
     $settings = BarcodeTemplateConfiguration::normalizeSettings([], 'jewellery_tag');
 
     $html = view('inventory.barcode-cart-print', [
@@ -248,7 +248,7 @@ it('prints the quantity, not a stale weight, when quantities print as qty', func
         ],
     ])->render();
 
-    expect($html)->toContain('RS 99.00')->toContain('Qty 1')->not->toContain('4.250 g');
+    expect($html)->toContain('RS 99.00')->toContain('Qty 4.25')->not->toContain('4.250 g');
 });
 
 it('prints the weight, the Settings currency and physical alignment on a standard sticker', function (): void {
@@ -353,7 +353,7 @@ it('follows Quantity Label In Print for the qty caption', function (): void {
     ($this->printWeights)();
 
     expect(BarcodeLabel::quantityCaption())->toBe('Weight')
-        ->and(BarcodeLabel::rowValues([], ['price' => '10', 'weight' => '1.5']))->toBe(['price' => 10.0, 'weight' => 1.5, 'tax' => null, 'mfg_date' => null, 'exp_date' => null]);
+        ->and(BarcodeLabel::rowValues([], ['price' => '10', 'weight' => '1.5']))->toBe(['price' => 10.0, 'weight' => 1.5, 'qty' => null, 'tax' => null, 'mfg_date' => null, 'exp_date' => null]);
 });
 
 it('shows each cart row with its product category', function (): void {
@@ -528,6 +528,7 @@ it('starts custom filled rows blank and asks for the MRP before printing', funct
         ->set("cartItems.{$key}.price", '')
         ->assertSet("cartItems.{$key}.price", null)
         ->set("cartItems.{$key}.price", '80')
+        ->set("cartItems.{$key}.weight", '1')
         ->call('printBarcodes')
         ->assertDispatched('label-print');
 });
@@ -848,4 +849,27 @@ it('prints the row dates on a jewellery tag and samples them in the designer pre
         ->render();
 
     expect($preview)->toContain('<span>Mfg Date: '.now()->format('d - m - Y').'</span>');
+});
+
+it('gives each row a Qty and its own barcode when the template prints Qty', function (): void {
+    BarcodeTemplateConfiguration::saveConfiguration([
+        'default_template' => 'shop',
+        'templates' => ['shop' => ['name' => 'Shop', 'type' => 'standard', 'settings' => ['type' => 'standard', 'qty' => ['visible' => true]]]],
+    ]);
+    $key = "inventory_{$this->inventoryId}";
+
+    $component = Livewire::test(CartPage::class)
+        ->set('cartItems', [])
+        ->call('addToCart', $this->inventoryId)
+        ->assertSet("cartItems.{$key}.weight", 1.0)
+        ->set("cartItems.{$key}.unit_price", '12')
+        ->set("cartItems.{$key}.tax", '0')
+        ->set("cartItems.{$key}.weight", '5')
+        ->assertSet("cartItems.{$key}.price", 60.0);
+
+    $barcode = $component->get('cartItems')[$key]['weighed_barcode'];
+    expect($barcode)->toMatch('/^29\d+$/');
+
+    $component->set("cartItems.{$key}.weight", '2');
+    expect($component->get('cartItems')[$key]['weighed_barcode'])->not->toBe($barcode);
 });

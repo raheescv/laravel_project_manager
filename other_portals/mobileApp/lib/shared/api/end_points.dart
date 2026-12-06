@@ -72,6 +72,17 @@ class EndPoints {
   static const String students = '/students';
   static String studentCardLink(int accountId) => '/students/$accountId/card';
 
+  /// The Students page (`student.view`; top-up needs `student topup.create` / `.refund`).
+  static const String studentsList = '/students/list';
+  static String student(int accountId) => '/students/$accountId';
+  static String studentStatement(int accountId) => '/students/$accountId/statement';
+  static String studentTopup(int accountId) => '/students/$accountId/topup';
+
+  /// The registration form's inbox (`student registration.view` / `.approve`).
+  static const String studentRegistrations = '/students/registrations';
+  static String studentRegistrationApprove(int guardianId) => '/students/registrations/$guardianId/approve';
+  static String studentRegistrationReject(int guardianId) => '/students/registrations/$guardianId/reject';
+
   // ---- Stock Check ----
   static const String stockCheck = '/stock-check';
   static String stockCheckById(int id) => '/stock-check/$id';

@@ -14,7 +14,7 @@
                     <div class="posx-grid">
                         <!-- Categories -->
                         <div class="posx-col posx-col-side">
-                            <CategoriesSidebar :categories="categories" :selected-category="selectedCategory"
+                            <CategoriesSidebar :categories="sidebarCategories" :selected-category="selectedCategory"
                                 @category-selected="selectCategory" />
                         </div>
 
@@ -464,6 +464,15 @@ export default {
         const loading = ref(false)
         const products = ref([])
         const productsTotal = ref(0)
+        // category id => cards it shows under the grid's current type/search; null until the first load
+        const categoryCounts = ref(null)
+        const sidebarCategories = computed(() => {
+            if (!categoryCounts.value) return props.categories
+            return props.categories.map(category => ({
+                ...category,
+                products_count: categoryCounts.value[category.id] || 0
+            }))
+        })
         const employeeSelectRef = ref(null)
         // Initialize serverCustomers with default customer and props.customers
         const defaultCustomerId = props.defaultCustomerEnabled && props.defaultCustomer ? props.defaultCustomer.id : null
@@ -739,6 +748,11 @@ export default {
 
                 products.value = validProducts
                 productsTotal.value = parseInt(response.headers['x-total-count'], 10) || validProducts.length
+                try {
+                    categoryCounts.value = JSON.parse(response.headers['x-category-counts'] || 'null') || categoryCounts.value
+                } catch (e) {
+                    // Keep the last counts if the header is unreadable
+                }
             } catch (error) {
                 toast.error('Failed to load products')
             } finally {
@@ -1711,6 +1725,7 @@ export default {
             loading,
             products,
             productsTotal,
+            sidebarCategories,
             serverCustomers,
             defaultCustomerId,
             loadingCustomers,

@@ -42,11 +42,12 @@ it('gives the same barcode every time the same product, weight and total come ba
         ->and(WeighedBarcode::count())->toBe(1);
 });
 
-it('mints a valid in-store EAN-13', function (): void {
+it('mints a short in-store code without padding zeros', function (): void {
     $barcode = ($this->resolve)()['data']->barcode;
 
-    expect($barcode)->toMatch('/^29\d{11}$/')
-        ->and((int) substr($barcode, -1))->toBe(ResolveAction::checkDigit(substr($barcode, 0, 12)));
+    expect($barcode)->toMatch('/^29[1-9]\d*$/')
+        ->and(strlen($barcode))->toBeLessThan(13)
+        ->and((int) substr($barcode, -1))->toBe(ResolveAction::checkDigit(substr($barcode, 0, -1)));
 });
 
 it('mints a new barcode when the weight or the total changes', function (): void {
@@ -71,13 +72,13 @@ it('steps around a number a product barcode already uses', function (): void {
         'weight' => 1.5,
         'total_price' => 30,
     ]);
-    $body = WeighedBarcode::PREFIX.str_pad((string) $pending->id, 10, '0', STR_PAD_LEFT);
+    $body = WeighedBarcode::PREFIX.$pending->id;
     $taken = $body.ResolveAction::checkDigit($body);
     DB::table('inventories')->where('id', $this->inventoryId)->update(['barcode_number' => $taken]);
 
     $barcode = ($this->resolve)()['data']->barcode;
 
-    expect($barcode)->not->toBe($taken)->toMatch('/^29\d{11}$/');
+    expect($barcode)->not->toBe($taken)->toMatch('/^29\d+$/');
 });
 
 it('keeps one tenant from scanning another tenant\'s weighed barcode', function (): void {
@@ -146,8 +147,8 @@ describe('barcode cart', function (): void {
 
         $component->set("cartItems.{$key}.weight", 1.5);
 
-        expect($atOneAndHalf)->toMatch('/^29\d{11}$/')
-            ->and($atTwo)->toMatch('/^29\d{11}$/')->not->toBe($atOneAndHalf)
+        expect($atOneAndHalf)->toMatch('/^29\d+$/')
+            ->and($atTwo)->toMatch('/^29\d+$/')->not->toBe($atOneAndHalf)
             ->and($barcodeOf())->toBe($atOneAndHalf)
             ->and(WeighedBarcode::where('weight', 2)->value('total_price'))->toBe(40.0)
             ->and(WeighedBarcode::sum('print_count'))->toBe(0);

@@ -18,6 +18,7 @@ import 'package:invo/features/admin/screens/v3/day_session_screen.dart';
 import 'package:invo/features/profile/screens/v3/profile_screen.dart';
 import 'package:invo/features/settings/screens/v3/permissions_screen.dart';
 import 'package:invo/features/student_card/screens/link_card_screen.dart';
+import 'package:invo/features/student_card/screens/students_screen.dart';
 import 'package:invo/features/auth/logic/auth_cubit/auth_cubit.dart';
 import 'package:invo/features/catalog/domain/models/catalog_models.dart';
 import 'package:invo/features/catalog/screens/v3/catalog_form_screen.dart';
@@ -151,6 +152,13 @@ class _HomeShellState extends State<HomeShell> {
         settingsChild(_listTab(t), t.viewPermission,
             () => CatalogListScreen(type: t, onBack: _backToSettings, onOpen: (id) => _openForm(t, id), revision: _listRevision[t] ?? 0)),
       for (final t in CatalogType.values) _formPage(t),
+      // [kStudentsTab] — after the catalog pages, whose indices are fixed.
+      context.isTablet &&
+              serviceLocator<LocalStorageService>().schoolEnabled &&
+              auth.hasPermission(PermissionSlug.studentView) &&
+              _visited.contains(kStudentsTab)
+          ? const StudentsScreen()
+          : const SizedBox.shrink(),
     ];
   }
 

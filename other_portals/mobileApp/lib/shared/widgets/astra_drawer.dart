@@ -142,8 +142,22 @@ class AstraDrawer extends StatelessWidget {
                                 : _toRoute(context, Routes.token)),
                       ],
                       if (serviceLocator<LocalStorageService>().schoolEnabled &&
-                          auth.hasPermission(PermissionSlug.studentCardAssign)) ...[
+                          (auth.hasPermission(PermissionSlug.studentView) ||
+                              auth.hasPermission(PermissionSlug.studentCardAssign) ||
+                              auth.hasPermission(PermissionSlug.studentRegistrationView)))
                         _section(p, 'STUDENTS'),
+                      if (serviceLocator<LocalStorageService>().schoolEnabled &&
+                          auth.hasPermission(PermissionSlug.studentView))
+                        _item(context, p,
+                            icon: Icons.school_outlined,
+                            label: 'Students',
+                            subtitle: 'Card balances · statements · top-ups',
+                            active: context.isTablet && activeTab == kStudentsTab,
+                            onTap: () => context.isTablet
+                                ? _toTab(context, kStudentsTab)
+                                : _toRoute(context, Routes.students)),
+                      if (serviceLocator<LocalStorageService>().schoolEnabled &&
+                          auth.hasPermission(PermissionSlug.studentCardAssign)) ...[
                         _item(context, p,
                             icon: Icons.nfc,
                             label: 'Link Student Card',
@@ -153,6 +167,13 @@ class AstraDrawer extends StatelessWidget {
                                 ? _toTab(context, kLinkCardTab)
                                 : _toRoute(context, Routes.linkStudentCard)),
                       ],
+                      if (serviceLocator<LocalStorageService>().schoolEnabled &&
+                          auth.hasPermission(PermissionSlug.studentRegistrationView))
+                        _item(context, p,
+                            icon: Icons.how_to_reg_outlined,
+                            label: 'Registrations',
+                            subtitle: 'Families waiting for approval',
+                            onTap: () => _toRoute(context, Routes.studentRegistrations)),
                       _section(p, 'ACCOUNT'),
                       _item(context, p,
                           icon: Icons.person_outline,

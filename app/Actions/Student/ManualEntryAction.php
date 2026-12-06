@@ -25,6 +25,9 @@ use Illuminate\Support\Facades\DB;
  *
  * Self-transacting: the account row is locked while the balance is checked, so
  * two clerks cannot both deduct the same money.
+ *
+ * [$branchId] is for callers with no session (the mobile API); the web leaves it
+ * null and the entry lands on the session branch.
  */
 class ManualEntryAction
 {
@@ -32,7 +35,7 @@ class ManualEntryAction
 
     public const DEDUCT = 'deduct';
 
-    public function execute(int $accountId, float $amount, int $paymentAccountId, string $direction, string $reason, ?string $date, int $userId): array
+    public function execute(int $accountId, float $amount, int $paymentAccountId, string $direction, string $reason, ?string $date, int $userId, ?int $branchId = null): array
     {
         try {
             $amount = round($amount, 2);
@@ -49,7 +52,7 @@ class ManualEntryAction
                 throw new Exception('Choose one of the configured payment methods.', 1);
             }
 
-            $journal = DB::transaction(function () use ($accountId, $amount, $paymentAccountId, $direction, $reason, $date, $userId) {
+            $journal = DB::transaction(function () use ($accountId, $amount, $paymentAccountId, $direction, $reason, $date, $userId, $branchId) {
                 $student = Account::student()->whereKey($accountId)->lockForUpdate()->first();
                 if (! $student) {
                     throw new Exception("Student not found with the specified ID: $accountId.", 1);
@@ -64,7 +67,7 @@ class ManualEntryAction
 
                 $response = (new PostTopupJournalAction())->execute($student->id, $amount, $paymentAccountId, [
                     'date' => $date ?: now()->toDateString(),
-                    'branch_id' => session('branch_id') ?: Branch::query()->value('id'),
+                    'branch_id' => $branchId ?: session('branch_id') ?: Branch::query()->value('id'),
                     'model' => 'StudentManualEntry',
                     'model_id' => $student->id,
                     'remarks' => ($direction === self::ADD ? 'Card top-up: ' : 'Card deduction: ').$reason,

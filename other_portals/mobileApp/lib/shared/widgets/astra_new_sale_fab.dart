@@ -25,6 +25,9 @@ class AstraNewSaleFab extends StatefulWidget {
   static const double size = 70;
   static const double gutter = 18;
 
+  /// How many [HideNewSaleFab]s are on screen; the button shows only at 0.
+  static final ValueNotifier<int> hiddenBy = ValueNotifier(0);
+
   @override
   State<AstraNewSaleFab> createState() => _AstraNewSaleFabState();
 }
@@ -79,39 +82,46 @@ class _AstraNewSaleFabState extends State<AstraNewSaleFab> {
   Widget build(BuildContext context) {
     final p = context.astra;
     return Positioned.fill(
-      child: LayoutBuilder(builder: (context, c) {
-        _area = c.biggest;
-        final at = _drag ?? _rest;
-        final dragging = _drag != null;
-        return Stack(
-          children: [
-            AnimatedPositioned(
-              // Follows the finger 1:1 while dragging; springs only on release.
-              duration: dragging ? Duration.zero : const Duration(milliseconds: 320),
-              curve: Curves.easeOutBack,
-              left: at.dx,
-              top: at.dy,
-              child: Semantics(
-                button: true,
-                label: 'New Sale',
-                child: GestureDetector(
-                  onTap: () => context.push(Routes.sale),
-                  onPanStart: (_) => setState(() => _drag = _rest),
-                  onPanUpdate: _onPanUpdate,
-                  onPanEnd: _onPanEnd,
-                  onPanCancel: () => setState(() => _drag = null),
-                  child: AnimatedScale(
-                    scale: dragging ? 1.08 : 1,
-                    duration: const Duration(milliseconds: 150),
-                    child: _button(p, dragging),
-                  ),
+      child: ValueListenableBuilder<int>(
+        valueListenable: AstraNewSaleFab.hiddenBy,
+        builder: (context, hidden, _) => hidden > 0 ? const SizedBox.shrink() : _floating(p),
+      ),
+    );
+  }
+
+  Widget _floating(AstraPalette p) {
+    return LayoutBuilder(builder: (context, c) {
+      _area = c.biggest;
+      final at = _drag ?? _rest;
+      final dragging = _drag != null;
+      return Stack(
+        children: [
+          AnimatedPositioned(
+            // Follows the finger 1:1 while dragging; springs only on release.
+            duration: dragging ? Duration.zero : const Duration(milliseconds: 320),
+            curve: Curves.easeOutBack,
+            left: at.dx,
+            top: at.dy,
+            child: Semantics(
+              button: true,
+              label: 'New Sale',
+              child: GestureDetector(
+                onTap: () => context.push(Routes.sale),
+                onPanStart: (_) => setState(() => _drag = _rest),
+                onPanUpdate: _onPanUpdate,
+                onPanEnd: _onPanEnd,
+                onPanCancel: () => setState(() => _drag = null),
+                child: AnimatedScale(
+                  scale: dragging ? 1.08 : 1,
+                  duration: const Duration(milliseconds: 150),
+                  child: _button(p, dragging),
                 ),
               ),
             ),
-          ],
-        );
-      }),
-    );
+          ),
+        ],
+      );
+    });
   }
 
   Widget _button(AstraPalette p, bool dragging) => Container(
@@ -137,4 +147,33 @@ class _AstraNewSaleFabState extends State<AstraNewSaleFab> {
           child: Icon(Icons.add, size: 28, color: p.primaryDark),
         ),
       );
+}
+
+/// Hides the New Sale button while [child] is on screen — for a form where a
+/// stray tap on it would walk away from unsaved work (Add / Edit student).
+class HideNewSaleFab extends StatefulWidget {
+  const HideNewSaleFab({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  State<HideNewSaleFab> createState() => _HideNewSaleFabState();
+}
+
+class _HideNewSaleFabState extends State<HideNewSaleFab> {
+  @override
+  void initState() {
+    super.initState();
+    // After the frame: the button rebuilding mid-build would throw.
+    WidgetsBinding.instance.addPostFrameCallback((_) => AstraNewSaleFab.hiddenBy.value++);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.addPostFrameCallback((_) => AstraNewSaleFab.hiddenBy.value--);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
 }

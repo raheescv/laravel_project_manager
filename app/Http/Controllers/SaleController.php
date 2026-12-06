@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Actions\Sale\Pos\GetProductsAction;
 use App\Models\Account;
 use App\Models\Category;
 use App\Models\Configuration;
@@ -32,6 +33,28 @@ class SaleController extends Controller
     }
 
     /**
+     * The till's category rail: every category with something on this branch's
+     * grid (of any product type, so switching type never hides one), each badge
+     * counting the cards it shows under the opening product type.
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function posCategories(string $productType): array
+    {
+        $getProducts = new GetProductsAction();
+        $branchId = session('branch_id');
+        $listedCategoryIds = array_keys($getProducts->categoryCounts([], $branchId));
+        $cardCounts = $getProducts->categoryCounts(['type' => $productType], $branchId);
+
+        return Category::query()
+            ->where('sale_visibility_flag', true)
+            ->whereIn('id', $listedCategoryIds)
+            ->get()
+            ->map(fn (Category $category): array => [...$category->toArray(), 'products_count' => $cardCounts[$category->id] ?? 0])
+            ->all();
+    }
+
+    /**
      * @param  int|string|null  $id
      */
     public function posPage($id = null)
@@ -39,7 +62,8 @@ class SaleController extends Controller
         $showColleague = Configuration::where('key', 'show_colleague')->value('value') ?? 'yes';
         $branchWiseEmployeeList = Configuration::where('key', 'branch_wise_employee_list')->value('value') ?? 'no';
         $saleItemRowMode = Configuration::where('key', 'sale_item_row_mode')->value('value') ?? 'merge';
-        $categories = Category::withCount('products')->where('sale_visibility_flag', true)->having('products_count', '>', 0)->get()->toArray();
+        $defaultProductType = Configuration::where('key', 'default_product_type')->value('value') ?? 'service';
+        $categories = $this->posCategories($defaultProductType);
 
         $employees = User::employee()->where('is_active', true);
         if ($showColleague == 'no' && Auth::user()->type == 'employee') {
@@ -80,9 +104,6 @@ class SaleController extends Controller
                 ->get(['name', 'id'])
                 ->toArray();
         }
-
-        // Get default product type from configuration
-        $defaultProductType = Configuration::where('key', 'default_product_type')->value('value') ?? 'service';
 
         // Get default quantity from configuration
         $defaultQuantity = (float) (Configuration::where('key', 'default_quantity')->value('value') ?? '0.001');

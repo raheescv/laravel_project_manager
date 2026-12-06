@@ -44,6 +44,10 @@ import 'go_router_refresh_stream.dart';
 import 'route_observer.dart';
 import 'routes.dart';
 import 'package:invo/features/student_card/screens/link_card_screen.dart';
+import 'package:invo/features/student_card/screens/registrations_screen.dart';
+import 'package:invo/features/student_card/screens/student_detail_screen.dart';
+import 'package:invo/features/student_card/screens/student_form_screen.dart';
+import 'package:invo/features/student_card/screens/students_screen.dart';
 import 'package:invo/shared/utils/local_storage/local_storage_service.dart';
 
 GoRouter createRouter(AuthCubit auth) {
@@ -123,6 +127,20 @@ GoRouter createRouter(AuthCubit auth) {
               !auth.hasPermission(PermissionSlug.studentCardAssign))) {
         return Routes.sale;
       }
+      if (loc.startsWith(Routes.students) &&
+          (!serviceLocator<LocalStorageService>().schoolEnabled ||
+              !auth.hasPermission(PermissionSlug.studentView))) {
+        return Routes.sale;
+      }
+      if (loc == Routes.studentRegistrations &&
+          (!serviceLocator<LocalStorageService>().schoolEnabled ||
+              !auth.hasPermission(PermissionSlug.studentRegistrationView))) {
+        return Routes.sale;
+      }
+      if (loc == Routes.studentNew && !auth.hasPermission(PermissionSlug.studentCreate)) return Routes.students;
+      if (loc.startsWith(Routes.students) && loc.endsWith('/edit') && !auth.hasPermission(PermissionSlug.studentEdit)) {
+        return Routes.students;
+      }
       return null;
     },
     routes: [
@@ -189,6 +207,33 @@ GoRouter createRouter(AuthCubit auth) {
           path: Routes.linkStudentCard,
           builder: (_, __) => const TabletRailScaffold(
               activeTab: kLinkCardTab, child: LinkCardScreen())),
+      // On tablet Students is a shell destination (`/home?tab=15`) with the
+      // student beside the list; these routes serve phones and deep links.
+      GoRoute(
+          path: Routes.students,
+          builder: (_, __) => const TabletRailScaffold(
+              activeTab: kStudentsTab, child: StudentsScreen())),
+      // Before `/:id`, which would otherwise take "new" for an id.
+      GoRoute(
+          path: Routes.studentNew,
+          builder: (_, __) => const TabletRailScaffold(activeTab: kStudentsTab, child: StudentFormScreen())),
+      GoRoute(
+          path: '${Routes.students}/:id/edit',
+          redirect: (_, state) =>
+              int.tryParse(state.pathParameters['id'] ?? '') == null ? Routes.students : null,
+          builder: (_, state) => TabletRailScaffold(
+              activeTab: kStudentsTab,
+              child: StudentFormScreen(accountId: int.parse(state.pathParameters['id']!)))),
+      GoRoute(
+          path: '${Routes.students}/:id',
+          redirect: (_, state) =>
+              int.tryParse(state.pathParameters['id'] ?? '') == null ? Routes.students : null,
+          builder: (_, state) => TabletRailScaffold(
+              activeTab: kStudentsTab,
+              child: StudentDetailScreen(accountId: int.parse(state.pathParameters['id']!)))),
+      GoRoute(
+          path: Routes.studentRegistrations,
+          builder: (_, __) => const TabletRailScaffold(activeTab: kStudentsTab, child: RegistrationsScreen())),
       GoRoute(
           path: Routes.saleReturn, builder: (_, __) => const NewSaleReturnScreen()),
       GoRoute(

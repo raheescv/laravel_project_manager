@@ -262,6 +262,7 @@ class BarcodeLabel
         return [
             'price' => is_numeric($price) ? (float) $price : null,
             'weight' => is_numeric($weight) && (float) $weight > 0 && self::usesWeight() ? (float) $weight : null,
+            'qty' => is_numeric($weight) && (float) $weight > 0 && ! self::usesWeight() ? (float) $weight : null,
             'tax' => is_numeric($tax) && (float) $tax >= 0 ? (float) $tax : null,
             'mfg_date' => self::rowDate($item['mfg_date'] ?? null),
             'exp_date' => self::rowDate($item['exp_date'] ?? null),
@@ -360,7 +361,7 @@ class BarcodeLabel
             'tax' => self::taxRate($product, $row) > 0
                 ? rtrim(rtrim(number_format(self::taxRate($product, $row), 2), '0'), '.').'% '.number_format(self::taxAmount($product, $conversionFactor, $row), 2)
                 : '',
-            'qty' => $weight === null ? self::qtyValue($field, $product, $conversionFactor, $inventory) : self::weightText($weight),
+            'qty' => $weight === null ? self::qtyValue($field, $product, $conversionFactor * ($row['qty'] ?? 1), $inventory) : self::weightText($weight),
             'mfg_date', 'exp_date' => self::dateText($row[$key] ?? null, $field),
             default => '',
         };

@@ -51,7 +51,8 @@
                 <button v-for="category in categories" :key="category.id" type="button"
                     @click="handleCategorySelect(category.id)" :class="[
                         'category-btn posx-cat',
-                        selectedCategory === category.id ? 'is-active' : ''
+                        selectedCategory === category.id ? 'is-active' : '',
+                        !category.products_count ? 'is-empty' : ''
                     ]">
                     <span class="posx-cat-ico"><i class="fa fa-tag"></i></span>
                     <span class="posx-cat-name text-left" :title="category.name">{{ category.name }}</span>

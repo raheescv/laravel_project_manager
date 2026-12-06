@@ -6,6 +6,7 @@ use Livewire\Livewire;
 use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
 use Tests\Support\PosWorld;
+use Tests\Support\StudentWorld;
 
 /**
  * The role editor's "Mobile App" filter lists only the abilities the mobile
@@ -69,4 +70,16 @@ it('keeps hidden web permissions when saving under the Mobile App filter', funct
 
     expect($this->role->fresh()->permissions->pluck('name')->all())
         ->toContain('account.create', 'sale.create');
+});
+
+it('lists the student permissions under the Mobile App filter on a School tenant', function (): void {
+    StudentWorld::enableSchool($this->world);
+
+    $listed = listedAbilities(Livewire::test(Permissions::class, ['role_id' => $this->role->id])->set('platform', 'mobile'));
+
+    expect($listed)->toContain(
+        'student.view', 'student.create', 'student.edit', 'student.delete',
+        'student topup.create', 'student topup.refund',
+        'student registration.view', 'student registration.approve',
+    )->and(array_diff($listed, MobileAppPermissions::NAMES))->toBeEmpty();
 });

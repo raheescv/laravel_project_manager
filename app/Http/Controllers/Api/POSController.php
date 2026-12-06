@@ -29,7 +29,9 @@ class POSController extends Controller
             return response()->json(['error' => 'Failed to load products'], 500);
         }
 
-        return response()->json($result['data'])->header('X-Total-Count', (string) $result['total']);
+        return response()->json($result['data'])
+            ->header('X-Total-Count', (string) $result['total'])
+            ->header('X-Category-Counts', json_encode((object) $result['category_counts']));
     }
 
     public function getProductByBarcode(Request $request)

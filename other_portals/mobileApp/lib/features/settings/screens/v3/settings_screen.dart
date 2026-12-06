@@ -228,7 +228,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final auth = context.watch<AuthCubit>();
     // Count only what the permissions screen lists — the app's own gates —
     // not every backend permission the account happens to hold.
-    final permCount = mobilePermissions.where((m) => auth.hasPermission(m.slug)).length;
+    final permCount = shownMobilePermissions.where((m) => auth.hasPermission(m.slug)).length;
     final sel = branch.selected;
     final lists = [for (final type in CatalogType.values) if (auth.hasPermission(type.viewPermission)) type.plural];
     return [

@@ -8,6 +8,7 @@ import 'package:invo/features/student_card/logic/student_card_cubit/student_card
 import 'package:invo/features/student_card/widgets/card_status.dart';
 import 'package:invo/features/student_card/widgets/student_card_grid_tile.dart';
 import 'package:invo/features/student_card/widgets/student_card_tile.dart';
+import 'package:invo/features/student_card/widgets/student_list_chrome.dart';
 import 'package:invo/features/student_card/widgets/tap_card_sheet.dart';
 import 'package:invo/shared/domain/constants/global_variables.dart';
 import 'package:invo/shared/domain/helpers/responsive.dart';
@@ -17,13 +18,8 @@ import 'package:invo/shared/widgets/astra_snack.dart';
 import 'package:invo/shared/widgets/astra_widgets.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
-/// How the search results render — a compact row list or a photo-forward
-/// grid. Persisted per device, the same way New Sale remembers its catalog
-/// view (`LocalStorageService.studentCardView`).
-enum _CardView { grid, list }
-
 /// Narrows the current search results to who still needs a card. Scoped to
-/// this search session only — unlike [_CardView] it isn't a device setting.
+/// this search session only — unlike [CardView] it isn't a device setting.
 enum _CardFilter { all, unlinked, linked }
 
 /// Link (or replace) a student's NFC card from the till.
@@ -52,9 +48,9 @@ class _LinkCardScreenState extends State<LinkCardScreen> {
   /// (a new card for a chosen student) still wins while it is open.
   final _reader = NfcCardReader();
 
-  _CardView _view = serviceLocator<LocalStorageService>().studentCardView == 'grid'
-      ? _CardView.grid
-      : _CardView.list;
+  CardView _view = serviceLocator<LocalStorageService>().studentCardView == 'grid'
+      ? CardView.grid
+      : CardView.list;
   _CardFilter _filter = _CardFilter.all;
 
   @override
@@ -92,11 +88,11 @@ class _LinkCardScreenState extends State<LinkCardScreen> {
     _debounce = Timer(const Duration(milliseconds: 350), () => _cubit.search(value));
   }
 
-  void _setView(_CardView mode) {
+  void _setView(CardView mode) {
     if (_view == mode) return;
     HapticFeedback.selectionClick();
     setState(() => _view = mode);
-    serviceLocator<LocalStorageService>().setStudentCardView(mode == _CardView.grid ? 'grid' : 'list');
+    serviceLocator<LocalStorageService>().setStudentCardView(mode == CardView.grid ? 'grid' : 'list');
   }
 
   Future<void> _link(int accountId, String name) async {
@@ -109,152 +105,6 @@ class _LinkCardScreenState extends State<LinkCardScreen> {
     } else {
       AstraSnack.error(context, _cubit.state.errorMessage ?? 'Could not link the card.');
     }
-  }
-
-  /// A recessed fill for the controls sunk into the command bar — neutral so
-  /// it reads the same on every preset, light or dark.
-  Color get _softFill {
-    final p = context.astra;
-    return p.isDark ? Colors.white.withValues(alpha: 0.07) : Colors.black.withValues(alpha: 0.045);
-  }
-
-  Widget _searchField(AstraPalette p, {required double height}) {
-    return Container(
-      height: height,
-      padding: const EdgeInsets.only(left: 14, right: 12),
-      decoration: BoxDecoration(color: _softFill, borderRadius: BorderRadius.circular(12)),
-      child: Row(
-        children: [
-          Icon(Icons.search, color: p.textSecondary, size: 19),
-          const SizedBox(width: 9),
-          Expanded(
-            child: TextField(
-              controller: _search,
-              onChanged: _onSearch,
-              style: ui(size: 13.5, weight: FontWeight.w600, color: p.ink),
-              decoration: InputDecoration(
-                isDense: true,
-                hintText: 'Name, admission no or parent mobile',
-                hintStyle: ui(size: 13, weight: FontWeight.w500, color: p.textMuted),
-                border: InputBorder.none,
-                contentPadding: EdgeInsets.zero,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  /// Grid/list switcher, sunk into the command bar beside the search field.
-  Widget _viewToggle() {
-    final p = context.astra;
-    Widget btn(IconData icon, _CardView mode) {
-      final active = _view == mode;
-      return GestureDetector(
-        onTap: () => _setView(mode),
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 160),
-          width: 32,
-          height: 28,
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            gradient: active ? p.primaryGradient : null,
-            borderRadius: BorderRadius.circular(9),
-          ),
-          child: Icon(icon, size: 16, color: active ? Colors.white : p.textMuted),
-        ),
-      );
-    }
-
-    return Container(
-      padding: const EdgeInsets.all(3),
-      decoration: BoxDecoration(color: _softFill, borderRadius: BorderRadius.circular(12)),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          btn(Icons.view_agenda_outlined, _CardView.list),
-          const SizedBox(width: 2),
-          btn(Icons.grid_view_rounded, _CardView.grid),
-        ],
-      ),
-    );
-  }
-
-  /// Title, search and the view switcher on one line — a flat bar closed by a
-  /// hairline, so the results start as high up the screen as they can.
-  Widget _commandBar(AstraPalette p, {required bool tablet}) {
-    final search = _searchField(p, height: tablet ? 40 : 46);
-    final title = Text(
-      'Link Student Card',
-      maxLines: 1,
-      overflow: TextOverflow.ellipsis,
-      style: serif(size: tablet ? 20 : 21, color: p.ink),
-    );
-
-    // The search is capped and right-aligned so it sits next to the switcher
-    // instead of stretching the width of a desktop monitor; on a narrow tablet
-    // it simply takes whatever is left, so the row can never overflow.
-    final Widget inner = tablet
-        ? Row(
-            children: [
-              Flexible(child: title),
-              const SizedBox(width: 20),
-              Expanded(
-                child: Align(
-                  alignment: Alignment.centerRight,
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 420),
-                    child: search,
-                  ),
-                ),
-              ),
-              const SizedBox(width: 10),
-              _viewToggle(),
-            ],
-          )
-        : Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        title,
-                        const SizedBox(height: 2),
-                        Text(
-                          'Find the student, then tap their card',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: ui(size: 11.5, weight: FontWeight.w600, color: p.textMuted),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  _viewToggle(),
-                ],
-              ),
-              const SizedBox(height: 12),
-              search,
-            ],
-          );
-
-    return Container(
-      decoration: BoxDecoration(
-        color: p.cardSolid,
-        border: Border(bottom: BorderSide(color: p.hairline)),
-      ),
-      child: SafeArea(
-        bottom: false,
-        child: Padding(
-          padding: EdgeInsets.fromLTRB(tablet ? 24 : 16, 12, tablet ? 24 : 16, tablet ? 12 : 14),
-          child: inner,
-        ),
-      ),
-    );
   }
 
   /// All / Not linked / Linked, each labelled with its count against the
@@ -270,7 +120,7 @@ class _LinkCardScreenState extends State<LinkCardScreen> {
     ];
     return Container(
       padding: const EdgeInsets.all(4),
-      decoration: BoxDecoration(color: _softFill, borderRadius: BorderRadius.circular(13)),
+      decoration: BoxDecoration(color: commandBarFill(context.astra), borderRadius: BorderRadius.circular(13)),
       child: Row(
         mainAxisSize: compact ? MainAxisSize.min : MainAxisSize.max,
         children: [for (final (f, label, count) in options) _filterSeg(f, label, count, compact)],
@@ -372,7 +222,7 @@ class _LinkCardScreenState extends State<LinkCardScreen> {
         child: Text('No students match this filter.', style: ui(size: 13, weight: FontWeight.w600, color: p.textMuted)),
       ));
     }
-    final content = _view == _CardView.list
+    final content = _view == CardView.list
         ? (tablet
             ? GridView.builder(
                 physics: physics,
@@ -424,7 +274,16 @@ class _LinkCardScreenState extends State<LinkCardScreen> {
           bloc: _cubit,
           builder: (context, state) => Column(
             children: [
-              _commandBar(p, tablet: tablet),
+              StudentCommandBar(
+                title: 'Link Student Card',
+                subtitle: 'Find the student, then tap their card',
+                controller: _search,
+                onChanged: _onSearch,
+                hint: 'Name, admission no or parent mobile',
+                tablet: tablet,
+                wide: tablet,
+                toggle: CardViewToggle(value: _view, onChanged: _setView),
+              ),
               Padding(
                 padding: EdgeInsets.fromLTRB(tablet ? 24 : 16, tablet ? 14 : 12, tablet ? 24 : 16, 0),
                 child: tablet

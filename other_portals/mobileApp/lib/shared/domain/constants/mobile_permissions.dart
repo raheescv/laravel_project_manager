@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:invo/shared/domain/constants/global_variables.dart';
+import 'package:invo/shared/utils/local_storage/local_storage_service.dart';
 
 /// A single Spatie permission the mobile app actually gates a feature on.
 /// The [slug] must match the backend permission name exactly (see the
@@ -43,6 +45,18 @@ abstract final class PermissionSlug {
   static const saleReturnEdit = 'sales return.edit';
   static const stockCheck = 'inventory.stock check';
   static const studentCardAssign = 'student card.assign';
+  // The Students page (list → student → statement), and recording a top-up
+  // (add) or deduction (refund) on a card from it.
+  static const studentView = 'student.view';
+  // Add / edit / delete a student — the web student form and list permissions.
+  static const studentCreate = 'student.create';
+  static const studentEdit = 'student.edit';
+  static const studentDelete = 'student.delete';
+  // The public registration form's inbox: see it, and approve / reject.
+  static const studentRegistrationView = 'student registration.view';
+  static const studentRegistrationApprove = 'student registration.approve';
+  static const studentTopupCreate = 'student topup.create';
+  static const studentTopupRefund = 'student topup.refund';
   // Same gate as the web Settings page — editing the shared Sale
   // Configuration (printer & receipt options) from the app.
   static const settings = 'configuration.settings';
@@ -158,6 +172,69 @@ const mobilePermissions = <MobilePermission>[
     icon: Icons.confirmation_number_outlined,
   ),
   MobilePermission(
+    slug: PermissionSlug.studentView,
+    label: 'Students',
+    description: 'Open the students list, card balances and statements',
+    group: 'Students',
+    icon: Icons.school_outlined,
+  ),
+  MobilePermission(
+    slug: PermissionSlug.studentCreate,
+    label: 'Add Student',
+    description: 'Enrol a new student with their parents',
+    group: 'Students',
+    icon: Icons.person_add_alt_outlined,
+  ),
+  MobilePermission(
+    slug: PermissionSlug.studentEdit,
+    label: 'Edit Student',
+    description: 'Change a student\'s details, class, status or parents',
+    group: 'Students',
+    icon: Icons.edit_outlined,
+  ),
+  MobilePermission(
+    slug: PermissionSlug.studentDelete,
+    label: 'Delete Student',
+    description: 'Remove a student enrolled by mistake',
+    group: 'Students',
+    icon: Icons.delete_outline,
+  ),
+  MobilePermission(
+    slug: PermissionSlug.studentRegistrationView,
+    label: 'Registrations',
+    description: 'See families waiting from the registration form',
+    group: 'Students',
+    icon: Icons.how_to_reg_outlined,
+  ),
+  MobilePermission(
+    slug: PermissionSlug.studentRegistrationApprove,
+    label: 'Approve Registrations',
+    description: 'Approve or reject a family\'s registration',
+    group: 'Students',
+    icon: Icons.task_alt_outlined,
+  ),
+  MobilePermission(
+    slug: PermissionSlug.studentCardAssign,
+    label: 'Link Student Card',
+    description: 'Link a new or replacement card to a student',
+    group: 'Students',
+    icon: Icons.nfc,
+  ),
+  MobilePermission(
+    slug: PermissionSlug.studentTopupCreate,
+    label: 'Top Up Card',
+    description: 'Record money paid onto a student card',
+    group: 'Students',
+    icon: Icons.add_card_outlined,
+  ),
+  MobilePermission(
+    slug: PermissionSlug.studentTopupRefund,
+    label: 'Deduct From Card',
+    description: 'Take money back off a student card',
+    group: 'Students',
+    icon: Icons.remove_circle_outline,
+  ),
+  MobilePermission(
     slug: PermissionSlug.settings,
     label: 'Sale Configuration',
     description: 'Change the printer & receipt settings and product configuration',
@@ -221,3 +298,10 @@ const mobilePermissions = <MobilePermission>[
     icon: Icons.delete_outline,
   ),
 ];
+
+/// [mobilePermissions] as this business sees them: the Students group only on a
+/// School Module tenant, where those features exist at all.
+List<MobilePermission> get shownMobilePermissions {
+  final school = serviceLocator.isRegistered<LocalStorageService>() && serviceLocator<LocalStorageService>().schoolEnabled;
+  return school ? mobilePermissions : [for (final m in mobilePermissions) if (m.group != 'Students') m];
+}

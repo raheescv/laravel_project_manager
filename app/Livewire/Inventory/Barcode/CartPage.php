@@ -159,7 +159,7 @@ class CartPage extends Component
             'weight_mode' => $weightMode,
             'category_name' => BarcodeLabel::usesCategoryName(),
             'price_column' => BarcodeLabel::printsPrice($settings),
-            'weight_column' => $weightMode,
+            'weight_column' => $weightMode || (bool) ($settings['qty']['visible'] ?? $settings['fields']['qty']['visible'] ?? false),
             'mfg_date_column' => $dates['mfg_date'],
             'exp_date_column' => $dates['exp_date'],
         ];
@@ -783,7 +783,7 @@ class CartPage extends Component
     {
         $cart = $this->cartSettings();
 
-        return $cart['auto_fill'] && $cart['weight_mode'] ? 1.0 : null;
+        return $cart['auto_fill'] && $cart['weight_column'] ? 1.0 : null;
     }
 
     /**

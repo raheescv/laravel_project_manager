@@ -53,6 +53,19 @@ class Routes {
   // ---- Stock check ----
   /// Link / replace a student's NFC card (`student card.assign`).
   static const String linkStudentCard = '/student-card/link';
+
+  /// The Students page (`student.view`) and one student's page under it.
+  static const String students = '/students';
+  static String student(int accountId) => '$students/$accountId';
+
+  /// Add (`student.create`) and edit (`student.edit`) a student.
+  static const String studentNew = '$students/new';
+  static String studentEdit(int accountId) => '$students/$accountId/edit';
+
+  /// Families waiting from the public registration form
+  /// (`student registration.view`). Not under [students], whose gate is
+  /// `student.view`.
+  static const String studentRegistrations = '/student-registrations';
   static const String stockCheck = '/stock-check';
   static const String stockCheckNew = '/stock-check/new';
 

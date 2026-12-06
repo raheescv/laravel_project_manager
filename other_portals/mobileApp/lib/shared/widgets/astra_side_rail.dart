@@ -57,6 +57,10 @@ const int kProductFormTab = 13;
 const int kServiceFormTab = 14;
 const kSettingsChildTabs = {kProductsTab, kServicesTab, kProductFormTab, kServiceFormTab};
 
+/// Students (`student.view`, School Module): list and student side by side —
+/// a shell destination on tablet for the same reason as Link Card.
+const int kStudentsTab = 15;
+
 /// The rail's scrolling destinations, in display order. Dashboard and Settings
 /// are not in it: the pinned logo is the way home, and Settings is pinned in
 /// the footer beside Log out.
@@ -80,6 +84,9 @@ List<({IconData icon, String label, int tab})> railDestinations(BuildContext con
       (icon: Icons.schedule, label: 'Day Session', tab: kDaySessionTab),
     if (auth.hasPermission(PermissionSlug.tokenIssue))
       (icon: Icons.confirmation_number_outlined, label: 'Token', tab: kTokenTab),
+    if (serviceLocator<LocalStorageService>().schoolEnabled &&
+        auth.hasPermission(PermissionSlug.studentView))
+      (icon: Icons.school_outlined, label: 'Students', tab: kStudentsTab),
     if (serviceLocator<LocalStorageService>().schoolEnabled &&
         auth.hasPermission(PermissionSlug.studentCardAssign))
       (icon: Icons.nfc, label: 'Link Card', tab: kLinkCardTab),

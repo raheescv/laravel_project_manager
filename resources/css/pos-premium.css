@@ -785,6 +785,11 @@ html.dark .posx[data-pos-preset="indigo"] {
     border-color: transparent;
 }
 
+/* Nothing in this category under the current type / search */
+.posx .posx-cat.is-empty:not(.is-active) {
+    opacity: .5;
+}
+
 /* Pinned sidebar footer — the category list is flex:1 with its own scroll,
    this closes the column so the panel always reaches the bottom. */
 .posx .posx-side-foot {

@@ -26,6 +26,8 @@ use App\Http\Controllers\Api\V1\StorefrontAddressController;
 use App\Http\Controllers\Api\V1\StorefrontCheckoutController;
 use App\Http\Controllers\Api\V1\StorefrontController;
 use App\Http\Controllers\Api\V1\StudentCardController;
+use App\Http\Controllers\Api\V1\StudentController;
+use App\Http\Controllers\Api\V1\StudentRegistrationController;
 use App\Http\Controllers\Api\V1\TicketController;
 use App\Http\Middleware\EnsureMobilePermission;
 use App\Http\Middleware\EnsureModuleEnabled;
@@ -187,6 +189,40 @@ Route::prefix('v1')->group(function () {
                 Route::post('{account}/card', [StudentCardController::class, 'link'])->whereNumber('account')
                     ->middleware(EnsureMobilePermission::class.':student card.assign')
                     ->name('api.v1.students.card.link');
+                // The Students page: list → student (card, guardians, statement) → top-up. Gated
+                // like the web student pages; the top-up checks create vs refund per direction.
+                Route::get('list', [StudentController::class, 'index'])
+                    ->middleware(EnsureMobilePermission::class.':student.view')
+                    ->name('api.v1.students.list');
+                Route::get('{account}', [StudentController::class, 'show'])->whereNumber('account')
+                    ->middleware(EnsureMobilePermission::class.':student.view')
+                    ->name('api.v1.students.show');
+                Route::get('{account}/statement', [StudentController::class, 'statement'])->whereNumber('account')
+                    ->middleware(EnsureMobilePermission::class.':student.view')
+                    ->name('api.v1.students.statement');
+                Route::post('{account}/topup', [StudentController::class, 'topup'])->whereNumber('account')
+                    ->middleware(EnsureMobilePermission::class.':student topup.create,student topup.refund')
+                    ->name('api.v1.students.topup');
+                // Add / edit / delete, gated like the web student form and list.
+                Route::post('/', [StudentController::class, 'store'])
+                    ->middleware(EnsureMobilePermission::class.':student.create')
+                    ->name('api.v1.students.store');
+                Route::put('{account}', [StudentController::class, 'update'])->whereNumber('account')
+                    ->middleware(EnsureMobilePermission::class.':student.edit')
+                    ->name('api.v1.students.update');
+                Route::delete('{account}', [StudentController::class, 'destroy'])->whereNumber('account')
+                    ->middleware(EnsureMobilePermission::class.':student.delete')
+                    ->name('api.v1.students.destroy');
+                // The public registration form's inbox, gated like the web Registrations page.
+                Route::get('registrations', [StudentRegistrationController::class, 'index'])
+                    ->middleware(EnsureMobilePermission::class.':student registration.view')
+                    ->name('api.v1.students.registrations.index');
+                Route::post('registrations/{guardian}/approve', [StudentRegistrationController::class, 'approve'])->whereNumber('guardian')
+                    ->middleware(EnsureMobilePermission::class.':student registration.approve')
+                    ->name('api.v1.students.registrations.approve');
+                Route::post('registrations/{guardian}/reject', [StudentRegistrationController::class, 'reject'])->whereNumber('guardian')
+                    ->middleware(EnsureMobilePermission::class.':student registration.approve')
+                    ->name('api.v1.students.registrations.reject');
             });
 
             // Customer routes

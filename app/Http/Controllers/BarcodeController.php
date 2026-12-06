@@ -217,7 +217,7 @@ class BarcodeController extends Controller
         return BarcodeLabel::rowValues($settings, [
             'price' => $request->query('price'),
             'tax' => $request->query('tax'),
-            'weight' => $request->has('weight') ? $request->query('weight') : 4.25,
+            'weight' => $request->has('weight') ? $request->query('weight') : (BarcodeLabel::usesWeight() ? 4.25 : null),
             'mfg_date' => $request->has('mfg_date') ? $request->query('mfg_date') : now()->toDateString(),
             'exp_date' => $request->has('exp_date') ? $request->query('exp_date') : now()->addDays(3)->toDateString(),
         ]);

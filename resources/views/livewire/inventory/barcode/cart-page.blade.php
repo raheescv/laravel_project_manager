@@ -237,7 +237,7 @@
                                         <th class="bcx-cart__num">Unit Price</th>
                                     @endif
                                     @if ($cart['weight_column'])
-                                        <th class="bcx-cart__num">Weight</th>
+                                        <th class="bcx-cart__num">{{ $cart['weight_mode'] ? 'Weight' : 'Qty' }}</th>
                                     @endif
                                     @if ($cart['price_column'])
                                         <th class="bcx-cart__num bcx-cart__num--tax">Tax %</th>
@@ -299,7 +299,7 @@
                                                     <input type="number" step="0.001" min="0" class="bcx-input bcx-cart__cell" data-gram-input
                                                         wire:model.blur="cartItems.{{ $cartKey }}.weight" placeholder="0.000"
                                                         @focus="$wire.selectRow('{{ $cartKey }}')">
-                                                    <em>g</em>
+                                                    @if ($cart['weight_mode'])<em>g</em>@endif
                                                 </div>
                                             </td>
                                         @endif
@@ -386,10 +386,10 @@
                     @endif
                     @if ($cart['weight_column'])
                         <label class="bcx-field">
-                            <span>Weight</span>
+                            <span>{{ $cart['weight_mode'] ? 'Weight' : 'Qty' }}</span>
                             <div class="bcx-field__unit">
                                 <input type="number" step="0.001" min="0" wire:model.blur="cartItems.{{ $selectedRowKey }}.weight" placeholder="0.000">
-                                <em>g</em>
+                                @if ($cart['weight_mode'])<em>g</em>@endif
                             </div>
                         </label>
                     @endif
@@ -431,10 +431,10 @@
                     @endif
                     @if ($cart['weight_column'])
                         <label class="bcx-field">
-                            <span>Weight</span>
+                            <span>{{ $cart['weight_mode'] ? 'Weight' : 'Qty' }}</span>
                             <div class="bcx-field__unit">
                                 <input type="number" step="0.001" min="0" wire:model="fillWeight" placeholder="Leave as is">
-                                <em>g</em>
+                                @if ($cart['weight_mode'])<em>g</em>@endif
                             </div>
                         </label>
                     @endif

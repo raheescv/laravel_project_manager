@@ -75,12 +75,34 @@ class GetProductsAction
                 : $rows->map(fn ($inventory) => $this->formatProduct($inventory, $saleType, $palette))->values();
             $total = max($total, $products->count());
 
-            return ['success' => true, 'data' => $products, 'total' => $total];
+            return ['success' => true, 'data' => $products, 'total' => $total, 'category_counts' => $this->categoryCounts($filters, $branchId)];
         } catch (\Exception $e) {
             Log::error('Error loading products: '.$e->getMessage());
 
             return ['success' => false, 'error' => $e->getMessage()];
         }
+    }
+
+    /**
+     * Cards per category under the grid's own filters (type, search, stock,
+     * branch) but not the category itself, so each sidebar badge is the
+     * number of cards that category would show when tapped.
+     *
+     * @return array<int, int> category id => card count
+     */
+    public function categoryCounts(array $filters = [], ?int $branchId = null): array
+    {
+        $filters['category_id'] = null;
+        $countExpression = posGroupsVariants() ? 'COUNT(DISTINCT '.self::FAMILY_KEY.')' : 'COUNT(*)';
+
+        return $this->baseQuery($filters, $branchId ?? session('branch_id'))
+            ->reorder()
+            ->selectRaw('products.main_category_id as category_id, '.$countExpression.' as cards')
+            ->groupBy('products.main_category_id')
+            ->toBase()
+            ->pluck('cards', 'category_id')
+            ->mapWithKeys(fn ($cards, $categoryId) => [(int) $categoryId => (int) $cards])
+            ->all();
     }
 
     private function baseQuery(array $filters, ?int $branchId)
