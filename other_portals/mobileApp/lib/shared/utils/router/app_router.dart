@@ -217,14 +217,16 @@ GoRouter createRouter(AuthCubit auth) {
           path: Routes.stockTransfer,
           builder: (_, __) => const TabletRailScaffold(
               activeTab: kStockTransferTab, child: StockTransferListScreen())),
-      // Before `/:id`, which would otherwise take "new" for an id. A task flow,
-      // so no rail.
+      // Before `/:id`, which would otherwise take "new" for an id. Keeps the
+      // rail and page canvas like New Stock Check.
       GoRoute(
           path: Routes.stockTransferNew,
-          builder: (_, state) => NewStockTransferScreen(
-              type: state.uri.queryParameters['type'] == TransferType.request
-                  ? TransferType.request
-                  : TransferType.send)),
+          builder: (_, state) => TabletRailScaffold(
+              activeTab: kStockTransferTab,
+              child: NewStockTransferScreen(
+                  type: state.uri.queryParameters['type'] == TransferType.request
+                      ? TransferType.request
+                      : TransferType.send))),
       GoRoute(
           path: '${Routes.stockTransfer}/:id',
           redirect: (_, state) =>
