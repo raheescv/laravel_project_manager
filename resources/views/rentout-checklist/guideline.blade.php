@@ -33,17 +33,40 @@
         }
 
         /* An A4 sheet on the desk, type scaled up for reading. */
+        /* Proportioned like the A4 page: side margins are 14mm of 210mm, and the
+           header/footer artwork runs edge to edge, exactly as in the PDF. */
         .gd-sheet {
+            container-type: inline-size;
+            overflow: hidden;
             background: #fff;
             max-width: 980px;
             margin: 0 auto;
-            padding: 28px 36px;
+            padding: 0 0 28px;
             border-radius: 12px;
             box-shadow: 0 10px 25px rgba(0, 0, 0, .06);
         }
 
         .gd-sheet .gd-doc {
             zoom: 1.3;
+        }
+
+        @media screen {
+            .gd-sheet .gd-page {
+                padding: 0 6.6667cqw;
+            }
+
+            /* Back out the side margins: 14 / (210 - 2 × 14) of the text width. */
+            .gd-sheet .gd-doc .gd-art {
+                width: 115.3846%;
+                max-width: none;
+                margin-left: -7.6923%;
+                margin-right: -7.6923%;
+            }
+
+            /* The header artwork starts at the top edge; anything else gets the page's top margin. */
+            .gd-sheet .gd-doc > :first-child:not(.gd-art) {
+                margin-top: 28px;
+            }
         }
 
         .gd-doc .gd-sign .slot img.sign-img {
@@ -58,7 +81,7 @@
             }
 
             .gd-sheet {
-                padding: 14px;
+                padding: 0 0 14px;
             }
 
             .gd-sheet .gd-doc {
@@ -248,7 +271,9 @@
     </div>
 
     <div class="gd-sheet">
-        @include('print.rentout.partials.guideline-document', ['interactive' => true, 'hasPageHeader' => false])
+        <div class="gd-page">
+            @include('print.rentout.partials.guideline-document', ['interactive' => true, 'hasPageHeader' => false])
+        </div>
     </div>
 </body>
 
