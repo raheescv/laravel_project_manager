@@ -83,6 +83,7 @@ return [
             'core',
             'product_management',
             'inventory_management',
+            'kitchen_production',
             'sales',
             'reports_sales',
             'simple_purchase_management',
