@@ -65,6 +65,13 @@ const int kStudentsTab = 15;
 /// beside it — a shell destination on tablet like Stock Check.
 const int kStockTransferTab = 16;
 
+/// Send Stock and Request Stock — shell pages under Stock Transfer on tablet,
+/// so a half-built transfer survives a trip elsewhere and the rail keeps
+/// Transfers lit while one is open.
+const int kSendStockTab = 17;
+const int kRequestStockTab = 18;
+const kStockTransferChildTabs = {kSendStockTab, kRequestStockTab};
+
 /// The rail's scrolling destinations, in display order. Dashboard and Settings
 /// are not in it: the pinned logo is the way home, and Settings is pinned in
 /// the footer beside Log out.

@@ -13,6 +13,8 @@ import 'package:invo/features/admin/screens/v3/reports_screen.dart';
 import 'package:invo/features/sales/screens/v3/sales_list_screen.dart';
 import 'package:invo/features/settings/screens/v3/settings_screen.dart';
 import 'package:invo/features/stock_check/screens/v3/stock_check_list_screen.dart';
+import 'package:invo/features/stock_transfer/domain/models/stock_transfer_models.dart';
+import 'package:invo/features/stock_transfer/screens/v3/new_stock_transfer_screen.dart';
 import 'package:invo/features/stock_transfer/screens/v3/stock_transfer_list_screen.dart';
 import 'package:invo/features/sales_returns/screens/v3/sales_returns_list_screen.dart';
 import 'package:invo/features/admin/screens/v3/day_session_screen.dart';
@@ -92,6 +94,27 @@ class _HomeShellState extends State<HomeShell> {
     _goToTab(_listTab(t));
   }
 
+  /// Bumped when a Send / Request Stock page created a transfer, so the
+  /// Stock Transfer list re-reads and opens [_transferFocus] beside it.
+  int _transferRevision = 0;
+  int? _transferFocus;
+
+  /// Send / Request Stock from the list's "+". A form left half-built is
+  /// still there — the same as reaching it from the drawer.
+  void _openTransferForm(String type) =>
+      _goToTab(type == TransferType.request ? kRequestStockTab : kSendStockTab);
+
+  /// Back or saved: return to the list. Dropping the page from [_visited]
+  /// means the next visit starts with an empty form.
+  void _closeTransferForm(int tab, StockTransfer? created) {
+    _visited.remove(tab);
+    if (created != null) {
+      _transferRevision++;
+      _transferFocus = created.id;
+    }
+    _goToTab(kStockTransferTab);
+  }
+
   /// The mounted shell's tab switch, for [HomeShell.selectTab].
   static ValueChanged<int>? _live;
 
@@ -160,8 +183,14 @@ class _HomeShellState extends State<HomeShell> {
               _visited.contains(kStudentsTab)
           ? const StudentsScreen()
           : const SizedBox.shrink(),
-      // [kStockTransferTab]
-      extra(kStockTransferTab, PermissionSlug.transferView, () => const StockTransferListScreen()),
+      // [kStockTransferTab], then [kSendStockTab] and [kRequestStockTab].
+      extra(kStockTransferTab, PermissionSlug.transferView,
+          () => StockTransferListScreen(onNew: _openTransferForm, revision: _transferRevision, focusId: _transferFocus)),
+      for (final tab in [kSendStockTab, kRequestStockTab])
+        extra(tab, PermissionSlug.transferCreate,
+            () => NewStockTransferScreen(
+                type: tab == kRequestStockTab ? TransferType.request : TransferType.send,
+                onClose: (created) => _closeTransferForm(tab, created))),
     ];
   }
 
@@ -197,7 +226,9 @@ class _HomeShellState extends State<HomeShell> {
       });
 
   /// The tab the rail and bottom nav light up: a catalog page counts as Settings.
-  int _highlight(int index) => kSettingsChildTabs.contains(index) ? 3 : index;
+  int _highlight(int index) => kSettingsChildTabs.contains(index)
+      ? 3
+      : (kStockTransferChildTabs.contains(index) ? kStockTransferTab : index);
 
   /// Shared by the phone and tablet scaffolds — the frosted drawer that holds
   /// every module link (tab items switch the shell, the rest push routes).

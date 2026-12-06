@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
 import 'package:invo/features/auth/logic/auth_cubit/auth_cubit.dart';
+import 'package:invo/features/stock_transfer/domain/models/stock_transfer_models.dart';
 import 'package:invo/shared/domain/helpers/responsive.dart';
 import 'package:invo/shared/utils/router/routes.dart';
 import 'package:invo/shared/widgets/astra_side_rail.dart';
@@ -140,6 +141,25 @@ class AstraDrawer extends StatelessWidget {
                             onTap: () => context.isTablet
                                 ? _toTab(context, kStockTransferTab)
                                 : _toRoute(context, Routes.stockTransfer)),
+                      if (auth.hasPermission(PermissionSlug.transferView) &&
+                          auth.hasPermission(PermissionSlug.transferCreate)) ...[
+                        _item(context, p,
+                            icon: Icons.north_east_rounded,
+                            label: 'Send Stock',
+                            subtitle: 'Move stock to another branch',
+                            active: context.isTablet && activeTab == kSendStockTab,
+                            onTap: () => context.isTablet
+                                ? _toTab(context, kSendStockTab)
+                                : _toRoute(context, Routes.stockTransferNewOf(TransferType.send))),
+                        _item(context, p,
+                            icon: Icons.move_to_inbox_outlined,
+                            label: 'Request Stock',
+                            subtitle: 'Ask another branch for stock',
+                            active: context.isTablet && activeTab == kRequestStockTab,
+                            onTap: () => context.isTablet
+                                ? _toTab(context, kRequestStockTab)
+                                : _toRoute(context, Routes.stockTransferNewOf(TransferType.request))),
+                      ],
                       if (auth.hasPermission(PermissionSlug.tokenIssue)) ...[
                         _section(p, 'QUEUE'),
                         _item(context, p,

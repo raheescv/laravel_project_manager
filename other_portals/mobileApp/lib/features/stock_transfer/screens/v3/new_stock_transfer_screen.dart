@@ -27,20 +27,26 @@ import '../../widgets/v3/transfer_widgets.dart';
 /// request picks from the other branch's stock and may ask for more — the
 /// supplier approves what it can spare. Pops the created [StockTransfer].
 class NewStockTransferScreen extends StatelessWidget {
-  const NewStockTransferScreen({super.key, required this.type});
+  const NewStockTransferScreen({super.key, required this.type, this.onClose});
 
   final String type;
+
+  /// Set when the screen is a tablet shell destination rather than a pushed
+  /// route: back and a successful save call it (with the created transfer, or
+  /// null) instead of popping.
+  final ValueChanged<StockTransfer?>? onClose;
 
   @override
   Widget build(BuildContext context) => BlocProvider(
         create: (_) => TransferDraftCubit(capToStock: type != TransferType.request),
-        child: _NewTransferView(isRequest: type == TransferType.request),
+        child: _NewTransferView(isRequest: type == TransferType.request, onClose: onClose),
       );
 }
 
 class _NewTransferView extends StatefulWidget {
-  const _NewTransferView({required this.isRequest});
+  const _NewTransferView({required this.isRequest, this.onClose});
   final bool isRequest;
+  final ValueChanged<StockTransfer?>? onClose;
 
   @override
   State<_NewTransferView> createState() => _NewTransferViewState();
@@ -193,6 +199,17 @@ class _NewTransferViewState extends State<_NewTransferView> {
     );
   }
 
+  /// Back out (null) or hand back the created transfer — to the shell when
+  /// embedded, otherwise by popping the route.
+  void _close(StockTransfer? created) {
+    final onClose = widget.onClose;
+    if (onClose != null) {
+      onClose(created);
+    } else {
+      context.pop(created);
+    }
+  }
+
   Future<void> _submit() async {
     final d = _draft.state;
     if (d.otherBranch == null) {
@@ -222,7 +239,7 @@ class _NewTransferViewState extends State<_NewTransferView> {
           ? 'Stock transferred to ${created.toBranch.name}'
           : 'Request sent — waiting on ${created.waitingOnBranchName ?? d.otherBranch!.name}',
     );
-    context.pop(created);
+    _close(created);
   }
 
   String get _title => _isRequest ? 'Request Stock' : 'Send Stock';
@@ -266,7 +283,7 @@ class _NewTransferViewState extends State<_NewTransferView> {
               SafeArea(
                 bottom: false,
                 child: TabletPageHead(
-                  leading: TabletIconButton(icon: Icons.chevron_left, tooltip: 'Back', onTap: () => context.pop()),
+                  leading: TabletIconButton(icon: Icons.chevron_left, tooltip: 'Back', onTap: () => _close(null)),
                   title: _title,
                   subtitle: _subtitle,
                 ),
@@ -275,7 +292,7 @@ class _NewTransferViewState extends State<_NewTransferView> {
               EmeraldHeader(
                 title: _title,
                 subtitle: _subtitle,
-                leading: HeaderIconButton(icon: Icons.arrow_back_ios_new, onTap: () => context.pop()),
+                leading: HeaderIconButton(icon: Icons.arrow_back_ios_new, onTap: () => _close(null)),
                 trailing: HeaderIconButton(icon: Icons.qr_code_scanner_rounded, gold: true, onTap: _scan),
               ),
             Expanded(child: _metaError != null ? _metaFailed() : (tablet ? _tablet() : _phone())),

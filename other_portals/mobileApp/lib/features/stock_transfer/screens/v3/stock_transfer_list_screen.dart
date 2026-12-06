@@ -24,7 +24,16 @@ import 'stock_transfer_detail_screen.dart';
 /// phone a transfer opens as its own page; on a tablet it opens beside the list.
 /// The working branch is app-wide (BranchCubit) — switching it reloads.
 class StockTransferListScreen extends StatefulWidget {
-  const StockTransferListScreen({super.key});
+  const StockTransferListScreen({super.key, this.onNew, this.revision = 0, this.focusId});
+
+  /// Set inside the tablet shell: opens Send / Request Stock in place (with the
+  /// picked [TransferType]) instead of pushing a route.
+  final ValueChanged<String>? onNew;
+
+  /// Bumped by the shell when a Send / Request Stock form closed, so the list
+  /// re-reads; [focusId] is the transfer it just created, opened beside it.
+  final int revision;
+  final int? focusId;
 
   @override
   State<StockTransferListScreen> createState() => _StockTransferListScreenState();
@@ -70,6 +79,14 @@ class _StockTransferListScreenState extends State<StockTransferListScreen> {
       setState(() => _selectedId = null);
       _refresh();
     });
+  }
+
+  @override
+  void didUpdateWidget(covariant StockTransferListScreen old) {
+    super.didUpdateWidget(old);
+    if (old.revision == widget.revision) return;
+    if (widget.focusId != null) _selectedId = widget.focusId;
+    unawaited(_refresh());
   }
 
   @override
@@ -164,6 +181,11 @@ class _StockTransferListScreenState extends State<StockTransferListScreen> {
   Future<void> _openNew() async {
     final type = await pickTransferKind(context);
     if (type == null || !mounted) return;
+    final onNew = widget.onNew;
+    if (onNew != null) {
+      onNew(type);
+      return;
+    }
     final created = await context.push<StockTransfer>(Routes.stockTransferNewOf(type));
     if (!mounted) return;
     unawaited(_refresh());
