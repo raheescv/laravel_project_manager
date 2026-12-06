@@ -26,7 +26,7 @@ Route::middleware('auth')->group(function (): void {
             Route::get('payment-voucher/{id}', 'rentOutPaymentVoucher')->name('payment-voucher');
             Route::get('security-receipt/{id}', 'rentOutSecurityReceipt')->whereNumber('id')->name('security-receipt');
             Route::get('checklist/{id}', 'rentOutChecklist')->name('checklist')->can('rent out checklist.print');
-            Route::get('guideline/{id}/{document}', 'rentOutGuideline')->whereNumber('id')->whereIn('document', array_column(HandoverGuideline::cases(), 'value'))->name('guideline')->can('rent out checklist.print');
+            Route::get('guideline/{id}/{document}', 'rentOutGuideline')->whereNumber('id')->whereIn('document', HandoverGuideline::routeValues())->name('guideline')->can('rent out checklist.print');
             Route::get('commission/{kind}/{id}', 'rentOutCommissionDocument')->whereIn('kind', ['invoice', 'voucher'])->whereNumber('id')->name('commission')->can('rent out commission.view');
         });
         Route::name('project_contract::')->prefix('project-contract')->group(function (): void {

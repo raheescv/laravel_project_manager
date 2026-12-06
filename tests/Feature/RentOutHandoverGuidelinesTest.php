@@ -22,7 +22,7 @@ use Spatie\Permission\Models\Permission;
 use Tests\Support\PosWorld;
 
 /**
- * The fixed hand-over documents (Building Rules, Owner Guidelines): worded once in
+ * The fixed hand-over documents (Building Rules, Key Handover Form): worded once in
  * Settings, opened from a sale's Checklist tab and signed by the owner at the end.
  * A signature freezes the wording it was given against.
  */
@@ -102,7 +102,7 @@ it('ships the building rules sample as 22 points in seven sections', function ()
         ->and($print['cover']['owner_name'])->toStartWith('Leena Varghese')
         ->and($print['cover']['id_no'])->toBe('28435612345');
 
-    expect(RentOutHandoverGuidelines::hasSample(HandoverGuideline::OwnerGuidelines))->toBeTrue();
+    expect(RentOutHandoverGuidelines::hasSample(HandoverGuideline::KeyHandoverForm))->toBeTrue();
 });
 
 it('lets the owner sign and keeps the signed wording when settings change later', function (): void {
@@ -143,9 +143,9 @@ it('clears the owner signature so the document can be signed again', function ()
 });
 
 it('refuses to sign a document that is not set up', function (): void {
-    RentOutHandoverGuidelines::save(HandoverGuideline::OwnerGuidelines, []);
+    RentOutHandoverGuidelines::save(HandoverGuideline::KeyHandoverForm, []);
 
-    Livewire::test(Sign::class, ['rentOutId' => $this->sale->id, 'document' => 'owner_guidelines'])
+    Livewire::test(Sign::class, ['rentOutId' => $this->sale->id, 'document' => 'key_handover_form'])
         ->set('signature', GUIDELINE_PNG)
         ->call('save')
         ->assertHasErrors('signature');
@@ -211,15 +211,15 @@ it('puts a button per document on a sale checklist tab', function (): void {
     Livewire::test(ChecklistTab::class, ['rentOutId' => $this->sale->id])
         ->assertSee('Building Rules')
         ->assertSee(route('property::rent_out::guideline::sign', [$this->sale->id, 'building_rules']))
-        ->assertSee('Owner Guidelines')
-        ->assertSee(route('property::rent_out::guideline::sign', [$this->sale->id, 'owner_guidelines']));
+        ->assertSee('Key Handover Form')
+        ->assertSee(route('property::rent_out::guideline::sign', [$this->sale->id, 'key_handover_form']));
 
     // A document emptied in Settings is withdrawn: its button stays, greyed out.
-    RentOutHandoverGuidelines::save(HandoverGuideline::OwnerGuidelines, []);
+    RentOutHandoverGuidelines::save(HandoverGuideline::KeyHandoverForm, []);
 
     Livewire::test(ChecklistTab::class, ['rentOutId' => $this->sale->id])
-        ->assertSee('Owner Guidelines')
-        ->assertDontSee(route('property::rent_out::guideline::sign', [$this->sale->id, 'owner_guidelines']));
+        ->assertSee('Key Handover Form')
+        ->assertDontSee(route('property::rent_out::guideline::sign', [$this->sale->id, 'key_handover_form']));
 });
 
 it('loads the sample, uploads artwork and saves from settings', function (): void {
@@ -238,12 +238,12 @@ it('loads the sample, uploads artwork and saves from settings', function (): voi
     expect(RentOutHandoverGuidelines::imageHeightMm($stored['header_image']))->toBe(51.7);
 });
 
-it('reorders, highlights and lists key cards on the owner guidelines separately', function (): void {
+it('reorders, highlights and lists key cards on the key handover form separately', function (): void {
     $component = Livewire::test(RentOutGuidelines::class)
-        ->call('switchDocument', 'owner_guidelines')
+        ->call('switchDocument', 'key_handover_form')
         ->assertSee('Key cards')
         ->assertSee('Highlight')
-        ->assertDontSee('Header artwork');
+        ->assertSee('Header artwork');
 
     expect($component->get('form')['clauses'])->toHaveCount(5);
 
@@ -258,7 +258,7 @@ it('reorders, highlights and lists key cards on the owner guidelines separately'
         ->call('save')
         ->assertHasNoErrors();
 
-    $stored = RentOutHandoverGuidelines::stored(HandoverGuideline::OwnerGuidelines);
+    $stored = RentOutHandoverGuidelines::stored(HandoverGuideline::KeyHandoverForm);
     expect(array_column($stored['clauses'], 'title_en'))->toBe(['Receipt of keys', 'Security and authorized use', 'Loss and replacement', 'Closing', 'Building rules and soft handover'])
         ->and($stored['clauses'][3]['highlight'])->toBeTrue()
         ->and(array_column($stored['items'], 'item_en'))->toBe(['Apartment key card', 'Parking remote'])
@@ -296,11 +296,11 @@ it('is edited from a section of Rent Out Settings', function (): void {
 });
 
 it('takes the handover representative and the owner signatures on the key form', function (): void {
-    Livewire::test(Sign::class, ['rentOutId' => $this->sale->id, 'document' => 'owner_guidelines', 'role' => 'representative'])
+    Livewire::test(Sign::class, ['rentOutId' => $this->sale->id, 'document' => 'key_handover_form', 'role' => 'representative'])
         ->set('signature', GUIDELINE_PNG)
         ->call('save')
         ->assertHasNoErrors();
-    Livewire::test(Sign::class, ['rentOutId' => $this->sale->id, 'document' => 'owner_guidelines', 'role' => 'owner'])
+    Livewire::test(Sign::class, ['rentOutId' => $this->sale->id, 'document' => 'key_handover_form', 'role' => 'owner'])
         ->set('signature', GUIDELINE_PNG)
         ->call('save')
         ->assertHasNoErrors();
@@ -310,7 +310,7 @@ it('takes the handover representative and the owner signatures on the key form',
         ->and($signatures['representative']->signer_name)->toBe($this->user->name)
         ->and($signatures['owner']->signer_name)->toStartWith('Leena Varghese');
 
-    $print = RentOutHandoverGuidelines::forPrint($this->sale->fresh(), HandoverGuideline::OwnerGuidelines);
+    $print = RentOutHandoverGuidelines::forPrint($this->sale->fresh(), HandoverGuideline::KeyHandoverForm);
     expect($print['signatures']['representative']?->id)->toBe($signatures['representative']->id)
         ->and($print['signature']?->id)->toBe($signatures['owner']->id);
 });
@@ -338,12 +338,12 @@ it('records the key cards on the booking and freezes them when the owner signs',
 
     expect($this->sale->fresh()->key_handover['items'][0])->toMatchArray(['qty' => '2', 'reference' => 'AC-1506-01, AC-1506-02']);
 
-    Livewire::test(Sign::class, ['rentOutId' => $this->sale->id, 'document' => 'owner_guidelines'])
+    Livewire::test(Sign::class, ['rentOutId' => $this->sale->id, 'document' => 'key_handover_form'])
         ->set('signature', GUIDELINE_PNG)
         ->call('save');
     RentOutHandoverGuidelines::saveKeyItems($this->sale->fresh(), [['item_en' => 'Changed later', 'qty' => '9']]);
 
-    $print = RentOutHandoverGuidelines::forPrint($this->sale->fresh(), HandoverGuideline::OwnerGuidelines);
+    $print = RentOutHandoverGuidelines::forPrint($this->sale->fresh(), HandoverGuideline::KeyHandoverForm);
     expect($print['cover']['key_items'][0]['reference'])->toBe('AC-1506-01, AC-1506-02');
 });
 
@@ -359,12 +359,12 @@ it('rejects a negative key card quantity', function (): void {
 it('renders the key handover form with property details, key cards and both signatures', function (): void {
     $this->sale->property->update(['kahramaa' => 'KM-77881', 'btu_number' => 'BTU-4410']);
     RentOutHandoverGuidelines::saveKeyItems($this->sale, [['item_en' => 'Apartment key card', 'item_ar' => 'بطاقة دخول الوحدة', 'qty' => '2', 'reference' => 'AC-1506']]);
-    Livewire::test(Sign::class, ['rentOutId' => $this->sale->id, 'document' => 'owner_guidelines', 'role' => 'representative'])
+    Livewire::test(Sign::class, ['rentOutId' => $this->sale->id, 'document' => 'key_handover_form', 'role' => 'representative'])
         ->set('signature', GUIDELINE_PNG)
         ->call('save');
 
     $sale = $this->sale->fresh(['account', 'property', 'building', 'group', 'type', 'guidelineSignatures']);
-    $print = RentOutHandoverGuidelines::forPrint($sale, HandoverGuideline::OwnerGuidelines);
+    $print = RentOutHandoverGuidelines::forPrint($sale, HandoverGuideline::KeyHandoverForm);
     $html = view('print.rentout.guideline', [
         ...$print,
         'interactive' => false,
@@ -393,10 +393,35 @@ it('renders the key handover form with property details, key cards and both sign
 });
 
 it('opens the key form sign page with the key cards table and two pads', function (): void {
-    $this->get($this->world->url(route('property::rent_out::guideline::sign', [$this->sale->id, 'owner_guidelines'], false)))
+    $this->get($this->world->url(route('property::rent_out::guideline::sign', [$this->sale->id, 'key_handover_form'], false)))
         ->assertSuccessful()
         ->assertSee('Key Handover Form')
         ->assertSee('Save key cards')
         ->assertSee('Handover representative signs in the box')
         ->assertSee('Owner / Recipient signs in the box');
+});
+
+it('gives the key handover form its own header and footer artwork', function (): void {
+    $keyForm = RentOutHandoverGuidelines::stored(HandoverGuideline::KeyHandoverForm);
+    $rules = RentOutHandoverGuidelines::stored(HandoverGuideline::BuildingRules);
+
+    expect(HandoverGuideline::KeyHandoverForm->label())->toBe('Key Handover Form')
+        ->and(HandoverGuideline::KeyHandoverForm->value)->toBe('key_handover_form')
+        ->and($keyForm['header_image'])->toBe('rent_out_guidelines/sample/key-handover-header.png')
+        ->and($keyForm['footer_image'])->toBe('rent_out_guidelines/sample/key-handover-footer.png')
+        ->and($keyForm['header_image'])->not->toBe($rules['header_image']);
+    Storage::disk('public')->assertExists([$keyForm['header_image'], $keyForm['footer_image']]);
+
+    $this->get($this->world->url(route('property::rent_out::guideline::sign', [$this->sale->id, 'key_handover_form'], false)))
+        ->assertSuccessful()
+        ->assertSee('key-handover-header.png')
+        ->assertSee('key-handover-footer.png')
+        ->assertDontSee('<table class="kf-band">', false);
+});
+
+it('redirects old owner_guidelines links to the key handover form', function (): void {
+    $this->get($this->world->url(route('property::rent_out::guideline::sign', [$this->sale->id, 'owner_guidelines'], false)))
+        ->assertRedirect(route('property::rent_out::guideline::sign', [$this->sale->id, 'key_handover_form']));
+    $this->get($this->world->url(route('print::rentout::guideline', [$this->sale->id, 'owner_guidelines'], false)))
+        ->assertRedirect(route('print::rentout::guideline', [$this->sale->id, 'key_handover_form']));
 });

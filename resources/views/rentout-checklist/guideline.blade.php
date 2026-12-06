@@ -79,9 +79,6 @@
             .gd-doc .gd-ack,
             .gd-doc .gd-ack tbody,
             .gd-doc .gd-ack tr,
-            .gd-doc .gd-sign,
-            .gd-doc .gd-sign tbody,
-            .gd-doc .gd-sign tr,
             .gd-doc .gd-foot,
             .gd-doc .gd-foot tbody,
             .gd-doc .gd-foot tr {
@@ -89,8 +86,7 @@
             }
 
             .gd-doc .gd-en,
-            .gd-doc .gd-ar,
-            .gd-doc .gd-sign .box {
+            .gd-doc .gd-ar {
                 display: block;
                 width: 100% !important;
                 padding: 0;
@@ -123,11 +119,14 @@
                 padding-bottom: 12px;
             }
 
-            .gd-doc .gd-sign .gap {
-                display: none;
+            /* Signature then date, one under the other. */
+            .gd-doc .gd-sign {
+                grid-template-columns: 100%;
+                grid-template-rows: none;
+                grid-auto-flow: row;
             }
 
-            .gd-doc .gd-sign .box + .gap + .box {
+            .gd-doc .gd-sign .slot.is-date {
                 margin-top: 16px;
             }
 

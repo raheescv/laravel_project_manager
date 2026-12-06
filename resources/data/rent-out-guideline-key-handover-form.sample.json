@@ -1,11 +1,11 @@
 {
-    "_comment": "The Owner Guidelines sheet — laid out as the Key Handover Form. A tenant that has never saved Settings → Rent Out Settings → Handover Guidelines → Owner Guidelines prints and signs this as-is; once it saves that screen, its own copy wins. The subtitle lines fill the letterhead band (the last line is set small); items are the key cards listed by default on every booking; a highlighted clause is tinted; **text** prints bold.",
+    "_comment": "The Key Handover Form sheet. A tenant that has never saved Settings → Rent Out Settings → Handover Guidelines → Key Handover Form prints and signs this as-is; once it saves that screen, its own copy wins. The header/footer artwork repeats on every PDF page; without header artwork the subtitle lines fill a gold letterhead band (the last line is set small); items are the key cards listed by default on every booking; a highlighted clause is tinted; **text** prints bold.",
     "title_en": "Key Handover Form",
     "title_ar": "نموذج تسليم واستلام المفاتيح",
     "subtitle_en": "BIN AL SHEIKH\nMARINA RESIDENCES\nLUSAIL · QATAR",
     "subtitle_ar": "بن الشيخ مارينا ريزيدنسز\nلوسيل · قطر",
-    "header_image": "",
-    "footer_image": "",
+    "header_image": "key-handover-header.png",
+    "footer_image": "key-handover-footer.png",
     "clauses": [
         {
             "section_en": "Terms and acknowledgment",

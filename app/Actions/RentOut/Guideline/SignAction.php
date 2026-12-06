@@ -29,7 +29,7 @@ class SignAction
 
             $content = RentOutHandoverGuidelines::stored($document);
             if ($content['clauses'] === []) {
-                throw new \RuntimeException($document->label().' have not been set up yet — add them in Settings → Rent Out Settings → Handover Guidelines.');
+                throw new \RuntimeException($document->label().' is not set up yet — add its points in Settings → Rent Out Settings → Handover Guidelines.');
             }
 
             if (! in_array($role, $document->signatories(), true)) {

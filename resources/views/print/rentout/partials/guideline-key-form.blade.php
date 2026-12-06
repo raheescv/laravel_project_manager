@@ -1,4 +1,4 @@
-{{-- Owner Guidelines layout: the Key Handover Form — owner & unit, property
+{{-- Key Handover Form layout — owner & unit, property
      details, the key cards handed over, the terms and two signatures. Included by
      guideline-document, which documents the variables. --}}
 @php
@@ -8,6 +8,7 @@
     $bandEn = array_values(array_filter(explode("\n", $content['subtitle_en']), 'strlen'));
     $bandAr = array_values(array_filter(explode("\n", $content['subtitle_ar']), 'strlen'));
     $ownerSigned = (bool) ($signatures['owner'] ?? null);
+    $hasHeaderArt = $content['header_image'] !== '';
     $keyItems = $cover['key_items'] ?? [];
     $termsTitleEn = $sections[0]['title_en'] ?? '' ?: 'Terms and acknowledgment';
     $termsTitleAr = $sections[0]['title_ar'] ?? '' ?: 'الشروط والإقرار';
@@ -32,8 +33,11 @@
     $bar = fn (string $no, string $en, string $ar) => '<table class="kf-bar"><tr><td>' . $no . ' | ' . e($en) . '</td><td class="ar">' . e($ar) . ' | ' . $no . '</td></tr></table>';
 @endphp
 <div class="gd-doc kf">
-    {{-- Letterhead band: the company logo and the subtitle lines --}}
-    @if ($bandEn || $bandAr || $companyLogo)
+    {{-- Header artwork carries the title; in the PDF Chrome repeats it on every page
+         ($headerImage is null there). Without artwork: the gold letterhead band and a title row. --}}
+    @if ($headerImage)
+        <img class="gd-art" src="{{ $headerImage }}" alt="{{ $content['title_en'] ?: $document->label() }}" style="margin-bottom: 10px;">
+    @elseif (! $hasHeaderArt && ($bandEn || $bandAr || $companyLogo))
         <table class="kf-band">
             <tr>
                 @if ($companyLogo)
@@ -53,12 +57,14 @@
         </table>
     @endif
 
-    <table class="kf-title">
-        <tr>
-            <td>{{ $content['title_en'] ?: 'Key Handover Form' }}</td>
-            <td class="ar">{{ $content['title_ar'] }}</td>
-        </tr>
-    </table>
+    @unless ($hasHeaderArt)
+        <table class="kf-title">
+            <tr>
+                <td>{{ $content['title_en'] ?: $document->label() }}</td>
+                <td class="ar">{{ $content['title_ar'] }}</td>
+            </tr>
+        </table>
+    @endunless
 
     {{-- 01 Owner & unit --}}
     {!! $bar('01', 'Owner & unit information', 'بيانات المالك والوحدة') !!}
@@ -174,7 +180,9 @@
         </table>
     </div>
 
-    @if (! $hasPageHeader && ($content['footnote_en'] !== '' || $content['footnote_ar'] !== ''))
+    @if ($footerImage)
+        <img class="gd-art" src="{{ $footerImage }}" alt="footer" style="margin-top: 18px;">
+    @elseif (! $hasPageHeader && ($content['footnote_en'] !== '' || $content['footnote_ar'] !== ''))
         <table class="kf-foot">
             <tr>
                 <td>{{ $content['footnote_en'] }}</td>

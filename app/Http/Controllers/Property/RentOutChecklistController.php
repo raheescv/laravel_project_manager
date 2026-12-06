@@ -31,13 +31,17 @@ class RentOutChecklistController extends Controller
     /** A hand-over guideline document on screen, signed by the owner at its end. */
     public function guideline(int $id, string $document)
     {
+        if ($document === HandoverGuideline::LEGACY_KEY_HANDOVER_FORM) {
+            return redirect()->route('property::rent_out::guideline::sign', [$id, HandoverGuideline::KeyHandoverForm->value], 301);
+        }
+
         $guideline = HandoverGuideline::from($document);
         $rentOut = RentOut::with(['account', 'property', 'building', 'group', 'type', 'guidelineSignatures'])->findOrFail($id);
         abort_unless(RentOutHandoverGuidelines::appliesTo($rentOut), 404);
 
         $print = RentOutHandoverGuidelines::forPrint($rentOut, $guideline);
         if ($print['content']['clauses'] === []) {
-            return redirect()->back()->with('error', $guideline->label().' have not been set up yet — add them in Settings → Rent Out Settings → Handover Guidelines.');
+            return redirect()->back()->with('error', $guideline->label().' is not set up yet — add its points in Settings → Rent Out Settings → Handover Guidelines.');
         }
 
         return view('rentout-checklist.guideline', [

@@ -9,7 +9,7 @@ use App\Support\RentOutHandoverGuidelines;
 use App\Traits\UsesBrowsershot;
 
 /**
- * Render a hand-over guideline document (Building Rules, Owner Guidelines) for
+ * Render a hand-over guideline document (Building Rules, Key Handover Form) for
  * one booking as an A4 PDF. A read-only Generate* action: returns the PDF bytes
  * and lets a rendering failure throw.
  *
@@ -69,8 +69,10 @@ class GeneratePdfAction
     }
 
     /**
-     * The Key Handover Form carries its letterhead in the page itself and prints
-     * the footnote (company | record) with the page number at the foot of every page.
+     * The Key Handover Form has its own header/footer artwork, repeated on every
+     * page like the booklet's, with the owner's signature as the initials in the
+     * footer. Without artwork it prints its gold letterhead band in the page and
+     * the footnote (company | record) with the page number at the foot.
      *
      * @param  array<string, mixed>  $print
      * @param  array<string, ?string>  $signatureSrcs
@@ -78,6 +80,11 @@ class GeneratePdfAction
     private function keyFormPdf(array $print, array $signatureSrcs): string
     {
         $content = $print['content'];
+        $headerImage = RentOutHandoverGuidelines::imageDataUri($content['header_image']);
+        $footerImage = RentOutHandoverGuidelines::imageDataUri($content['footer_image']);
+        $headerMm = $headerImage ? RentOutHandoverGuidelines::imageHeightMm($content['header_image']) : null;
+        $footerMm = $footerImage ? RentOutHandoverGuidelines::imageHeightMm($content['footer_image']) : null;
+        $ownerSignature = $signatureSrcs['owner'] ?? null;
 
         $html = view('print.rentout.guideline', [
             ...$print,
@@ -86,26 +93,30 @@ class GeneratePdfAction
             'footerImage' => null,
             'hasPageHeader' => true,
             'companyLogo' => CompanyLogoResolver::dataUri(),
-            'signatureSrc' => $signatureSrcs['owner'] ?? null,
+            'signatureSrc' => $ownerSignature,
             'signatureSrcs' => $signatureSrcs,
         ])->render();
 
-        $footer = '<div style="width:100%;box-sizing:border-box;padding:0 '.self::SIDE_MARGIN_MM.'mm;-webkit-print-color-adjust:exact;">'
+        return $this->makeBrowsershot($html)
+            ->format('A4')
+            ->margins($headerMm ? $headerMm + 4 : 12, self::SIDE_MARGIN_MM, $footerMm ? $footerMm + 2 : 18, self::SIDE_MARGIN_MM)
+            ->showBackground()
+            ->showBrowserHeaderAndFooter()
+            ->headerHtml($headerImage ? $this->imageBand($headerImage) : '<div></div>')
+            ->footerHtml($footerImage ? $this->footerHtml($footerImage, $ownerSignature) : $this->footnoteFooter($content))
+            ->pdf();
+    }
+
+    /** @param  array<string, mixed>  $content */
+    private function footnoteFooter(array $content): string
+    {
+        return '<div style="width:100%;box-sizing:border-box;padding:0 '.self::SIDE_MARGIN_MM.'mm;-webkit-print-color-adjust:exact;">'
             .'<div style="display:flex;justify-content:space-between;align-items:center;gap:12px;padding-top:4px;border-top:1px solid #7a6a2f;'
             .'font-family:Arial,sans-serif;font-size:8px;color:#555;">'
             .'<span>'.e($content['footnote_en']).'</span>'
             .'<span><span class="pageNumber"></span> / <span class="totalPages"></span></span>'
             .'<span dir="rtl">'.e($content['footnote_ar']).'</span>'
             .'</div></div>';
-
-        return $this->makeBrowsershot($html)
-            ->format('A4')
-            ->margins(12, self::SIDE_MARGIN_MM, 18, self::SIDE_MARGIN_MM)
-            ->showBackground()
-            ->showBrowserHeaderAndFooter()
-            ->headerHtml('<div></div>')
-            ->footerHtml($footer)
-            ->pdf();
     }
 
     /** Chrome renders header/footer templates on their own, so everything is inline. */

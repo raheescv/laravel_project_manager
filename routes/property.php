@@ -132,9 +132,9 @@ Route::middleware('auth')->group(function (): void {
             Route::get('print/{id}', 'print')->name('print')->can('rent out checklist.print');
         });
 
-        // RentOut - Hand-over guideline documents (Building Rules, Owner Guidelines): view + owner signs
+        // RentOut - Hand-over guideline documents (Building Rules, Key Handover Form): view + owner signs
         Route::name('rent_out::guideline::')->prefix('rent-out/guideline')->controller(RentOutChecklistController::class)->group(function (): void {
-            Route::get('{id}/{document}', 'guideline')->whereNumber('id')->whereIn('document', array_column(HandoverGuideline::cases(), 'value'))->name('sign')->can('rent out checklist.print');
+            Route::get('{id}/{document}', 'guideline')->whereNumber('id')->whereIn('document', HandoverGuideline::routeValues())->name('sign')->can('rent out checklist.print');
         });
 
         // Reports

@@ -62,6 +62,10 @@ class PrintController extends Controller
 
     public function rentOutGuideline(int $id, string $document)
     {
+        if ($document === HandoverGuideline::LEGACY_KEY_HANDOVER_FORM) {
+            return redirect()->route('print::rentout::guideline', [$id, HandoverGuideline::KeyHandoverForm->value], 301);
+        }
+
         $guideline = HandoverGuideline::from($document);
         $rentOut = RentOut::findOrFail($id);
         abort_unless(RentOutHandoverGuidelines::appliesTo($rentOut), 404);

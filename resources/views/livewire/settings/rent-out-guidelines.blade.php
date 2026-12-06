@@ -1,5 +1,5 @@
 {{-- Rent Out Settings → Handover Guidelines: the fixed documents an owner signs at a sale's
-     hand-over. Opened from the Building Rules / Owner Guidelines buttons on a
+     hand-over. Opened from the Building Rules / Key Handover Form buttons on a
      booking's Checklist tab; the owner signs at the end of the document. --}}
 {{-- Sits inside the Rent Out Settings form: Enter in a field must not submit that form. --}}
 <div class="rgx" x-on:keydown.enter="if ($event.target.tagName !== 'TEXTAREA') $event.preventDefault()">
@@ -121,14 +121,14 @@
                     <div class="alert alert-info d-flex align-items-center gap-2 small py-2">
                         <i class="fa fa-info-circle"></i>
                         <span>
-                            {{ $guideline->label() }} are filled in from the standard sheet and already in use on the Checklist tab.
+                            <strong>{{ $guideline->label() }}</strong> is filled in from the standard sheet and already in use on the Checklist tab.
                             Edit anything below and press <strong>Save</strong> to keep your own copy.
                         </span>
                     </div>
                 @else
                     <div class="alert alert-warning d-flex align-items-center gap-2 small py-2">
                         <i class="fa fa-exclamation-triangle"></i>
-                        <span>{{ $guideline->label() }} are not set up yet, so the button on the Checklist tab is disabled. Add the points below and press <strong>Save</strong>.</span>
+                        <span><strong>{{ $guideline->label() }}</strong> is not set up yet, so its button on the Checklist tab is disabled. Add the points below and press <strong>Save</strong>.</span>
                     </div>
                 @endif
             @endunless
@@ -156,11 +156,11 @@
                     </div>
                     @if ($guideline->isKeyForm())
                         <div class="col-12 form-text mt-1">
-                            <i class="fa fa-info-circle me-1"></i>One line each in the gold letterhead band beside the company logo; the last line prints small.
+                            <i class="fa fa-info-circle me-1"></i>Used only when there is no header artwork: one line each in the gold letterhead band beside the company logo; the last line prints small.
                         </div>
                     @endif
 
-                    @foreach ($guideline->isKeyForm() ? [] : ['header_image' => ['headerFile', 'Header artwork', 'Repeats at the top of every PDF page — a full-width banner (title, logo, ribbon).'], 'footer_image' => ['footerFile', 'Footer artwork', 'Repeats at the foot of every page. The page number prints under it on the right, and the owner\'s signature beside an "Owner initials" caption once signed.']] as $slot => [$fileProperty, $label, $hint])
+                    @foreach (['header_image' => ['headerFile', 'Header artwork', 'Repeats at the top of every PDF page — a full-width banner (title, logo, ribbon).'], 'footer_image' => ['footerFile', 'Footer artwork', 'Repeats at the foot of every page. The page number prints under it on the right, and the owner\'s signature beside an "Owner initials" caption once signed.']] as $slot => [$fileProperty, $label, $hint])
                         @php $previewUrl = $slot === 'header_image' ? $headerUrl : $footerUrl; @endphp
                         <div class="col-md-6">
                             <label class="rgx-label">{{ $label }}</label>
@@ -168,7 +168,7 @@
                                 @if ($previewUrl)
                                     <img src="{{ $previewUrl }}" alt="{{ $label }}">
                                 @else
-                                    <span class="text-body-secondary small"><i class="fa fa-picture-o me-1"></i>None — a plain title prints instead</span>
+                                    <span class="text-body-secondary small"><i class="fa fa-picture-o me-1"></i>{{ $guideline->isKeyForm() ? ($slot === 'header_image' ? 'None — the gold letterhead band and title print instead' : 'None — the footnote and page number print instead') : 'None — a plain title prints instead' }}</span>
                                 @endif
                             </div>
                             <div class="d-flex gap-2 align-items-center">
@@ -313,7 +313,7 @@
                 </div>
                 <div class="form-text">
                     @if ($guideline->isKeyForm())
-                        <i class="fa fa-info-circle me-1"></i>The acknowledgment is optional here — it prints after the points. The footnote prints at the foot of every page (company | record).
+                        <i class="fa fa-info-circle me-1"></i>The acknowledgment is optional here — it prints after the points. The footnote prints at the foot of every page (company | record) when there is no footer artwork.
                         The handover representative and the owner both sign under "05 | Signatures".
                     @else
                         <i class="fa fa-info-circle me-1"></i>The owner's digital signature and the date print under the acknowledgment.

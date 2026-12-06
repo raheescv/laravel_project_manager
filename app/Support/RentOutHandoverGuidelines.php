@@ -15,7 +15,7 @@ use Illuminate\Support\HtmlString;
 
 /**
  * The fixed hand-over documents an owner signs next to the checklist — Building
- * Rules and Owner Guidelines (App\Enums\RentOut\HandoverGuideline).
+ * Rules and the Key Handover Form (App\Enums\RentOut\HandoverGuideline).
  *
  * Unlike Handover Terms, the wording is the SAME for every booking: it is kept
  * per tenant in configurations (HandoverGuideline::configKey()) and edited in
@@ -189,7 +189,7 @@ class RentOutHandoverGuidelines
             return self::rows($stored, self::KEY_ITEM_FIELDS);
         }
 
-        $content ??= self::stored(HandoverGuideline::OwnerGuidelines);
+        $content ??= self::stored(HandoverGuideline::KeyHandoverForm);
 
         return array_map(fn (array $item) => [...$item, 'qty' => '', 'reference' => ''], $content['items']);
     }

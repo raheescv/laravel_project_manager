@@ -1,6 +1,6 @@
 {{-- One hand-over guideline document for one booking — the same markup for the
-     PDF and the on-screen sign page. Building Rules is a booklet; Owner Guidelines
-     is the Key Handover Form (HandoverGuideline::layout()).
+     PDF and the on-screen sign page. Building Rules is a booklet, the Key Handover Form a one-unit
+     form (HandoverGuideline::layout()).
 
      Expects, from RentOutHandoverGuidelines::forPrint():
        $document, $content, $cover, $sections, $signature (the owner's), $signatures (by role)

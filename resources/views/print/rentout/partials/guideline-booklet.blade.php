@@ -85,46 +85,41 @@
     @endif
 
     {{-- The owner signs here, at the end of the document --}}
-    <table class="gd-sign">
-        <tr>
-            <td class="box">
-                <div class="slot">
-                    @if ($interactive)
-                        <div style="width: 100%;">
-                            @livewire('rent-out.guideline.sign', [
-                                'rentOutId' => $rentOut->id,
-                                'document' => $document->value,
-                                'role' => 'owner',
-                                'signatureUrl' => $signatureSrc,
-                            ], key('guideline-sign-' . $document->value . '-owner-' . $rentOut->id))
-                        </div>
-                    @elseif ($signatureSrc)
-                        <img src="{{ $signatureSrc }}" alt="signature">
-                    @endif
+    {{-- Two columns sharing three rows (box, rule, caption) so both rules sit on one line --}}
+    <div class="gd-sign">
+        <div class="slot">
+            @if ($interactive)
+                <div style="width: 100%;">
+                    @livewire('rent-out.guideline.sign', [
+                        'rentOutId' => $rentOut->id,
+                        'document' => $document->value,
+                        'role' => 'owner',
+                        'signatureUrl' => $signatureSrc,
+                    ], key('guideline-sign-' . $document->value . '-owner-' . $rentOut->id))
                 </div>
-                <div class="rule">
-                    <span>Owner signature</span>
-                    <span class="ar">توقيع المالك</span>
-                </div>
-                <div class="who">{{ $signature?->signer_name ?: ($cover['owner_name'] ?? '') }}</div>
-            </td>
-            <td class="gap"></td>
-            <td class="box">
-                <div class="slot">
-                    <span style="font-size: 11px; font-weight: 600;">{{ $signature?->signed_at?->format('d/m/Y') }}</span>
-                </div>
-                <div class="rule">
-                    <span>Date</span>
-                    <span class="ar">التاريخ</span>
-                </div>
-                <div class="muted">
-                    @if ($signature)
-                        Signed digitally {{ $signature->signed_at->format('d M Y, h:i A') }}
-                    @endif
-                </div>
-            </td>
-        </tr>
-    </table>
+            @elseif ($signatureSrc)
+                <img src="{{ $signatureSrc }}" alt="signature">
+            @endif
+        </div>
+        <div class="rule">
+            <span>Owner signature</span>
+            <span class="ar">توقيع المالك</span>
+        </div>
+        <div class="who">{{ $signature?->signer_name ?: ($cover['owner_name'] ?? '') }}</div>
+
+        <div class="slot is-date">
+            <span style="font-size: 11px; font-weight: 600;">{{ $signature?->signed_at?->format('d/m/Y') }}</span>
+        </div>
+        <div class="rule">
+            <span>Date</span>
+            <span class="ar">التاريخ</span>
+        </div>
+        <div class="muted">
+            @if ($signature)
+                Signed digitally {{ $signature->signed_at->format('d M Y, h:i A') }}
+            @endif
+        </div>
+    </div>
 
     @if ($content['footnote_en'] !== '' || $content['footnote_ar'] !== '')
         <table class="gd-foot">

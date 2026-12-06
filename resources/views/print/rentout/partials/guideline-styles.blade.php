@@ -1,4 +1,4 @@
-{{-- Styles of a hand-over guideline document (Building Rules, Owner Guidelines),
+{{-- Styles of a hand-over guideline document (Building Rules, Key Handover Form),
      shared by the PDF (print.rentout.guideline) and the sign page
      (rentout-checklist.guideline). Scoped under .gd-doc so the sign page's
      Bootstrap chrome is left alone.
@@ -259,20 +259,13 @@
 
     .gd-doc .gd-sign {
         margin-top: 16px;
+        display: grid;
+        grid-template-columns: 48% 48%;
+        grid-template-rows: auto auto auto;
+        grid-auto-flow: column;
+        column-gap: 4%;
         break-inside: avoid;
         page-break-inside: avoid;
-    }
-
-    .gd-doc .gd-sign td {
-        vertical-align: bottom;
-    }
-
-    .gd-doc .gd-sign .box {
-        width: 48%;
-    }
-
-    .gd-doc .gd-sign .gap {
-        width: 4%;
     }
 
     .gd-doc .gd-sign .slot {
@@ -325,7 +318,7 @@
         font-size: 9.6px;
     }
 
-    /* ---- Key Handover Form (Owner Guidelines) ---- */
+    /* ---- Key Handover Form ---- */
     .gd-doc.kf {
         --kf-gold: #7a6a2f;
         --kf-tint: #f6f2e6;

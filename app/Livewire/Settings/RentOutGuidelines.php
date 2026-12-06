@@ -12,7 +12,7 @@ use Livewire\WithFileUploads;
 
 /**
  * Rent Out Settings → Handover Guidelines: the wording of the fixed documents an owner
- * signs at a sale's hand-over (Building Rules, Owner Guidelines), one at a time.
+ * signs at a sale's hand-over (Building Rules, Key Handover Form), one at a time.
  *
  * Clauses are held in a map keyed by a throwaway id rather than in a list, so
  * reordering or removing one keeps every other row bound to its own inputs.

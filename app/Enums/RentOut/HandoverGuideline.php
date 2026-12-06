@@ -10,13 +10,22 @@ namespace App\Enums\RentOut;
 enum HandoverGuideline: string
 {
     case BuildingRules = 'building_rules';
-    case OwnerGuidelines = 'owner_guidelines';
+    case KeyHandoverForm = 'key_handover_form';
+
+    /** The Key Handover Form's value before it was renamed; old links to it are redirected. */
+    public const LEGACY_KEY_HANDOVER_FORM = 'owner_guidelines';
+
+    /** @return list<string> every value a document URL accepts, the legacy one included */
+    public static function routeValues(): array
+    {
+        return [...array_column(self::cases(), 'value'), self::LEGACY_KEY_HANDOVER_FORM];
+    }
 
     public function label(): string
     {
         return match ($this) {
             self::BuildingRules => 'Building Rules',
-            self::OwnerGuidelines => 'Owner Guidelines',
+            self::KeyHandoverForm => 'Key Handover Form',
         };
     }
 
@@ -25,20 +34,20 @@ enum HandoverGuideline: string
     {
         return match ($this) {
             self::BuildingRules => 'fa-building-o',
-            self::OwnerGuidelines => 'fa-book',
+            self::KeyHandoverForm => 'fa-key',
         };
     }
 
     /**
      * How the document is laid out: Building Rules is a bilingual booklet of
-     * numbered rules; Owner Guidelines is the one-unit Key Handover Form, with
+     * numbered rules; the Key Handover Form is a one-unit form, with
      * the property details, the key cards handed over and two signatures.
      */
     public function layout(): string
     {
         return match ($this) {
             self::BuildingRules => 'booklet',
-            self::OwnerGuidelines => 'key_form',
+            self::KeyHandoverForm => 'key_form',
         };
     }
 

@@ -79,7 +79,7 @@
             'title' => 'Handover Guidelines',
             'status' => $guidelinesReady->isEmpty() ? 'Not set up' : $guidelinesReady->map(fn ($document) => $document->label())->implode(' · '),
             'ok' => $guidelinesReady->isNotEmpty(),
-            'sub' => 'Building Rules and Owner Guidelines — the same for every sale. They open from the buttons on a sale\'s Checklist tab, where the owner signs digitally at the end. A signed booking keeps the wording it was signed with.',
+            'sub' => 'Building Rules and the Key Handover Form — the same for every sale. They open from the buttons on a sale\'s Checklist tab, where the owner signs digitally at the end. A signed booking keeps the wording it was signed with.',
             'fields' => [],
         ],
         'wording' => [
