@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
+import 'package:intl/intl.dart';
 import 'package:invo/features/auth/logic/auth_cubit/auth_cubit.dart';
 import 'package:invo/features/student_card/domain/models/student_card.dart';
 import 'package:invo/features/student_card/domain/models/student_profile.dart';
@@ -144,7 +145,6 @@ class _StudentDetailViewState extends State<StudentDetailView> {
 
   @override
   Widget build(BuildContext context) {
-    final p = context.astra;
     final tablet = context.isTablet;
     final hPad = tablet ? 22.0 : 16.0;
     final auth = context.watch<AuthCubit>();
@@ -166,7 +166,6 @@ class _StudentDetailViewState extends State<StudentDetailView> {
                 )
               : const Center(child: CircularProgressIndicator());
         } else {
-          final lines = state.statement?.lines.reversed.toList() ?? const <StatementLine>[];
           body = RefreshIndicator(
             onRefresh: _cubit.load,
             child: CustomScrollView(
@@ -189,40 +188,15 @@ class _StudentDetailViewState extends State<StudentDetailView> {
                       const SizedBox(height: 8),
                       _Guardians(guardians: profile.guardians),
                       const SizedBox(height: 22),
-                      _StatementHeader(state: state, onPeriod: _cubit.loadStatement),
+                      _StatementTitle(state: state, onPeriod: _cubit.loadStatement),
                       const SizedBox(height: 10),
                     ],
                   ),
                 ),
-                if (state.statementStatus == DataFetchStatus.waiting && state.statement == null)
-                  const SliverToBoxAdapter(
-                    child: Padding(padding: EdgeInsets.all(28), child: Center(child: CircularProgressIndicator(strokeWidth: 2.5))),
-                  )
-                else if (state.statementStatus == DataFetchStatus.failed)
-                  SliverToBoxAdapter(
-                    child: Padding(
-                      padding: EdgeInsets.symmetric(horizontal: hPad, vertical: 16),
-                      child: Text(state.statementError ?? 'Could not load the statement.',
-                          textAlign: TextAlign.center, style: ui(size: 12.5, weight: FontWeight.w600, color: AstraPalette.danger)),
-                    ),
-                  )
-                else if (lines.isEmpty)
-                  SliverToBoxAdapter(
-                    child: Padding(
-                      padding: EdgeInsets.symmetric(horizontal: hPad, vertical: 22),
-                      child: Text('No card activity in this period.',
-                          textAlign: TextAlign.center, style: ui(size: 12.5, weight: FontWeight.w600, color: p.textMuted)),
-                    ),
-                  )
-                else
-                  SliverPadding(
-                    padding: EdgeInsets.symmetric(horizontal: hPad),
-                    sliver: SliverList.separated(
-                      itemCount: lines.length,
-                      separatorBuilder: (_, __) => const SizedBox(height: 8),
-                      itemBuilder: (_, i) => _StatementRow(line: lines[i]),
-                    ),
-                  ),
+                SliverPadding(
+                  padding: EdgeInsets.symmetric(horizontal: hPad),
+                  sliver: _StatementLedger(state: state),
+                ),
                 const SliverToBoxAdapter(child: SizedBox(height: 32)),
               ],
             ),
@@ -426,9 +400,14 @@ class _Guardians extends StatelessWidget {
   }
 }
 
-/// "Statement", the period switch, and the period's totals.
-class _StatementHeader extends StatelessWidget {
-  const _StatementHeader({required this.state, required this.onPeriod});
+/// Hairline between ledger rows — readable on every skin (the glass
+/// hairline is white, which vanishes on a white card).
+Color _ledgerRule(BuildContext context) =>
+    context.astra.isDark ? Colors.white.withValues(alpha: 0.08) : Colors.black.withValues(alpha: 0.065);
+
+/// "Statement" with the period switch beside it.
+class _StatementTitle extends StatelessWidget {
+  const _StatementTitle({required this.state, required this.onPeriod});
 
   final StudentDetailState state;
   final ValueChanged<StatementPeriod> onPeriod;
@@ -437,57 +416,126 @@ class _StatementHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = context.astra;
     final soft = p.isDark ? Colors.white.withValues(alpha: 0.07) : Colors.black.withValues(alpha: 0.045);
-    final s = state.statement;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          children: [
-            const Expanded(child: SectionLabel('STATEMENT')),
-            if (state.statementStatus == DataFetchStatus.waiting && s != null)
-              const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2)),
+    final reloading = state.statementStatus == DataFetchStatus.waiting && state.statement != null;
+    return SectionLabel(
+      'STATEMENT',
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (reloading) ...[
+            const SizedBox(width: 12, height: 12, child: CircularProgressIndicator(strokeWidth: 1.8)),
+            const SizedBox(width: 10),
           ],
-        ),
-        const SizedBox(height: 8),
-        Container(
-          padding: const EdgeInsets.all(4),
-          decoration: BoxDecoration(color: soft, borderRadius: BorderRadius.circular(13)),
-          child: Row(
-            children: [
-              for (final period in StatementPeriod.values)
-                Expanded(
-                  child: GestureDetector(
+          Container(
+            padding: const EdgeInsets.all(3),
+            decoration: BoxDecoration(color: soft, borderRadius: BorderRadius.circular(10)),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                for (final period in StatementPeriod.values)
+                  GestureDetector(
                     onTap: () {
                       if (state.period != period) onPeriod(period);
                     },
                     child: AnimatedContainer(
                       duration: const Duration(milliseconds: 160),
-                      padding: const EdgeInsets.symmetric(vertical: 8),
-                      alignment: Alignment.center,
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                       decoration: BoxDecoration(
                         color: state.period == period ? p.cardSolid : Colors.transparent,
-                        borderRadius: BorderRadius.circular(9),
+                        borderRadius: BorderRadius.circular(8),
+                        boxShadow: state.period == period
+                            ? [BoxShadow(color: Colors.black.withValues(alpha: p.isDark ? 0.25 : 0.06), blurRadius: 4, offset: const Offset(0, 1))]
+                            : null,
                       ),
                       child: Text(period.label,
-                          style: ui(size: 12, weight: FontWeight.w700, color: state.period == period ? p.primary : p.textSecondary)),
+                          style: ui(size: 11.5, weight: FontWeight.w700, color: state.period == period ? p.primary : p.textSecondary)),
                     ),
                   ),
-                ),
-            ],
-          ),
-        ),
-        if (s != null) ...[
-          const SizedBox(height: 10),
-          Row(
-            children: [
-              Expanded(child: _Stat(label: 'Opening', value: Money.of(s.opening), color: p.ink)),
-              Expanded(child: _Stat(label: 'In', value: '+${Money.of(s.credit)}', color: AstraPalette.success)),
-              Expanded(child: _Stat(label: 'Out', value: '−${Money.of(s.debit)}', color: AstraPalette.danger)),
-              Expanded(child: _Stat(label: 'Closing', value: Money.of(s.closing), color: p.ink)),
-            ],
+              ],
+            ),
           ),
         ],
-      ],
+      ),
+    );
+  }
+}
+
+/// The statement as one ledger card: the period's totals across the top,
+/// then every line newest first, grouped under its date. Built lazily so
+/// "All" on a long-serving card stays cheap.
+class _StatementLedger extends StatelessWidget {
+  const _StatementLedger({required this.state});
+
+  final StudentDetailState state;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.astra;
+    final t = context.astraTheme;
+    final s = state.statement;
+    final lines = s?.lines.reversed.toList() ?? const <StatementLine>[];
+    final Widget? note = switch (state.statementStatus) {
+      DataFetchStatus.failed => _LedgerNote(text: state.statementError ?? 'Could not load the statement.', color: AstraPalette.danger),
+      DataFetchStatus.waiting when s == null => const Padding(
+          padding: EdgeInsets.all(24),
+          child: Center(child: SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.4))),
+        ),
+      _ when lines.isEmpty => _LedgerNote(text: 'No card activity in this period.', color: p.textMuted),
+      _ => null,
+    };
+    return DecoratedSliver(
+      decoration: BoxDecoration(
+        color: p.card,
+        borderRadius: BorderRadius.circular(t.rCard),
+        border: p.cardBorder == Colors.transparent ? null : Border.all(color: p.cardBorder),
+        boxShadow: t.cardShadow,
+      ),
+      sliver: SliverList.builder(
+        itemCount: 1 + (note != null ? 1 : lines.length),
+        itemBuilder: (context, i) {
+          if (i == 0) return _LedgerTotals(statement: state.statementStatus == DataFetchStatus.failed ? null : s);
+          if (note != null) return note;
+          final index = i - 1;
+          final line = lines[index];
+          final newDay = index == 0 || lines[index - 1].date != line.date;
+          return _StatementRow(line: line, showDate: newDay, ruleIndent: index == 0 ? null : (newDay ? 14 : 66));
+        },
+      ),
+    );
+  }
+}
+
+/// Opening · In · Out · Closing — the head of the ledger card.
+class _LedgerTotals extends StatelessWidget {
+  const _LedgerTotals({required this.statement});
+
+  final StudentStatement? statement;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.astra;
+    final r = context.astraTheme.rCard;
+    final s = statement;
+    String figure(double Function(StudentStatement) of, [String sign = '']) => s == null ? '—' : '$sign${Money.of(of(s))}';
+    Widget gap() => Container(width: 1, height: 26, margin: const EdgeInsets.symmetric(horizontal: 10), color: _ledgerRule(context));
+    return Container(
+      padding: const EdgeInsets.fromLTRB(16, 11, 16, 11),
+      decoration: BoxDecoration(
+        color: p.primary.withValues(alpha: p.isDark ? 0.10 : 0.045),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(r)),
+        border: Border(bottom: BorderSide(color: _ledgerRule(context))),
+      ),
+      child: Row(
+        children: [
+          Expanded(child: _Stat(label: 'Opening', value: figure((s) => s.opening), color: p.ink)),
+          gap(),
+          Expanded(child: _Stat(label: 'In', value: figure((s) => s.credit, '+'), color: AstraPalette.success)),
+          gap(),
+          Expanded(child: _Stat(label: 'Out', value: figure((s) => s.debit, '−'), color: AstraPalette.danger)),
+          gap(),
+          Expanded(child: _Stat(label: 'Closing', value: figure((s) => s.closing), color: p.ink)),
+        ],
+      ),
     );
   }
 }
@@ -505,8 +553,8 @@ class _Stat extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(label.toUpperCase(), style: ui(size: 9.5, weight: FontWeight.w800, color: p.textMuted, letterSpacing: 0.7)),
-        const SizedBox(height: 2),
+        Text(label.toUpperCase(), style: ui(size: 9, weight: FontWeight.w800, color: p.textMuted, letterSpacing: 0.7)),
+        const SizedBox(height: 3),
         FittedBox(
           fit: BoxFit.scaleDown,
           alignment: Alignment.centerLeft,
@@ -517,53 +565,106 @@ class _Stat extends StatelessWidget {
   }
 }
 
+class _LedgerNote extends StatelessWidget {
+  const _LedgerNote({required this.text, required this.color});
+
+  final String text;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 22),
+        child: Text(text, textAlign: TextAlign.center, style: ui(size: 12.5, weight: FontWeight.w600, color: color)),
+      );
+}
+
+/// One ledger line: the date (only on a day's first line), what happened,
+/// the amount and the balance after it.
 class _StatementRow extends StatelessWidget {
-  const _StatementRow({required this.line});
+  const _StatementRow({required this.line, required this.showDate, this.ruleIndent});
 
   final StatementLine line;
+  final bool showDate;
+
+  /// Where the rule above this line starts — full width between days,
+  /// past the date column within a day; null for the first line.
+  final double? ruleIndent;
 
   @override
   Widget build(BuildContext context) {
     final p = context.astra;
     final color = line.isIn ? AstraPalette.success : AstraPalette.danger;
-    final detail = [Dates.human(line.date), if (line.reference.isNotEmpty) line.reference].join(' · ');
-    return AstraCard(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-      child: Row(
-        children: [
-          IconChip(
-            icon: line.isIn ? Icons.south_west_rounded : Icons.north_east_rounded,
-            size: 36,
-            bg: line.isIn ? p.successTint : p.dangerTint,
-            fg: color,
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(line.type, maxLines: 1, overflow: TextOverflow.ellipsis, style: ui(size: 13.5, weight: FontWeight.w800, color: p.ink)),
-                if (line.description.isNotEmpty) ...[
-                  const SizedBox(height: 1),
-                  Text(line.description,
-                      maxLines: 1, overflow: TextOverflow.ellipsis, style: ui(size: 11.5, weight: FontWeight.w600, color: p.textSecondary)),
-                ],
-                const SizedBox(height: 1),
-                Text(detail, maxLines: 1, overflow: TextOverflow.ellipsis, style: ui(size: 11, weight: FontWeight.w600, color: p.textMuted)),
-              ],
-            ),
-          ),
-          const SizedBox(width: 10),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.end,
+    final detail = [line.description, line.reference].where((e) => e.isNotEmpty).join(' · ');
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (ruleIndent != null) Divider(height: 1, thickness: 1, indent: ruleIndent, endIndent: 14, color: _ledgerRule(context)),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(14, 9, 16, 9),
+          child: Row(
             children: [
-              Text('${line.isIn ? '+' : '−'}${Money.of(line.amount)}', style: ui(size: 14, weight: FontWeight.w800, color: color)),
-              const SizedBox(height: 2),
-              Text('Bal ${Money.of(line.balance)}', style: ui(size: 10.5, weight: FontWeight.w700, color: p.textMuted)),
+              SizedBox(width: 40, child: showDate ? _DateStamp(date: line.date) : null),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Icon(line.isIn ? Icons.south_west_rounded : Icons.north_east_rounded, size: 13, color: color),
+                        const SizedBox(width: 5),
+                        Flexible(
+                          child: Text(line.type,
+                              maxLines: 1, overflow: TextOverflow.ellipsis, style: ui(size: 13, weight: FontWeight.w800, color: p.ink)),
+                        ),
+                      ],
+                    ),
+                    if (detail.isNotEmpty) ...[
+                      const SizedBox(height: 2),
+                      Text(detail, maxLines: 1, overflow: TextOverflow.ellipsis, style: ui(size: 11.5, weight: FontWeight.w600, color: p.textMuted)),
+                    ],
+                  ],
+                ),
+              ),
+              const SizedBox(width: 10),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Text('${line.isIn ? '+' : '−'}${Money.of(line.amount)}', style: ui(size: 13.5, weight: FontWeight.w800, color: color)),
+                  const SizedBox(height: 2),
+                  Text('Bal ${Money.of(line.balance)}', style: ui(size: 10.5, weight: FontWeight.w700, color: p.textMuted)),
+                ],
+              ),
             ],
           ),
-        ],
-      ),
+        ),
+      ],
+    );
+  }
+}
+
+/// `18` over `NOV` — with the year (`NOV '25`) when it isn't this year.
+class _DateStamp extends StatelessWidget {
+  const _DateStamp({required this.date});
+
+  final String date;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.astra;
+    final d = DateTime.tryParse(date);
+    if (d == null) {
+      return Text(date, maxLines: 2, style: ui(size: 10, weight: FontWeight.w700, color: p.textMuted));
+    }
+    final month = DateFormat('MMM').format(d).toUpperCase();
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text('${d.day}', style: ui(size: 17, weight: FontWeight.w800, color: p.ink, height: 1)),
+        const SizedBox(height: 3),
+        Text(d.year == DateTime.now().year ? month : "$month '${(d.year % 100).toString().padLeft(2, '0')}",
+            maxLines: 1, style: ui(size: 9, weight: FontWeight.w800, color: p.textMuted, letterSpacing: 0.6)),
+      ],
     );
   }
 }
