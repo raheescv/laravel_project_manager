@@ -51,6 +51,21 @@ it('serves the school branding before sign-in', function (): void {
         ->assertJsonStructure(['data' => ['name', 'logo', 'accent', 'currency' => ['code', 'decimals']]]);
 });
 
+it('serves the parent portal logo from Student Settings, or null for the bundled one', function (): void {
+    portalJson($this, 'GET', 'school')
+        ->assertOk()
+        ->assertJsonPath('data.portal_logo', null);
+
+    Configuration::updateOrCreate(
+        ['tenant_id' => $this->world->tenant->id, 'key' => StudentSettings::KEY],
+        ['value' => json_encode(['portal_logo' => 'parent_portal/caterer.png'])],
+    );
+
+    expect(portalJson($this, 'GET', 'school')->assertOk()->json('data.portal_logo'))
+        ->toStartWith('http')
+        ->toEndWith('/storage/parent_portal/caterer.png');
+});
+
 it('says registration is closed until the school lists a school', function (): void {
     portalJson($this, 'GET', 'school')
         ->assertOk()

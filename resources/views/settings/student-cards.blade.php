@@ -1,12 +1,13 @@
 {{--
-    Settings → Student Cards: one panel, four panes. The rail lives here, outside
+    Settings → Student Cards: one panel, six panes. The rail lives here, outside
     the three Livewire forms, so their re-renders never reset it; each form marks
     its panes with x-show="pane === '…'" and reports its status back through the
     `student-status` browser event after a save.
 --}}
 @php
     $studentCardPanes = [
-        ['key' => 'card', 'icon' => 'fa-sliders', 'label' => 'Card & Portal'],
+        ['key' => 'card', 'icon' => 'fa-sliders', 'label' => 'Card'],
+        ['key' => 'portal', 'icon' => 'fa-picture-o', 'label' => 'Parent Portal'],
         ['key' => 'canteen', 'icon' => 'fa-cutlery', 'label' => 'Canteen'],
         ['key' => 'registration', 'icon' => 'fa-pencil-square-o', 'label' => 'Registration'],
         ['key' => 'qpay', 'icon' => 'fa-globe', 'label' => 'Debit · QPay'],

@@ -67,16 +67,19 @@ class ParentPortalController extends Controller
      * School branding.
      *
      * Public. The school's name, logo, theme colour and currency — what the portal
-     * paints before anyone signs in. `registration_open` says whether new parents
-     * can register their children yet.
+     * paints before anyone signs in. `portal_logo` is the caterer's logo from
+     * Student Settings → Parent Portal (null = the portal's bundled one).
+     * `registration_open` says whether new parents can register their children yet.
      */
     public function school(): JsonResponse
     {
         $base = base_currency();
+        $settings = StudentSettings::current();
 
         return $this->sendSuccess([
             'name' => tenant_cache('company_name', '') ?: config('app.name'),
             'logo' => tenant_cache('logo', null) ?: null,
+            'portal_logo' => $settings->portalLogoUrl(),
             'accent' => EmailTemplateRenderer::accent(),
             'currency' => [
                 'code' => $base['code'] ?? 'QAR',
@@ -86,7 +89,7 @@ class ParentPortalController extends Controller
                 'mobile' => tenant_cache('mobile', null) ?: null,
                 'email' => tenant_cache('email', null) ?: null,
             ],
-            'registration_open' => StudentSettings::current()->registrationAvailable(),
+            'registration_open' => $settings->registrationAvailable(),
         ], 'School retrieved successfully');
     }
 

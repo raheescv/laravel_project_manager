@@ -23,7 +23,9 @@ use App\Models\JournalEntry;
 use App\Models\StudentDetail;
 use App\Support\Payment\QPaySettings;
 use App\Support\Student\StudentSettings;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
 use Maatwebsite\Excel\Facades\Excel;
 use Spatie\Permission\Models\Permission;
@@ -377,6 +379,60 @@ it('will not deduct more than the card holds, or accept a blank reason', functio
     expect((new GetBalanceAction())->execute($this->student->id))->toBe(0.0);
 });
 
+it('stores, replaces and removes the parent portal logo', function (): void {
+    Storage::fake('public');
+
+    $component = Livewire::test(StudentConfiguration::class)
+        ->set('portal_logo_file', UploadedFile::fake()->image('caterer.png', 400, 120))
+        ->call('save')
+        ->assertHasNoErrors()
+        ->assertDispatched('student-status', fn (string $event, array $params): bool => $params['statuses']['portal'] === ['text' => 'Own logo', 'tone' => 'info']);
+
+    $first = StudentSettings::current()->portalLogo;
+    expect($first)->toStartWith('parent_portal/')
+        ->and($component->get('portal_logo'))->toBe($first)
+        ->and(StudentSettings::current()->portalLogoUrl())->toEndWith('/storage/'.$first);
+    Storage::disk('public')->assertExists($first);
+
+    $component->set('portal_logo_file', UploadedFile::fake()->image('caterer-2.png', 400, 120))->call('save')->assertHasNoErrors();
+    $second = StudentSettings::current()->portalLogo;
+    expect($second)->not->toBe($first);
+    Storage::disk('public')->assertMissing($first);
+    Storage::disk('public')->assertExists($second);
+
+    $component->call('removePortalLogo')->call('save')->assertHasNoErrors();
+    expect(StudentSettings::current()->portalLogo)->toBeNull();
+    Storage::disk('public')->assertMissing($second);
+});
+
+it('keeps the parent portal logo when other settings are saved', function (): void {
+    Storage::fake('public');
+
+    Livewire::test(StudentConfiguration::class)
+        ->set('portal_logo_file', UploadedFile::fake()->image('caterer.png', 400, 120))
+        ->call('save');
+    $logo = StudentSettings::current()->portalLogo;
+
+    Livewire::test(StudentConfiguration::class)
+        ->set('overdraft_limit', 15)
+        ->call('save')
+        ->assertHasNoErrors();
+
+    expect(StudentSettings::current()->portalLogo)->toBe($logo);
+    Storage::disk('public')->assertExists($logo);
+});
+
+it('rejects a parent portal logo that is not an image', function (): void {
+    Storage::fake('public');
+
+    Livewire::test(StudentConfiguration::class)
+        ->set('portal_logo_file', UploadedFile::fake()->create('logo.pdf', 10, 'application/pdf'))
+        ->call('save')
+        ->assertHasErrors(['portal_logo_file']);
+
+    expect(StudentSettings::current()->portalLogo)->toBeNull();
+});
+
 it('saves the student card and QPay settings', function (): void {
     Livewire::test(StudentConfiguration::class)
         ->set('overdraft_limit', 25)
@@ -387,6 +443,7 @@ it('saves the student card and QPay settings', function (): void {
         ->assertDispatched('success')
         ->assertDispatched('student-status', statuses: [
             'card' => ['text' => 'Top-up 20–500', 'tone' => 'info'],
+            'portal' => ['text' => 'Default logo', 'tone' => 'info'],
             'canteen' => ['text' => 'Off', 'tone' => 'off'],
             'registration' => ['text' => 'Closed', 'tone' => 'off'],
         ]);
@@ -415,8 +472,9 @@ it('saves the student card and QPay settings', function (): void {
 
 it('shows the student card settings as one tabbed panel with a status per pane', function (): void {
     $this->view('settings.student-cards')
-        ->assertSeeInOrder(['Card &amp; Portal', 'Canteen', 'Debit · QPay', 'Credit · MPGS'], false)
+        ->assertSeeInOrder(['Card', 'Parent Portal', 'Canteen', 'Debit · QPay', 'Credit · MPGS'], false)
         ->assertSee('Top-up', false)
+        ->assertSee("x-show=\"pane === 'portal'\"", false)
         ->assertSee("x-show=\"pane === 'qpay'\"", false)
         ->assertSee("x-show=\"pane === 'mpgs'\"", false);
 });

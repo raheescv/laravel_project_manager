@@ -37,7 +37,13 @@ typedef _Sort = ({String key, String label, IconData icon});
 class _ReportSortSheet extends StatelessWidget {
   const _ReportSortSheet();
 
-  List<_Sort> _sorts(String reportType) => AdminCubit.isCommission(reportType)
+  List<_Sort> _sorts(String reportType) => AdminCubit.isRecharges(reportType)
+      ? const [
+          (key: 'date', label: 'Date', icon: Icons.event_rounded),
+          (key: 'amount', label: 'Amount', icon: Icons.payments_rounded),
+          (key: 'name', label: 'Student', icon: Icons.sort_by_alpha_rounded),
+        ]
+      : AdminCubit.isCommission(reportType)
       ? const [
           (key: 'amount', label: 'Commission', icon: Icons.percent_rounded),
           (key: 'net', label: 'Net sales', icon: Icons.payments_rounded),
@@ -120,7 +126,7 @@ class _ReportSortSheet extends StatelessWidget {
           GestureDetector(
             onTap: () {
               HapticFeedback.selectionClick();
-              admin.setSort('amount', ascending: false);
+              admin.setSort(AdminCubit.defaultSort(admin.reportType), ascending: false);
             },
             behavior: HitTestBehavior.opaque,
             child: Padding(
@@ -225,13 +231,22 @@ class _ReportSortSheet extends StatelessWidget {
 
 /// How a direction reads for the sort it belongs to: a name sorts A–Z, a
 /// figure sorts high → low.
-String sortDirectionLabel(String sortKey, bool ascending) => sortKey == 'name'
-    ? (ascending ? 'A – Z' : 'Z – A')
-    : (ascending ? 'Low → High' : 'High → Low');
+String sortDirectionLabel(String sortKey, bool ascending) => switch (sortKey) {
+      'name' => ascending ? 'A – Z' : 'Z – A',
+      'date' => ascending ? 'Oldest first' : 'Newest first',
+      _ => ascending ? 'Low → High' : 'High → Low',
+    };
 
 /// The sort as the toolbar button and the applied-filter chip show it, e.g.
 /// `Amount ↓`. Short on purpose — the full picture is in the sheet.
 String sortChipLabel(String sortKey, String reportType) {
+  if (AdminCubit.isRecharges(reportType)) {
+    return switch (sortKey) {
+      'amount' => 'Amount',
+      'name' => 'Student',
+      _ => 'Date',
+    };
+  }
   if (AdminCubit.isCommission(reportType)) {
     return switch (sortKey) {
       'net' => 'Net sales',

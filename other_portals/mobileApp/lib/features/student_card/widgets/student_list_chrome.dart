@@ -30,6 +30,7 @@ class StudentCommandBar extends StatelessWidget {
     this.toggle,
     this.action,
     this.icon,
+    this.onScan,
   });
 
   final String title;
@@ -51,6 +52,9 @@ class StudentCommandBar extends StatelessWidget {
 
   /// A badge shown at the end when there is neither [toggle] nor [action].
   final IconData? icon;
+
+  /// Puts a scan-a-card button at the end of the search field.
+  final VoidCallback? onScan;
 
   @override
   Widget build(BuildContext context) {
@@ -83,7 +87,7 @@ class StudentCommandBar extends StatelessWidget {
               alignment: Alignment.centerRight,
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 420),
-                child: StudentSearchField(controller: controller, onChanged: onChanged, hint: hint, height: 42),
+                child: StudentSearchField(controller: controller, onChanged: onChanged, hint: hint, height: 42, onScan: onScan),
               ),
             ),
           ),
@@ -108,7 +112,7 @@ class StudentCommandBar extends StatelessWidget {
           const SizedBox(height: 12),
           Padding(
             padding: EdgeInsets.only(left: tablet ? 0 : 8),
-            child: StudentSearchField(controller: controller, onChanged: onChanged, hint: hint, height: tablet ? 42 : 46),
+            child: StudentSearchField(controller: controller, onChanged: onChanged, hint: hint, height: tablet ? 42 : 46, onScan: onScan),
           ),
         ],
       );
@@ -127,19 +131,22 @@ class StudentCommandBar extends StatelessWidget {
 }
 
 class StudentSearchField extends StatelessWidget {
-  const StudentSearchField({super.key, required this.controller, required this.onChanged, required this.hint, required this.height});
+  const StudentSearchField({super.key, required this.controller, required this.onChanged, required this.hint, required this.height, this.onScan});
 
   final TextEditingController controller;
   final ValueChanged<String> onChanged;
   final String hint;
   final double height;
 
+  /// Shows a scan-a-card button at the end of the field.
+  final VoidCallback? onScan;
+
   @override
   Widget build(BuildContext context) {
     final p = context.astra;
     return Container(
       height: height,
-      padding: const EdgeInsets.only(left: 14, right: 12),
+      padding: EdgeInsets.only(left: 14, right: onScan == null ? 12 : 4),
       decoration: BoxDecoration(color: commandBarFill(p), borderRadius: BorderRadius.circular(12)),
       child: Row(
         children: [
@@ -159,6 +166,13 @@ class StudentSearchField extends StatelessWidget {
               ),
             ),
           ),
+          if (onScan != null)
+            IconButton(
+              tooltip: 'Scan a student card',
+              visualDensity: VisualDensity.compact,
+              icon: Icon(Icons.contactless_outlined, color: p.primary, size: 21),
+              onPressed: onScan,
+            ),
         ],
       ),
     );

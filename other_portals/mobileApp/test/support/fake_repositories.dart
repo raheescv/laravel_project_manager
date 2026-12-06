@@ -218,6 +218,24 @@ class FakeAdminRepository implements AdminRepository {
         'pagination': {'current_page': 1, 'last_page': 1, 'total': 3},
       };
     }
+    if (type == 'recharges') {
+      return {
+        'rows': [
+          {
+            'id': '901', 'student_id': '31', 'student_name': 'Sara Ahmed', 'date': '2026-06-14', 'time': '10:42',
+            'type': 'topup', 'channel': 'Office', 'method': 'Cash', 'reference': null, 'recorded_by': 'Maya Chen',
+            'amount': 100,
+          },
+          {
+            'id': '902', 'student_id': '32', 'student_name': 'Omar Ali', 'date': '2026-06-14', 'time': '09:15',
+            'type': 'refund', 'channel': 'Office', 'method': 'Cash', 'reference': null, 'recorded_by': 'Liam Ortiz',
+            'amount': -20,
+          },
+        ],
+        'summary': {'rows': 2, 'students': 2, 'total_topups': 100, 'total_refunds': 20, 'total_amount': 80},
+        'pagination': {'current_page': 1, 'last_page': 1, 'total': 2},
+      };
+    }
     if (type == 'employeewise') {
       return {
         'rows': [

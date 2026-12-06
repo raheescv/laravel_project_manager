@@ -277,10 +277,15 @@ class _NewSaleScreenState extends State<NewSaleScreen> with RouteAware {
   }
 
   /// Confirms discarding the ticket when it isn't empty, clearing it on
-  /// confirmation. Returns whether it's safe to leave the screen.
+  /// confirmation. Returns whether it's safe to leave the screen. A ticket with
+  /// no lines asks nothing but is still cleared, so a client picked on it goes
+  /// back to Walk-in rather than greeting the next sale.
   Future<bool> _confirmDiscard() async {
     final cart = context.read<CartCubit>();
-    if (cart.isEmpty) return true;
+    if (cart.isEmpty) {
+      cart.clear();
+      return true;
+    }
     final discard = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(

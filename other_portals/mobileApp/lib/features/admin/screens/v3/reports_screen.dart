@@ -48,7 +48,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
 
   /// Breakdown rankings a saved choice may restore — anything else (an older
   /// build's key) leaves the cubit's default.
-  static const _breakdownTypes = {'itemwise', 'categorywise', 'employeewise', 'commission'};
+  static const _breakdownTypes = {'itemwise', 'categorywise', 'employeewise', 'commission', 'recharges'};
 
   LocalStorageService get _storage => serviceLocator<LocalStorageService>();
   String? get _userId => context.read<AuthCubit>().user?.id;
@@ -57,6 +57,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
 
   String? get _savedBreakdown {
     final saved = _storage.reportsBreakdownFor(_userId);
+    if (saved == 'recharges' && !_canSeeRecharges) return null;
     return _breakdownTypes.contains(saved) ? saved : null;
   }
 
@@ -301,6 +302,8 @@ class _ReportsScreenState extends State<ReportsScreen> {
       'itemwise' => ExportReport.items,
       'categorywise' => ExportReport.categories,
       'commission' => ExportReport.commission,
+      // No printed recharge report yet; the picker opens on the overview.
+      'recharges' => ExportReport.overview,
       _ => ExportReport.staff,
     };
   }
@@ -310,6 +313,24 @@ class _ReportsScreenState extends State<ReportsScreen> {
   /// report to them — so the commission report drops its staff filter and
   /// column for them.
   bool get _seesAllRecords => context.read<AuthCubit>().user?.seesAllRecords ?? true;
+
+  /// Whether the Recharges breakdown is offered: a School Module business,
+  /// and the full recharge report or any of the counter's top-up permissions
+  /// (which read their own entries).
+  bool get _canSeeRecharges {
+    if (!_storage.schoolEnabled) return false;
+    final auth = context.read<AuthCubit>();
+    return [
+      PermissionSlug.studentRechargeReport,
+      PermissionSlug.studentTopupView,
+      PermissionSlug.studentTopupCreate,
+      PermissionSlug.studentTopupRefund,
+    ].any(auth.hasPermission);
+  }
+
+  /// Whether the recharges are everyone's or only the ones this user recorded —
+  /// the server scopes them by the same permission.
+  bool get _seesAllRecharges => context.read<AuthCubit>().hasPermission(PermissionSlug.studentRechargeReport);
 
   Widget _restricted() => const Center(
         child: Padding(
@@ -884,13 +905,21 @@ class _ReportsScreenState extends State<ReportsScreen> {
       _breakdownSegment(admin, wide ? 'By Staff' : 'Staff', 'employeewise', Icons.people_alt_rounded,
           compact: !wide),
       _breakdownSegment(admin, 'Commission', 'commission', Icons.percent_rounded, compact: !wide),
+      if (_canSeeRecharges)
+        _breakdownSegment(admin, 'Recharges', 'recharges', Icons.account_balance_wallet_rounded, compact: !wide),
     ]);
     final commission = AdminCubit.isCommission(admin.reportType);
+    final recharges = AdminCubit.isRecharges(admin.reportType);
+    final ownPill = context.astra.primary.withValues(alpha: 0.12);
+    // A self-scoped list says so with a label rather than a control.
+    final labelOnly = (commission && !_seesAllRecords) || (recharges && !_seesAllRecharges);
     final type = AdminCubit.ranksProducts(admin.reportType)
         ? _typeGroup(admin, expand: !wide)
         : commission
-            ? (_seesAllRecords ? _staffButton(admin) : _pill('Only your sales', context.astra.primary.withValues(alpha: 0.12), context.astra.primary))
-            : null;
+            ? (_seesAllRecords ? _staffButton(admin) : _pill('Only your sales', ownPill, context.astra.primary))
+            : recharges && !_seesAllRecharges
+                ? _pill('Only your recharges', ownPill, context.astra.primary)
+                : null;
 
     if (wide) {
       // A big screen needs no filter button: the column heads sort, the type
@@ -930,10 +959,10 @@ class _ReportsScreenState extends State<ReportsScreen> {
             // The self-scoped pill is a label, not a control, so it keeps its
             // own width rather than stretching like the type and staff ones.
             if (type != null) ...[
-              commission && !_seesAllRecords ? type : Expanded(child: type),
+              labelOnly ? type : Expanded(child: type),
               const SizedBox(width: 8),
             ],
-            if (commission && !_seesAllRecords) const Spacer(),
+            if (labelOnly) const Spacer(),
             _sortButton(admin),
           ],
         ),
@@ -958,7 +987,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
         padding: EdgeInsets.symmetric(vertical: 7, horizontal: compact ? 6 : 14),
         alignment: Alignment.center,
         decoration: _thumb(active),
-        // Four segments share a phone's width, so a long label shrinks a
+        // Four or five segments share a phone's width, so a long label shrinks a
         // touch rather than losing its end to an ellipsis.
         child: FittedBox(
           fit: BoxFit.scaleDown,
@@ -1110,7 +1139,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
   /// day, ranked by amount, every item type.
   bool _filtersOn(AdminCubit admin) =>
       admin.rangePreset != admin.defaultRangePreset ||
-      admin.sortKey != 'amount' ||
+      admin.sortKey != AdminCubit.defaultSort(admin.reportType) ||
       admin.sortAscending ||
       admin.itemProductType != null ||
       admin.commissionStaffId != null;
@@ -1132,7 +1161,8 @@ class _ReportsScreenState extends State<ReportsScreen> {
   /// they would sit beside the very controls that already show them.
   List<Widget> _appliedChipList(AdminCubit admin, {bool inline = false}) {
     if (!_filtersOn(admin)) return const [];
-    final sorted = admin.sortKey != 'amount' || admin.sortAscending;
+    final defaultSort = AdminCubit.defaultSort(admin.reportType);
+    final sorted = admin.sortKey != defaultSort || admin.sortAscending;
     return [
       if (admin.rangePreset != admin.defaultRangePreset)
         _filterChip(Dates.range(admin.startDate, admin.endDate), () => admin.setPreset(admin.defaultRangePreset)),
@@ -1140,7 +1170,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
         _filterChip(
             '${sortChipLabel(admin.sortKey, admin.reportType)} · '
             '${sortDirectionLabel(admin.sortKey, admin.sortAscending)}',
-            () => admin.setSort('amount', ascending: false)),
+            () => admin.setSort(defaultSort, ascending: false)),
       if (admin.itemProductType != null && !inline)
         _filterChip(admin.itemProductType == 'product' ? 'Products only' : 'Services only',
             () => admin.setItemProductType(null)),
@@ -1219,6 +1249,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
     }
 
     if (AdminCubit.isCommission(admin.reportType)) return _commissionTable(admin);
+    if (AdminCubit.isRecharges(admin.reportType)) return _rechargeTable(admin);
 
     final isStaff = !AdminCubit.ranksProducts(admin.reportType);
     final maxAmount = admin.reportRows.fold<double>(0, (a, r) => r.amount > a ? r.amount : a);
@@ -1850,6 +1881,208 @@ class _ReportsScreenState extends State<ReportsScreen> {
                 Expanded(child: total),
               ],
             ),
+    );
+  }
+
+  // ---- Recharges (student card top-ups and refunds) ------------------------
+
+  /// The recharges table's Date column.
+  static const double _colDate = 92;
+
+  /// Student card recharges for the range, newest first: every top-up and
+  /// refund from the ledger, office and online alike. With the recharge report
+  /// permission it is everyone's, with a Recorded by column; otherwise only the
+  /// entries this user recorded, and the column is dropped.
+  Widget _rechargeTable(AdminCubit admin) {
+    final showBy = _seesAllRecharges;
+    final extra = admin.reportHasMore ? 1 : 0;
+
+    return LayoutBuilder(
+      builder: (context, box) {
+        final wide = box.maxWidth >= 560;
+        return Column(
+          children: [
+            _rechargeHead(admin, wide: wide, showBy: showBy),
+            Expanded(
+              child: ListView.builder(
+                controller: _scrollCtl,
+                padding: EdgeInsets.zero,
+                itemCount: admin.reportRows.length + extra,
+                itemBuilder: (_, i) {
+                  if (i == admin.reportRows.length) return _loadMoreFooter(admin);
+                  return _rechargeRow(admin.reportRows[i], wide: wide, showBy: showBy);
+                },
+              ),
+            ),
+            _rechargeFoot(admin, wide: wide),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _rechargeHead(AdminCubit admin, {required bool wide, required bool showBy}) {
+    final p = context.astra;
+    Widget cell(String label, String? sortKey, {double? width, bool right = false}) =>
+        _headCell(admin, label, sortKey, wide: wide, width: width, right: right);
+    return Container(
+      padding: EdgeInsets.fromLTRB(wide ? 18 : 13, 11, wide ? 18 : 13, 11),
+      decoration: BoxDecoration(
+        color: _softFill,
+        border: Border(bottom: BorderSide(color: p.hairline)),
+      ),
+      child: Row(
+        children: [
+          if (wide) ...[
+            cell('DATE', 'date', width: _colDate),
+            const SizedBox(width: _colGap),
+          ],
+          Expanded(flex: 3, child: cell('STUDENT', 'name')),
+          if (wide) ...[
+            const SizedBox(width: _colGap),
+            Expanded(flex: 3, child: cell('METHOD', null)),
+            if (showBy) ...[
+              const SizedBox(width: _colGap),
+              Expanded(flex: 2, child: cell('RECORDED BY', null)),
+            ],
+          ],
+          const SizedBox(width: _colGap),
+          cell(wide ? _withCurrency('AMOUNT') : 'AMOUNT', 'amount', width: wide ? _colAmount : 96, right: true),
+        ],
+      ),
+    );
+  }
+
+  /// When a recharge was recorded, e.g. `6 Dec · 10:42`.
+  String _rechargeWhen(ReportRow r) {
+    final d = DateTime.tryParse(r.date);
+    final day = d == null ? r.date : Dates.dayMonth(d);
+    return r.time.isEmpty ? day : '$day · ${r.time}';
+  }
+
+  Widget _rechargeRow(ReportRow r, {required bool wide, required bool showBy}) {
+    final p = context.astra;
+    final refund = r.amount < 0;
+
+    final student = Text(r.title,
+        maxLines: 1, overflow: TextOverflow.ellipsis, style: ui(size: 12.5, weight: FontWeight.w800, color: p.ink));
+
+    // A refund takes money off the card, so it reads as a minus in the danger tone.
+    final amount = Text(Money.plain(r.amount),
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        textAlign: TextAlign.right,
+        style: ui(size: 13, weight: FontWeight.w800, color: refund ? AstraPalette.danger : p.primaryDark));
+
+    Widget muted(String text) => Text(text,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: ui(size: 12, weight: FontWeight.w600, color: p.textSecondary));
+
+    final Widget body;
+    if (wide) {
+      body = Row(
+        children: [
+          SizedBox(width: _colDate, child: muted(_rechargeWhen(r))),
+          const SizedBox(width: _colGap),
+          Expanded(
+            flex: 3,
+            child: Row(
+              children: [
+                Flexible(child: student),
+                if (refund) ...[const SizedBox(width: 6), _pill('REFUND', p.dangerTint, AstraPalette.danger)],
+              ],
+            ),
+          ),
+          const SizedBox(width: _colGap),
+          Expanded(flex: 3, child: muted(r.subtitle)),
+          if (showBy) ...[
+            const SizedBox(width: _colGap),
+            Expanded(flex: 2, child: muted(r.staff.isEmpty ? '—' : r.staff)),
+          ],
+          const SizedBox(width: _colGap),
+          SizedBox(width: _colAmount, child: amount),
+        ],
+      );
+    } else {
+      // The phone keeps student and amount on the line; when, how and who
+      // ride in the caption.
+      final caption = [
+        _rechargeWhen(r),
+        r.subtitle,
+        if (showBy && r.staff.isNotEmpty) r.staff,
+      ].where((part) => part.isNotEmpty).join(' · ');
+      body = Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Row(
+                  children: [
+                    Flexible(child: student),
+                    if (refund) ...[const SizedBox(width: 6), _pill('REFUND', p.dangerTint, AstraPalette.danger)],
+                  ],
+                ),
+                const SizedBox(height: 2),
+                Text(caption,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: ui(size: 10.5, weight: FontWeight.w600, color: p.textMuted)),
+              ],
+            ),
+          ),
+          const SizedBox(width: _colGap),
+          SizedBox(width: 96, child: amount),
+        ],
+      );
+    }
+
+    return Container(
+      padding: EdgeInsets.fromLTRB(wide ? 18 : 13, wide ? 11 : 9, wide ? 18 : 13, wide ? 11 : 9),
+      decoration: BoxDecoration(border: Border(bottom: BorderSide(color: p.hairline))),
+      child: body,
+    );
+  }
+
+  /// The net recharged for the range (top-ups less refunds), with how many
+  /// entries and students it covers.
+  Widget _rechargeFoot(AdminCubit admin, {required bool wide}) {
+    final p = context.astra;
+    final count = admin.reportRowCount;
+    final entries = admin.reportRows.length < count
+        ? '${admin.reportRows.length} of $count entries'
+        : '$count entr${count == 1 ? 'y' : 'ies'}';
+    final students = admin.reportStaffCount;
+    final label = students > 0 ? '$entries · $students student${students == 1 ? '' : 's'}' : entries;
+    return Container(
+      padding: EdgeInsets.fromLTRB(wide ? 18 : 13, 12, wide ? 18 : 13, 13),
+      decoration: BoxDecoration(
+        color: _softFill,
+        border: Border(top: BorderSide(color: p.hairline)),
+      ),
+      child: Row(
+        children: [
+          Text('Net recharged', style: ui(size: 12, weight: FontWeight.w800, color: p.ink)),
+          const SizedBox(width: 10),
+          Flexible(
+            child: FittedBox(
+              alignment: Alignment.centerLeft,
+              fit: BoxFit.scaleDown,
+              child: _pill(label, p.tint, p.textSecondary),
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: FittedBox(
+              alignment: Alignment.centerRight,
+              fit: BoxFit.scaleDown,
+              child: Text(admin.reportTotalText, style: serif(size: 17, color: p.primaryDark)),
+            ),
+          ),
+        ],
+      ),
     );
   }
 

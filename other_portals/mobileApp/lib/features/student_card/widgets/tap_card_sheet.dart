@@ -35,11 +35,28 @@ Future<String?> showReadCardUidSheet(BuildContext context, {required String stud
       builder: (_) => _TapCardSheet(lookup: false, studentName: studentName),
     );
 
+/// Scan a card to find its student (the Students list). Returns what was read:
+/// a tapped card's normalised UID, or a typed / card-reader number exactly as
+/// entered, so an admission number such as "NR123" survives. Null when
+/// dismissed. Nothing is looked up here — the list searches for it, whatever
+/// the student's status or the card's.
+Future<String?> showFindStudentSheet(BuildContext context) =>
+    showModalBottomSheet<String>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => const _TapCardSheet(lookup: false, find: true),
+    );
+
 class _TapCardSheet extends StatefulWidget {
-  const _TapCardSheet({required this.lookup, this.studentName = '', this.initialUid, this.onBack});
+  const _TapCardSheet({required this.lookup, this.find = false, this.studentName = '', this.initialUid, this.onBack});
 
   /// True: look the card up and return the student. False: return the UID.
   final bool lookup;
+
+  /// Finding a student rather than linking a card: typed entry is returned
+  /// as entered (it may be an admission number).
+  final bool find;
   final String studentName;
   final String? initialUid;
   final VoidCallback? onBack;
@@ -135,6 +152,12 @@ class _TapCardSheetState extends State<_TapCardSheet> {
   Future<void> _onManual(String raw) async {
     final value = raw.trim();
     if (value.isEmpty || !mounted || _done) return;
+    if (widget.find) {
+      _done = true;
+      await _stopReader();
+      if (mounted) Navigator.pop(context, value);
+      return;
+    }
     if (!widget.lookup) return _onUid(value);
     setState(() {
       _uid = value;
@@ -203,9 +226,14 @@ class _TapCardSheetState extends State<_TapCardSheet> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            SectionLabel(widget.lookup ? 'Student card' : 'Link card'),
+                            SectionLabel(widget.find ? 'Find a student' : widget.lookup ? 'Student card' : 'Link card'),
                             const SizedBox(height: 4),
-                            Text(widget.lookup ? 'Tap the card' : 'Tap ${widget.studentName.isEmpty ? 'the' : '${widget.studentName}\'s'} new card',
+                            Text(
+                                widget.find
+                                    ? 'Tap a student card'
+                                    : widget.lookup
+                                        ? 'Tap the card'
+                                        : 'Tap ${widget.studentName.isEmpty ? 'the' : '${widget.studentName}\'s'} new card',
                                 style: serif(size: 22, color: p.ink)),
                           ],
                         ),
@@ -257,10 +285,11 @@ class _TapCardSheetState extends State<_TapCardSheet> {
 
   Widget _manualEntry() {
     final p = context.astra;
+    final byAdmission = widget.lookup || widget.find;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(widget.lookup ? 'OR ENTER THE CARD OR ADMISSION NUMBER' : 'OR ENTER THE CARD NUMBER', style: ui(size: 10, weight: FontWeight.w800, color: p.textMuted, letterSpacing: 0.8)),
+        Text(byAdmission ? 'OR ENTER THE CARD OR ADMISSION NUMBER' : 'OR ENTER THE CARD NUMBER', style: ui(size: 10, weight: FontWeight.w800, color: p.textMuted, letterSpacing: 0.8)),
         const SizedBox(height: 6),
         Row(
           children: [
@@ -273,7 +302,7 @@ class _TapCardSheetState extends State<_TapCardSheet> {
                 onSubmitted: _onManual,
                 style: ui(size: 14, weight: FontWeight.w700, color: p.ink),
                 decoration: InputDecoration(
-                  hintText: _uid ?? (widget.lookup ? 'Card no. or admission no.' : 'e.g. 04A21B9C'),
+                  hintText: _uid ?? (byAdmission ? 'Card no. or admission no.' : 'e.g. 04A21B9C'),
                   filled: true,
                   fillColor: p.card,
                   contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),

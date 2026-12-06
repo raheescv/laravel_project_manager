@@ -25,7 +25,9 @@ class ReportRow extends Equatable {
       this.bills = 0,
       this.staff = '',
       this.net = 0,
-      this.rate = 0});
+      this.rate = 0,
+      this.date = '',
+      this.time = ''});
 
   /// The staff member's user id on a staff or commission row, so a screen can
   /// pick out the signed-in person; '' on item and category rows.
@@ -52,8 +54,13 @@ class ReportRow extends Equatable {
   /// The commission % set for the row's staff member × product pair.
   final double rate;
 
+  /// When a recharge row was recorded: its ledger date (`yyyy-MM-dd`) and the
+  /// time of day (`HH:mm`); '' on every other breakdown.
+  final String date;
+  final String time;
+
   @override
-  List<Object?> get props => [id, title, subtitle, value, amount, quantity, bills, staff, net, rate];
+  List<Object?> get props => [id, title, subtitle, value, amount, quantity, bills, staff, net, rate, date, time];
 }
 
 /// The loaded breakdown for one report type, held so the By Item / By Category /
@@ -419,9 +426,9 @@ class AdminCubit extends Cubit<AdminState> {
     // commission line, so a sort the next breakdown doesn't carry goes back to
     // the default — rather than the server quietly ranking by something else
     // while the head arrows a column that isn't there.
-    if (!sortsBy(type, state.sortKey)) {
+    if (!_keepsSort(type)) {
       _reportCache.clear();
-      emit(state.copyWith(sortKey: 'amount', sortAscending: false));
+      emit(state.copyWith(sortKey: defaultSort(type), sortAscending: false));
       unawaited(loadReports(type: type));
       return;
     }
@@ -458,10 +465,10 @@ class AdminCubit extends Cubit<AdminState> {
     final req = ++_reportReq;
     // A restored type (Reports reopening on the user's last breakdown) may not
     // carry the sort left over from before — same rule as [setReportType].
-    final keepsSort = type == null || sortsBy(type, state.sortKey);
+    final keepsSort = type == null || _keepsSort(type);
     emit(state.copyWith(
       reportType: type,
-      sortKey: keepsSort ? null : 'amount',
+      sortKey: keepsSort ? null : defaultSort(type),
       sortAscending: keepsSort ? null : false,
       reportLoading: true,
       reportLoadingMore: false,
@@ -628,6 +635,24 @@ class AdminCubit extends Cubit<AdminState> {
           staffCount: asNum(data.summary['employees']).toInt(),
           staffName: state.commissionStaffName,
         );
+      case ReportExportKind.recharges:
+        // In the order on screen when the Recharges tab is open, else newest first.
+        final onScreen = isRecharges(state.reportType);
+        final data = await _allReportRows('recharges', start, end,
+            sort: onScreen ? state.sortKey : 'date',
+            direction: onScreen && state.sortAscending ? 'asc' : 'desc');
+        return ReportExport(
+          kind: kind,
+          startDate: from,
+          endDate: to,
+          generatedAt: now,
+          lines: data.rows.map(ReportExportLine.recharge).toList(),
+          lineCount: data.total,
+          totalAmount: asNum(data.summary['total_amount']).toDouble(),
+          totalRefunds: asNum(data.summary['total_refunds']).toDouble(),
+          staffCount: asNum(data.summary['students']).toInt(),
+          ownOnly: asStr(data.summary['scope']) == 'mine',
+        );
     }
   }
 
@@ -722,13 +747,31 @@ class AdminCubit extends Cubit<AdminState> {
   /// and ranks by commission, net sales, quantity or product name.
   static bool isCommission(String type) => type == 'commission';
 
+  /// Student card top-ups and refunds — a dated history rather than a ranking,
+  /// so it opens newest first and carries no quantity or bills.
+  static bool isRecharges(String type) => type == 'recharges';
+
+  /// The sort a breakdown opens on: the recharge history by date, every
+  /// ranking by its amount.
+  static String defaultSort(String type) => isRecharges(type) ? 'date' : 'amount';
+
   /// Whether the [type] breakdown can be ranked by [sortKey]: `net` belongs to
-  /// the commission report alone, `bills` to every report but it.
+  /// the commission report alone, `date` to the recharges, and `bills` and
+  /// `quantity` to the sales breakdowns.
   static bool sortsBy(String type, String sortKey) => switch (sortKey) {
         'net' => isCommission(type),
-        'bills' => !isCommission(type),
+        'date' => isRecharges(type),
+        'bills' => !isCommission(type) && !isRecharges(type),
+        'quantity' => !isRecharges(type),
         _ => true,
       };
+
+  /// Whether the sort on screen carries over to [type]. Moving into or out of
+  /// the recharge history always starts on the other side's own default — a
+  /// history ranked by amount, or a ranking left in date order, would read as
+  /// a mistake.
+  bool _keepsSort(String type) =>
+      sortsBy(type, state.sortKey) && isRecharges(type) == isRecharges(state.reportType);
 
   Future<Map<String, dynamic>> _fetchReportPage(int page) => _repo.report(
         type: state.reportType,
@@ -753,6 +796,7 @@ class AdminCubit extends Cubit<AdminState> {
     final total = switch (state.reportType) {
       'itemwise' || 'categorywise' => asNum(summary['total_amount']).toDouble(),
       'commission' => asNum(summary['total_commission']).toDouble(),
+      'recharges' => asNum(summary['total_amount']).toDouble(),
       _ => asNum(summary['total_revenue']).toDouble(),
     };
 
@@ -760,6 +804,7 @@ class AdminCubit extends Cubit<AdminState> {
       'itemwise' => rows.map(_itemRow).toList(),
       'categorywise' => rows.map(_categoryRow).toList(),
       'commission' => rows.map(_commissionRow).toList(),
+      'recharges' => rows.map(_rechargeRow).toList(),
       _ => rows.map(_employeeRow).toList(),
     };
 
@@ -770,7 +815,7 @@ class AdminCubit extends Cubit<AdminState> {
       reportTotal: total,
       reportQuantityTotal: asNum(summary['total_quantity']).toDouble(),
       reportNetTotal: asNum(summary['total_net_amount']).toDouble(),
-      reportStaffCount: asNum(summary['employees']).toInt(),
+      reportStaffCount: asNum(summary[isRecharges(state.reportType) ? 'students' : 'employees']).toInt(),
       reportRows: append ? [...state.reportRows, ...mapped] : mapped,
     ));
 
@@ -850,6 +895,29 @@ class AdminCubit extends Cubit<AdminState> {
     );
   }
 
+  /// One top-up or refund on a student's card: the student titles the row, the
+  /// signed amount (a refund is negative) is its value, and whoever recorded
+  /// it — the parent, for an online payment — rides in [ReportRow.staff].
+  ReportRow _rechargeRow(dynamic e) {
+    final m = Map<String, dynamic>.from(e);
+    final amount = asNum(m['amount']).toDouble();
+    final reference = asStr(m['reference']);
+    return ReportRow(
+      id: asStr(m['student_id']),
+      title: asStr(m['student_name']),
+      subtitle: [
+        asStr(m['channel']),
+        if (asStr(m['method']).isNotEmpty) asStr(m['method']),
+        if (reference.isNotEmpty) reference,
+      ].join(' · '),
+      value: Money.of(amount),
+      amount: amount,
+      staff: asStr(m['recorded_by']),
+      date: asStr(m['date']).split(RegExp('[ T]')).first,
+      time: asStr(m['time']),
+    );
+  }
+
   /// The sort rides on every breakdown request, so changing it empties the
   /// cache for all three sides rather than the two product ones. Re-picking
   /// the live sort flips its direction, which is what tapping a column header
@@ -868,7 +936,8 @@ class AdminCubit extends Cubit<AdminState> {
   /// item type. The breakdown side (By Item / By Category / By Staff) is the
   /// user's place in the report, not a filter, so it stays where it is.
   void resetReportFilters() {
-    final cleared = state.sortKey != 'amount' ||
+    final sortKey = defaultSort(state.reportType);
+    final cleared = state.sortKey != sortKey ||
         state.sortAscending ||
         state.itemProductType != null ||
         state.commissionStaffId != null ||
@@ -882,7 +951,7 @@ class AdminCubit extends Cubit<AdminState> {
       startDate: range.start,
       endDate: range.end,
       rangePreset: preset,
-      sortKey: 'amount',
+      sortKey: sortKey,
       sortAscending: false,
       clearItemProductType: true,
       clearCommissionStaff: true,

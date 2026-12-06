@@ -186,6 +186,7 @@ class TestHarness {
         GoRoute(path: '/cart', builder: (_, __) => const Scaffold()),
         GoRoute(path: '/review', builder: (_, __) => const Scaffold()),
         GoRoute(path: '/login', builder: (_, __) => const Scaffold()),
+        GoRoute(path: '/home', builder: (_, __) => const Scaffold(body: Text('home route'))),
       ],
     );
     return MultiBlocProvider(

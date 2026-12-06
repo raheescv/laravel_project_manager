@@ -73,6 +73,8 @@ final class StudentSettings
         public readonly ?int $preOrderUserId = null,
         /** The school's terms for pre-orders (sanitised HTML), shown once to each parent on the Meals page. Empty = the short built-in notice. */
         public readonly string $preOrderTerms = '',
+        /** The caterer's logo on every parent portal page (a path on the public disk). Empty = the logo bundled with the portal. */
+        public readonly ?string $portalLogo = null,
     ) {}
 
     public static function current(): self
@@ -108,6 +110,7 @@ final class StudentSettings
             preOrderBranchId: ((int) ($config['pre_order_branch_id'] ?? 0)) ?: null,
             preOrderUserId: ((int) ($config['pre_order_user_id'] ?? 0)) ?: null,
             preOrderTerms: RichText::isBlank((string) ($config['pre_order_terms'] ?? '')) ? '' : RichText::sanitize((string) $config['pre_order_terms']),
+            portalLogo: trim((string) ($config['portal_logo'] ?? '')) ?: null,
         );
     }
 
@@ -151,6 +154,7 @@ final class StudentSettings
             'topup_min' => $this->topupMin,
             'topup_max' => $this->topupMax,
             'portal_url' => $this->portalUrl,
+            'portal_logo' => $this->portalLogo,
             'pre_orders_enabled' => $this->preOrdersEnabled,
             'pre_order_category_ids' => $this->preOrderCategoryIds,
             'pre_order_cutoff' => $this->preOrderCutoff,
@@ -176,6 +180,12 @@ final class StudentSettings
         }
 
         return rtrim(Str::before($base, '#'), '/').'/#/'.ltrim($path, '/');
+    }
+
+    /** The portal logo as an absolute address (the portal lives on another host), or null when none is uploaded. */
+    public function portalLogoUrl(): ?string
+    {
+        return $this->portalLogo ? url('storage/'.ltrim($this->portalLogo, '/')) : null;
     }
 
     /**

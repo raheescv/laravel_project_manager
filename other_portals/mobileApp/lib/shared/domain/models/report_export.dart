@@ -9,7 +9,8 @@ enum ReportExportKind {
   items('Item Sales', 'item-sales'),
   categories('Category Sales', 'category-sales'),
   stylists('Staff Sales', 'staff-sales'),
-  commission('Staff Commission', 'staff-commission');
+  commission('Staff Commission', 'staff-commission'),
+  recharges('Card Recharges', 'card-recharges');
 
   const ReportExportKind(this.title, this.slug);
 
@@ -22,8 +23,8 @@ enum ReportExportKind {
 
 /// One ranked line of a breakdown export — an item (itemwise), a category
 /// (categorywise), a staff member (employeewise) or a staff member × product
-/// commission line (commission). Fields the report type doesn't carry stay
-/// zero / empty.
+/// commission line (commission), or one top-up or refund on a student card
+/// (recharges). Fields the report type doesn't carry stay zero / empty.
 class ReportExportLine extends Equatable {
   const ReportExportLine({
     this.id = '',
@@ -36,6 +37,8 @@ class ReportExportLine extends Equatable {
     this.staff = '',
     this.net = 0,
     this.rate = 0,
+    this.date = '',
+    this.method = '',
   });
 
   /// The staff member's user id on a staff line ('' on item lines), so the
@@ -61,6 +64,12 @@ class ReportExportLine extends Equatable {
 
   /// The commission % configured for the staff member × product pair.
   final double rate;
+
+  /// When a recharge was recorded, `yyyy-MM-dd HH:mm` ('' on every other report).
+  final String date;
+
+  /// How a recharge was paid — channel, payment account and reference.
+  final String method;
 
   factory ReportExportLine.item(Map<String, dynamic> j) => ReportExportLine(
         name: asStr(j['item_name']),
@@ -96,8 +105,23 @@ class ReportExportLine extends Equatable {
         amount: asNum(j['commission']).toDouble(),
       );
 
+  /// A recharge: the student it was for names the line, the signed amount (a
+  /// refund is negative) is its amount, and whoever recorded it — the parent,
+  /// for an online payment — is its [staff].
+  factory ReportExportLine.recharge(Map<String, dynamic> j) => ReportExportLine(
+        id: asStr(j['student_id']),
+        name: asStr(j['student_name']),
+        staff: asStr(j['recorded_by']),
+        date: [asStr(j['date']).split(RegExp('[ T]')).first, asStr(j['time'])].where((p) => p.isNotEmpty).join(' '),
+        method: [asStr(j['channel']), asStr(j['method']), asStr(j['reference'])].where((p) => p.isNotEmpty).join(' · '),
+        amount: asNum(j['amount']).toDouble(),
+      );
+
+  /// Whether a recharge line took money off the card.
+  bool get isRefund => amount < 0;
+
   @override
-  List<Object?> get props => [id, name, code, quantity, bills, items, amount, staff, net, rate];
+  List<Object?> get props => [id, name, code, quantity, bills, items, amount, staff, net, rate, date, method];
 }
 
 /// One day of the overview's day-by-day table, rolled up from bill-wise rows.
@@ -150,6 +174,8 @@ class ReportExport {
     this.totalNet = 0,
     this.staffCount = 0,
     this.staffName = '',
+    this.totalRefunds = 0,
+    this.ownOnly = false,
     this.rankByQty = false,
     this.productType,
   });
@@ -194,6 +220,16 @@ class ReportExport {
 
   /// The one staff member the commission report is narrowed to, '' for all.
   final String staffName;
+
+  /// Refunds taken off cards across the recharge report; [totalAmount] is the
+  /// net (top-ups less refunds), so top-ups are the two added together.
+  final double totalRefunds;
+
+  /// Whether the recharge report holds only the entries the signed-in user
+  /// recorded (no full recharge report permission).
+  final bool ownOnly;
+
+  double get totalTopups => totalAmount + totalRefunds;
   final bool rankByQty;
 
   /// `product` / `service`, or null for every type.

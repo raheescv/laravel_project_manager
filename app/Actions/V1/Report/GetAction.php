@@ -62,6 +62,18 @@ class GetAction
             'itemwise' => $this->itemWise($startDate, $endDate, $employeeId, $branchId, $page, $perPage, $sort, $direction, $productType),
             'categorywise' => $this->categoryWise($startDate, $endDate, $employeeId, $branchId, $page, $perPage, $sort, $direction, $productType),
             'commission' => (new CommissionAction())->execute($startDate, $endDate, $employeeId, $productId, $branchId, $page, $perPage, $sort, $direction),
+            // Card recharges: the whole history with the recharge report
+            // permission, otherwise only the entries this user recorded.
+            'recharges' => (new RechargeAction())->execute(
+                $startDate,
+                $endDate,
+                $branchId,
+                $user?->can(RechargeAction::FULL_HISTORY_PERMISSION) ? null : $user?->id,
+                $page,
+                $perPage,
+                $sort,
+                $direction
+            ),
             // Bills are sale-level, so self-scope means "bills I rang up" —
             // created_by, the same set the Sales list and the dashboard cards
             // count. Filtering by line attribution as well would drop a bill

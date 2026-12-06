@@ -9,16 +9,21 @@ use App\Models\Configuration;
 use App\Models\User;
 use App\Support\Student\StudentSettings;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
+use Livewire\Attributes\Locked;
 use Livewire\Component;
+use Livewire\WithFileUploads;
 
 /**
  * Settings → Student Cards: the school-wide overdraft limit, the top-up range
- * parents may pay online, where the parent portal app is published, and the
- * canteen pre-orders parents can set up there.
+ * parents may pay online, where the parent portal app is published and the logo
+ * it wears, and the canteen pre-orders parents can set up there.
  */
 class StudentConfiguration extends Component
 {
+    use WithFileUploads;
+
     public const WEEKDAYS = [7 => 'Sun', 1 => 'Mon', 2 => 'Tue', 3 => 'Wed', 4 => 'Thu', 5 => 'Fri', 6 => 'Sat'];
 
     public $overdraft_limit = 0;
@@ -28,6 +33,13 @@ class StudentConfiguration extends Component
     public $topup_max = 1000;
 
     public $portal_url = '';
+
+    /** The saved portal logo (a public-disk path); emptied by removePortalLogo() until Save. */
+    #[Locked]
+    public $portal_logo = '';
+
+    /** A new portal logo picked in the Parent Portal pane. */
+    public $portal_logo_file;
 
     public $pre_orders_enabled = false;
 
@@ -66,6 +78,7 @@ class StudentConfiguration extends Component
         $this->topup_min = $settings->topupMin;
         $this->topup_max = $settings->topupMax;
         $this->portal_url = (string) $settings->portalUrl;
+        $this->portal_logo = (string) $settings->portalLogo;
         $this->pre_orders_enabled = $settings->preOrdersEnabled;
         $this->school_days = array_map('strval', $settings->schoolDays);
         $this->pre_order_cutoff = $settings->preOrderCutoff;
@@ -81,6 +94,13 @@ class StudentConfiguration extends Component
         $this->registration_divisions = implode("\n", $settings->registrationDivisions);
     }
 
+    /** Drops the picked or saved logo; the portal falls back to its bundled one once saved. */
+    public function removePortalLogo(): void
+    {
+        $this->portal_logo_file = null;
+        $this->portal_logo = '';
+    }
+
     public function save(): void
     {
         abort_unless(auth()->user()?->can('student settings.edit'), 403);
@@ -90,6 +110,7 @@ class StudentConfiguration extends Component
             'topup_min' => ['required', 'numeric', 'min:1'],
             'topup_max' => ['required', 'numeric', 'gte:topup_min', 'max:1000000'],
             'portal_url' => ['nullable', 'url:http,https', 'max:255'],
+            'portal_logo_file' => ['nullable', 'image', 'mimes:png,jpg,jpeg,webp', 'max:2048'],
             'pre_orders_enabled' => ['boolean'],
             'school_days' => ['required', 'array', 'min:1'],
             'school_days.*' => ['integer', 'between:1,7'],
@@ -118,6 +139,9 @@ class StudentConfiguration extends Component
             'registration_divisions.required' => 'List at least one division.',
             'topup_max.gte' => 'The largest top-up must be at least the smallest top-up.',
             'portal_url.url' => 'Enter the full address, starting with https://',
+            'portal_logo_file.image' => 'The logo must be an image (PNG, JPG or WebP).',
+            'portal_logo_file.mimes' => 'The logo must be an image (PNG, JPG or WebP).',
+            'portal_logo_file.max' => 'The logo must be 2 MB or smaller.',
             'school_days.required' => 'Pick the days the canteen is open.',
             'school_days.min' => 'Pick the days the canteen is open.',
             'pre_order_cutoff.date_format' => 'Enter a time like 07:30.',
@@ -125,14 +149,19 @@ class StudentConfiguration extends Component
             'pre_order_category_ids.min' => 'Pick at least one category for the pre-order menu, or switch pre-orders off.',
         ]);
 
+        $previousLogo = StudentSettings::current()->portalLogo;
+        $uploadedLogo = null;
+
         try {
             DB::beginTransaction();
             (new EnsureAccountsAction())->execute();
+            $uploadedLogo = $this->portal_logo_file?->store('parent_portal', 'public');
             $settings = StudentSettings::fromArray([
                 'overdraft_limit' => $this->overdraft_limit,
                 'topup_min' => $this->topup_min,
                 'topup_max' => $this->topup_max,
                 'portal_url' => $this->portal_url,
+                'portal_logo' => $uploadedLogo ?: $this->portal_logo,
                 'pre_orders_enabled' => (bool) $this->pre_orders_enabled,
                 'school_days' => $this->school_days,
                 'pre_order_cutoff' => $this->pre_order_cutoff,
@@ -150,16 +179,25 @@ class StudentConfiguration extends Component
             Configuration::updateOrCreate(['key' => StudentSettings::KEY], ['value' => json_encode($settings->toArray())]);
             DB::commit();
 
+            if ($previousLogo && $previousLogo !== $settings->portalLogo) {
+                Storage::disk('public')->delete($previousLogo);
+            }
+            $this->portal_logo = (string) $settings->portalLogo;
+            $this->portal_logo_file = null;
+
             $this->dispatch('success', ['message' => 'Student card settings saved']);
             $this->dispatch('student-status', statuses: self::railStatus($settings));
         } catch (\Throwable $th) {
             DB::rollBack();
+            if ($uploadedLogo) {
+                Storage::disk('public')->delete($uploadedLogo);
+            }
             $this->dispatch('error', ['message' => $th->getMessage()]);
         }
     }
 
     /**
-     * What the Student Cards tab rail shows for the Card and Canteen panes.
+     * What the Student Cards tab rail shows for the Card, Parent Portal, Canteen and Registration panes.
      *
      * @return array<string, array{text: string, tone: string}>
      */
@@ -170,6 +208,7 @@ class StudentConfiguration extends Component
 
         return [
             'card' => ['text' => 'Top-up '.$amount($settings->topupMin).'–'.$amount($settings->topupMax), 'tone' => 'info'],
+            'portal' => ['text' => $settings->portalLogo ? 'Own logo' : 'Default logo', 'tone' => 'info'],
             'canteen' => $settings->preOrdersEnabled
                 ? ['text' => 'On · '.count($settings->schoolDays).' days', 'tone' => 'live']
                 : ['text' => 'Off', 'tone' => 'off'],

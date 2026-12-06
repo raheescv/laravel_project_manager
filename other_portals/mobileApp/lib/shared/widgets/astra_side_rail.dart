@@ -74,6 +74,9 @@ List<({IconData icon, String label, int tab})> railDestinations(BuildContext con
   ({IconData icon, String label, int tab}) tab(int i) =>
       (icon: astraNavTabs[i].icon, label: astraNavTabs[i].label, tab: i);
   return [
+    if (serviceLocator<LocalStorageService>().schoolEnabled &&
+        auth.hasPermission(PermissionSlug.studentView))
+      (icon: Icons.school_outlined, label: 'Students', tab: kStudentsTab),
     tab(1),
     if (auth.hasPermission(PermissionSlug.saleReturnView))
       (icon: Icons.assignment_return_outlined, label: 'Returns', tab: kReturnsTab),
@@ -84,9 +87,6 @@ List<({IconData icon, String label, int tab})> railDestinations(BuildContext con
       (icon: Icons.schedule, label: 'Day Session', tab: kDaySessionTab),
     if (auth.hasPermission(PermissionSlug.tokenIssue))
       (icon: Icons.confirmation_number_outlined, label: 'Token', tab: kTokenTab),
-    if (serviceLocator<LocalStorageService>().schoolEnabled &&
-        auth.hasPermission(PermissionSlug.studentView))
-      (icon: Icons.school_outlined, label: 'Students', tab: kStudentsTab),
     if (serviceLocator<LocalStorageService>().schoolEnabled &&
         auth.hasPermission(PermissionSlug.studentCardAssign))
       (icon: Icons.nfc, label: 'Link Card', tab: kLinkCardTab),

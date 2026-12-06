@@ -23,6 +23,8 @@ function cached() {
 export const school = reactive({
   name: '',
   logo: null,
+  /** The caterer's logo uploaded in Student Settings → Parent Portal; wins over the bundled one (brand.js). */
+  portalLogo: null,
   currency: { code: 'QAR', decimals: 2 },
   contact: { mobile: null, email: null },
   registrationOpen: false,
@@ -34,6 +36,7 @@ function apply(data) {
   Object.assign(school, {
     name: data.name || '',
     logo: data.logo || null,
+    portalLogo: data.portal_logo || null,
     currency: { code: data.currency?.code || 'QAR', decimals: Number.isInteger(data.currency?.decimals) ? data.currency.decimals : 2 },
     contact: { mobile: data.contact?.mobile || null, email: data.contact?.email || null },
     registrationOpen: Boolean(data.registration_open),

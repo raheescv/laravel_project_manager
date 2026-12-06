@@ -13,6 +13,7 @@ import 'package:invo/features/student_card/widgets/card_status.dart';
 import 'package:invo/features/student_card/widgets/student_card_tile.dart';
 import 'package:invo/features/student_card/widgets/student_list_chrome.dart';
 import 'package:invo/features/student_card/widgets/student_card_grid_tile.dart';
+import 'package:invo/features/student_card/widgets/tap_card_sheet.dart';
 import 'package:invo/shared/domain/constants/global_variables.dart';
 import 'package:invo/shared/domain/constants/mobile_permissions.dart';
 import 'package:invo/shared/domain/helpers/formatters.dart';
@@ -31,7 +32,10 @@ import 'package:invo/shared/widgets/astra_widgets.dart';
 /// Add and Edit each open as their own page — over the shell, rail kept, on a
 /// tablet — and the list follows what they changed through
 /// [StudentUpdatesCubit].
-/// A card tapped on the device searches for whoever holds it, as on Link Card.
+/// A card tapped on the device — or scanned / typed through the search
+/// field's scan button — searches for whoever holds it and, when that names
+/// one student, opens them. Only this list does that: Link / Replace card
+/// read the UID for linking and open nobody.
 /// Gated on `student.view` (router + API) on a School Module tenant.
 class StudentsScreen extends StatefulWidget {
   const StudentsScreen({super.key});
@@ -123,14 +127,37 @@ class _StudentsScreenState extends State<StudentsScreen> {
     final uid = NfcCardReader.normalize(raw);
     if (uid.isEmpty || !mounted || ModalRoute.of(context)?.isCurrent != true) return;
     unawaited(HapticFeedback.mediumImpact());
+    unawaited(_findAndOpen(uid));
+  }
+
+  /// The search field's scan button: tap a card, or type / wedge a card or
+  /// admission number.
+  Future<void> _scan() async {
+    final value = (await showFindStudentSheet(context))?.trim() ?? '';
+    if (value.isEmpty || !mounted) return;
+    await _findAndOpen(value);
+  }
+
+  /// Search for [value] across every student and open the one it names: the
+  /// only result, or the one whose card or admission number is exactly
+  /// [value]. Several or none leave the results on the list.
+  Future<void> _findAndOpen(String value) async {
     _debounce?.cancel();
-    _search.text = uid;
+    _search.text = value;
     _filters
-      ..setSearch(uid)
-      // A tapped card belongs to someone whatever the filters say.
+      ..setSearch(value)
+      // A scanned card belongs to someone whatever the filters say.
       ..clearFilters()
       ..setStatus('');
-    unawaited(_list.load());
+    await _list.load();
+    // A newer scan or search has taken over, or something covers the list.
+    if (!mounted || _search.text != value || ModalRoute.of(context)?.isCurrent != true) return;
+    final rows = _list.state.items.map(StudentCard.fromJson).toList();
+    final key = value.toUpperCase();
+    final uid = NfcCardReader.normalize(value);
+    final exact = rows.where((s) => s.admissionNo.toUpperCase() == key || (uid.isNotEmpty && s.cardUid.toUpperCase() == uid)).toList();
+    final match = rows.length == 1 ? rows.first : exact.length == 1 ? exact.first : null;
+    if (match != null) unawaited(openStudent(context, match.accountId));
   }
 
   void _onSearch(String value) {
@@ -169,6 +196,7 @@ class _StudentsScreenState extends State<StudentsScreen> {
               ? AstraButton(label: 'Add', icon: Icons.person_add_alt_1_outlined, expand: false, onTap: _add)
               : null,
           icon: Icons.nfc_rounded,
+          onScan: _scan,
         ),
         BlocBuilder<StudentsCubit, StudentsState>(
           bloc: _filters,

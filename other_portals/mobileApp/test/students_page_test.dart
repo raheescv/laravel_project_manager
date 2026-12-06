@@ -30,6 +30,7 @@ import 'package:invo/shared/domain/helpers/formatters.dart';
 import 'package:invo/shared/utils/components/theme/index.dart';
 import 'package:invo/shared/utils/router/http_utils/common_exception.dart';
 import 'package:invo/shared/widgets/astra_new_sale_fab.dart';
+import 'package:invo/shared/widgets/astra_side_rail.dart';
 import 'package:invo/shared/widgets/astra_widgets.dart';
 
 import 'support/test_harness.dart';
@@ -69,9 +70,13 @@ class _FakeStudents implements StudentRepository {
     int page = 1,
   }) async {
     lastFilters = {'search': search, 'status': status, 'card_status': cardStatus, 'grade': grade, 'section': section};
+    final q = search.toLowerCase();
+    final rows = [
+      for (final id in balances.keys) _row(id, _name(id), balances[id]!),
+    ].where((r) => q.isEmpty || ['name', 'admission_no', 'card_uid'].any((k) => '${r[k]}'.toLowerCase().contains(q))).toList();
     return StudentsPage(
-      rows: [for (final id in balances.keys) _row(id, _name(id), balances[id]!)],
-      total: balances.length,
+      rows: rows,
+      total: rows.length,
       grades: const ['Grade 5', 'Grade 6'],
       sections: const ['B'],
     );
@@ -244,7 +249,7 @@ void main() {
 
       final page = await cubit.fetchPage(1);
 
-      expect(page.rows, hasLength(2));
+      expect(page.rows, hasLength(1));
       expect(repo.lastFilters, {'search': 'sara', 'status': 'active', 'card_status': 'none', 'grade': 'Grade 5', 'section': ''});
       expect(cubit.state.grades, ['Grade 5', 'Grade 6']);
       expect(cubit.state.isFiltered, isTrue);
@@ -458,6 +463,17 @@ void main() {
       expect(find.text('CARD BALANCE'), findsNothing);
       expect(find.text(Money.of(55)), findsOneWidget);
       expect(find.text(Money.of(30)), findsNothing);
+    });
+
+    testWidgets('on a tablet Students is the first module in the side rail', (tester) async {
+      late List<String> labels;
+      await pump(tester, const Size(1097, 686), home: Builder(builder: (context) {
+        labels = [for (final d in railDestinations(context)) d.label];
+        return const SizedBox();
+      }));
+
+      expect(labels.first, 'Students');
+      expect(labels.where((l) => l == 'Students'), hasLength(1));
     });
 
     testWidgets('a user with only student.view gets no add, edit or delete', (tester) async {
@@ -691,6 +707,38 @@ void main() {
       expect(find.text('Card 04FFEE11'), findsWidgets);
       // Said once, in the drawer — not again on the list beneath.
       expect(find.text('Card 04FFEE11 linked to Sara Ahmed'), findsOneWidget);
+    });
+
+    testWidgets('scanning a card on the list opens its student, whatever the filters', (tester) async {
+      final repo = await pump(tester, const Size(1097, 686));
+
+      await tester.tap(find.byTooltip('Scan a student card'));
+      await tester.pumpAndSettle();
+      expect(find.text('Tap a student card'), findsOneWidget);
+
+      await tester.enterText(find.descendant(of: find.byType(BottomSheet), matching: find.byType(TextField)), '04a21b2c');
+      await tester.tap(find.widgetWithText(AstraButton, 'Go'));
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      expect(repo.lastFilters, {'search': '04a21b2c', 'status': '', 'card_status': '', 'grade': '', 'section': ''});
+      expect(find.text('Tap a student card'), findsNothing);
+      expect(find.text('CARD BALANCE'), findsOneWidget);
+      expect(find.descendant(of: find.byType(StudentDetailScreen), matching: find.text('Omar Ali')), findsWidgets);
+    });
+
+    testWidgets('a scan that matches several students leaves them on the list', (tester) async {
+      await pump(tester, const Size(1097, 686));
+
+      await tester.tap(find.byTooltip('Scan a student card'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.descendant(of: find.byType(BottomSheet), matching: find.byType(TextField)), 'NR');
+      await tester.tap(find.widgetWithText(AstraButton, 'Go'));
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      expect(find.text('CARD BALANCE'), findsNothing);
+      expect(find.text('2 students'), findsOneWidget);
     });
 
     testWidgets('on a tablet the list stays full width; a student opens over it and closing keeps the view', (tester) async {

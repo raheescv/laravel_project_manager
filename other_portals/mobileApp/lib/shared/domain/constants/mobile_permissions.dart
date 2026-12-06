@@ -57,6 +57,10 @@ abstract final class PermissionSlug {
   static const studentRegistrationApprove = 'student registration.approve';
   static const studentTopupCreate = 'student topup.create';
   static const studentTopupRefund = 'student topup.refund';
+  static const studentTopupView = 'student topup.view';
+  // Reports ▸ Recharges: everyone's card top-ups (the web Student Recharge
+  // report). Without it, the top-up permissions show only your own entries.
+  static const studentRechargeReport = 'report.student recharge';
   // Same gate as the web Settings page — editing the shared Sale
   // Configuration (printer & receipt options) from the app.
   static const settings = 'configuration.settings';
@@ -233,6 +237,13 @@ const mobilePermissions = <MobilePermission>[
     description: 'Take money back off a student card',
     group: 'Students',
     icon: Icons.remove_circle_outline,
+  ),
+  MobilePermission(
+    slug: PermissionSlug.studentRechargeReport,
+    label: 'All Card Recharges',
+    description: "Reports ▸ Recharges shows every user's top-ups, not just your own",
+    group: 'Students',
+    icon: Icons.account_balance_wallet_outlined,
   ),
   MobilePermission(
     slug: PermissionSlug.settings,
