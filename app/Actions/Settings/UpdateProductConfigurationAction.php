@@ -22,6 +22,7 @@ class UpdateProductConfigurationAction
         'barcode_prefix' => '',
         'sync_barcode_to_code' => 'no',
         'hide_out_of_stock_sale_items' => 'no',
+        'inventory_transfer_method' => 'direct',
     ];
 
     /**

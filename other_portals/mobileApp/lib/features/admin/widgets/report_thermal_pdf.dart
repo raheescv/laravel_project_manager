@@ -96,7 +96,11 @@ Future<Uint8List> buildBreakdownThermalPdf(
         mainAxisSize: pw.MainAxisSize.min,
         children: [
           ..._masthead(data, brand, r, range),
-          ...(data.kind == ReportExportKind.commission ? _commission(data, brand, r) : _breakdown(data, brand, r)),
+          ...switch (data.kind) {
+            ReportExportKind.commission => _commission(data, brand, r),
+            ReportExportKind.recharges => _recharges(data, brand, r),
+            _ => _breakdown(data, brand, r),
+          },
           ..._footer(brand, r, printed),
         ],
       ),
@@ -516,6 +520,50 @@ List<pw.Widget> _commission(ReportExport d, ReportPdfBrand b, _Roll r) {
   ];
 }
 
+// ---- Card Recharges -----------------------------------------------------------
+
+/// The recharges on the roll: the student, then when and how on a second line;
+/// a refund prints as a minus.
+List<pw.Widget> _recharges(ReportExport d, ReportPdfBrand b, _Roll r) {
+  const heading = 'CARD RECHARGES';
+  final lines = d.lines;
+  if (lines.isEmpty) return [_band(heading, r), _note('No recharges in this period.', r)];
+  final by = b.preparedBy.trim();
+  String detail(ReportExportLine l) => [
+        l.date,
+        if (l.isRefund) 'Refund',
+        l.method,
+        if (!d.ownOnly && l.staff.isNotEmpty) l.staff,
+      ].where((p) => p.isNotEmpty).join(' · ');
+
+  return [
+    if (d.ownOnly && by.isNotEmpty) ...[pw.SizedBox(height: r.s(3)), _centred('Recorded by $by', r.s(8), bold: true)],
+    pw.SizedBox(height: r.s(4)),
+    _tiles([('TOP-UPS', _amt(d.totalTopups)), ('REFUNDS', _amt(d.totalRefunds)), ('NET', _amt(d.totalAmount))], r),
+    _band(heading, r,
+        note: d.truncated ? 'Latest ${lines.length} of ${d.lineCount}' : _count(lines.length, 'entry', plural: 'entries')),
+    _table(
+      r,
+      [
+        const _Col('#', 0.45),
+        const _Col('Student', 3.4),
+        const _Col('Amount', 1.5, right: true),
+      ],
+      [
+        for (var i = 0; i < lines.length; i++)
+          [
+            '${i + 1}',
+            '${lines[i].name}\n${detail(lines[i])}',
+            _amt(lines[i].amount),
+          ],
+      ],
+      total: ['', '${d.staffCount} student${d.staffCount == 1 ? '' : 's'} · Net', _amt(d.totalAmount)],
+    ),
+    if (d.truncated)
+      _note('The list stops at ${lines.length} of ${d.lineCount} entries; the totals cover all of them.', r),
+  ];
+}
+
 // ---- building blocks -------------------------------------------------------
 //
 // No wide solid-black fills: a thermal head can only heat so many dots on one
@@ -714,7 +762,15 @@ pw.Widget _table(
   Set<int> highlight = const {},
 }) {
   pw.Widget cell(String text, _Col col, {bool bold = false, double? size}) {
-    final t = _t(text, size ?? r.s(7.4), bold: bold, align: col.right ? pw.TextAlign.right : null);
+    final lines = text.split('\n');
+    // Each line of a two-line cell is its own Text, so an Arabic name on the
+    // first line doesn't turn the English detail under it right-to-left.
+    final t = lines.length > 1 && !col.right
+        ? pw.Column(
+            crossAxisAlignment: pw.CrossAxisAlignment.start,
+            children: [for (final line in lines) _t(line, size ?? r.s(7.4), bold: bold)],
+          )
+        : _t(text, size ?? r.s(7.4), bold: bold, align: col.right ? pw.TextAlign.right : null);
     return pw.Container(
       alignment: col.right ? pw.Alignment.centerRight : pw.Alignment.centerLeft,
       padding: pw.EdgeInsets.symmetric(horizontal: r.s(1.8), vertical: r.s(1.8)),
@@ -762,7 +818,7 @@ String _amt(double v) => Money.plain(v);
 /// Equal to the cent — the server rounds every amount to two places.
 bool _same(double a, double b) => (a - b).abs() < 0.005;
 
-String _count(int n, String noun) => '$n $noun${n == 1 ? '' : 's'}';
+String _count(int n, String noun, {String? plural}) => '$n ${n == 1 ? noun : (plural ?? '${noun}s')}';
 
 /// Share of the whole, e.g. `38%` / `4.5%`; '-' when there is no whole to share.
 String _share(double part, double whole) {

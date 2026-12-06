@@ -25,6 +25,12 @@ class Table extends Component
 
     public $from_branch_id = '';
 
+    /** Transfers this branch sends or receives. */
+    public $branch_id = '';
+
+    /** Show only requests the current branch has to approve, whatever the other filters say. */
+    public bool $awaiting_approval = false;
+
     public $limit = 10;
 
     public $selected = [];
@@ -45,7 +51,8 @@ class Table extends Component
     {
         $this->from_date = date('Y-m-d');
         $this->to_date = date('Y-m-d');
-        $this->from_branch_id = session('branch_id');
+        $this->branch_id = session('branch_id');
+        $this->from_branch_id = '';
         $this->to_branch_id = '';
     }
 
@@ -78,6 +85,12 @@ class Table extends Component
         }
     }
 
+    public function toggleAwaitingApproval(): void
+    {
+        $this->awaiting_approval = ! $this->awaiting_approval;
+        $this->resetPage();
+    }
+
     public function updated($key, $value)
     {
         if (! in_array($key, ['SelectAll']) && ! preg_match('/^selected\..*/', $key)) {
@@ -106,7 +119,11 @@ class Table extends Component
 
     public function render()
     {
-        $data = InventoryTransfer::orderBy($this->sortField, $this->sortDirection)
+        $awaitingApprovalCount = InventoryTransfer::query()->awaitingApprovalBy(session('branch_id'))->count();
+
+        $data = InventoryTransfer::with('fromBranch:id,name', 'toBranch:id,name')
+            ->orderBy($this->sortField, $this->sortDirection)
+            ->when($this->awaiting_approval, fn ($query) => $query->awaitingApprovalBy(session('branch_id')))
             ->when($this->search ?? '', function ($query, $value) {
                 return $query->where(function ($q) use ($value): void {
                     $value = trim($value);
@@ -114,26 +131,30 @@ class Table extends Component
                         ->orWhere('status', 'like', "%{$value}%");
                 });
             })
-            ->when($this->from_date ?? '', function ($query, $value) {
+            ->when(! $this->awaiting_approval ? ($this->from_date ?? '') : '', function ($query, $value) {
                 return $query->where('date', '>=', date('Y-m-d', strtotime($value)));
             })
-            ->when($this->to_date ?? '', function ($query, $value) {
+            ->when(! $this->awaiting_approval ? ($this->to_date ?? '') : '', function ($query, $value) {
                 return $query->where('date', '<=', date('Y-m-d', strtotime($value)));
             })
-            ->when($this->status ?? '', function ($query, $value) {
+            ->when(! $this->awaiting_approval ? ($this->status ?? '') : '', function ($query, $value) {
                 return $query->where('status', $value);
             })
-            ->when($this->to_branch_id ?? '', function ($query, $value) {
+            ->when(! $this->awaiting_approval ? ($this->to_branch_id ?? '') : '', function ($query, $value) {
                 return $query->where('to_branch_id', $value);
             })
-            ->when($this->from_branch_id ?? '', function ($query, $value) {
+            ->when(! $this->awaiting_approval ? ($this->from_branch_id ?? '') : '', function ($query, $value) {
                 return $query->where('from_branch_id', $value);
+            })
+            ->when(! $this->awaiting_approval ? ($this->branch_id ?? '') : '', function ($query, $value) {
+                return $query->where(fn ($q) => $q->where('from_branch_id', $value)->orWhere('to_branch_id', $value));
             })
             ->latest()
             ->paginate($this->limit);
 
         return view('livewire.inventory-transfer.table', [
             'data' => $data,
+            'awaitingApprovalCount' => $awaitingApprovalCount,
         ]);
     }
 }

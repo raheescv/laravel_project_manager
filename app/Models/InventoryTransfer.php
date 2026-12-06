@@ -6,6 +6,7 @@ use App\Traits\BelongsToTenant;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Collection;
 use OwenIt\Auditing\Auditable;
 use OwenIt\Auditing\Contracts\Auditable as AuditableContracts;
 
@@ -14,10 +15,31 @@ class InventoryTransfer extends Model implements AuditableContracts
     use Auditable;
     use BelongsToTenant;
 
+    /** Stock leaves the current branch for another one. */
+    public const TYPE_SEND = 'send';
+
+    /** The current branch asks another branch for stock. */
+    public const TYPE_REQUEST = 'request';
+
+    public const METHOD_DIRECT = 'direct';
+
+    public const METHOD_APPROVAL = 'approval';
+
+    /** @var array<string, string> */
+    public const STATUSES = [
+        'pending' => 'Draft',
+        'requested' => 'Awaiting Approval',
+        'dispatched' => 'Awaiting Receipt',
+        'completed' => 'Completed',
+        'rejected' => 'Rejected',
+        'cancelled' => 'Cancelled',
+    ];
+
     protected $fillable = [
         'tenant_id',
         'date',
         'branch_id',
+        'type',
         'from_branch_id',
         'to_branch_id',
         'description',
@@ -25,6 +47,12 @@ class InventoryTransfer extends Model implements AuditableContracts
         'created_by',
         'approved_by',
         'approved_at',
+        'rejected_by',
+        'rejected_at',
+        'response_note',
+        'received_by',
+        'received_at',
+        'received_note',
         'signature',
         'updated_by',
     ];
@@ -39,6 +67,132 @@ class InventoryTransfer extends Model implements AuditableContracts
     public static function scopePending($query)
     {
         return $query->where('status', 'pending');
+    }
+
+    /**
+     * Settings → Product → Inventory Transfer Method. "approval" makes every
+     * outgoing transfer wait for the receiving branch; "direct" (the default)
+     * moves the stock the moment it is saved.
+     */
+    public static function transferMethod(): string
+    {
+        $method = Configuration::where('key', 'inventory_transfer_method')->value('value');
+
+        return $method === self::METHOD_APPROVAL ? self::METHOD_APPROVAL : self::METHOD_DIRECT;
+    }
+
+    public static function requiresApproval(): bool
+    {
+        return self::transferMethod() === self::METHOD_APPROVAL;
+    }
+
+    public function isStockRequest(): bool
+    {
+        return $this->type === self::TYPE_REQUEST;
+    }
+
+    /**
+     * The branch that raised it: the sender of a transfer, the asker of a stock request.
+     */
+    public function initiatingBranchId(): int
+    {
+        return (int) ($this->isStockRequest() ? $this->to_branch_id : $this->from_branch_id);
+    }
+
+    /**
+     * The branch that must approve it: the receiver of a transfer, the supplier of a stock request.
+     */
+    public function approvingBranchId(): int
+    {
+        return (int) ($this->isStockRequest() ? $this->from_branch_id : $this->to_branch_id);
+    }
+
+    /**
+     * Active users who work at the branch: their default branch or an assigned one.
+     *
+     * @return Collection<int, User>
+     */
+    public function branchUsers(int $branchId): Collection
+    {
+        return User::withoutGlobalScopes()
+            ->where('tenant_id', $this->tenant_id)
+            ->active()
+            ->where(function ($query) use ($branchId): void {
+                $query->where('default_branch_id', $branchId)
+                    ->orWhereHas('branches', fn ($branches) => $branches->where('branch_id', $branchId));
+            })
+            ->get();
+    }
+
+    /**
+     * Who can answer this request: users of the approving branch holding
+     * 'inventory transfer.approve'. Admin accounts need the permission too.
+     *
+     * @return Collection<int, User>
+     */
+    public function approvers(): Collection
+    {
+        return $this->branchUsers($this->approvingBranchId())
+            ->filter(fn (User $user): bool => $user->can('inventory transfer.approve'))
+            ->values();
+    }
+
+    /**
+     * Active users of the requesting branch who confirm what a stock request
+     * actually delivered — the same 'inventory transfer.approve' permission.
+     *
+     * @return Collection<int, User>
+     */
+    public function receivers(): Collection
+    {
+        return $this->branchUsers((int) $this->to_branch_id)
+            ->filter(fn (User $user): bool => $user->can('inventory transfer.approve'))
+            ->values();
+    }
+
+    public function isAwaitingApproval(): bool
+    {
+        return $this->status === 'requested';
+    }
+
+    /**
+     * A stock request the supplier approved; the requesting branch still has to
+     * confirm the quantity received before any stock moves.
+     */
+    public function isAwaitingReceipt(): bool
+    {
+        return $this->status === 'dispatched';
+    }
+
+    /**
+     * The branch whose turn it is: the approver while requested, the receiver
+     * of a stock request once dispatched. Null when nobody has to act.
+     */
+    public function actingBranchId(): ?int
+    {
+        return match ($this->status) {
+            'requested' => $this->approvingBranchId(),
+            'dispatched' => (int) $this->to_branch_id,
+            default => null,
+        };
+    }
+
+    public function statusLabel(): string
+    {
+        return self::STATUSES[$this->status] ?? ucfirst((string) $this->status);
+    }
+
+    /**
+     * Transfers waiting on the given branch: requests it has to approve and
+     * dispatched stock requests whose receipt it has to confirm.
+     */
+    public function scopeAwaitingApprovalBy($query, $branchId)
+    {
+        return $query->where(function ($q) use ($branchId): void {
+            $q->where(fn ($send) => $send->where('status', 'requested')->where('type', self::TYPE_SEND)->where('to_branch_id', $branchId))
+                ->orWhere(fn ($request) => $request->where('status', 'requested')->where('type', self::TYPE_REQUEST)->where('from_branch_id', $branchId))
+                ->orWhere(fn ($receipt) => $receipt->where('status', 'dispatched')->where('to_branch_id', $branchId));
+        });
     }
 
     public static function scopeCurrentBranch($query)
@@ -80,6 +234,18 @@ class InventoryTransfer extends Model implements AuditableContracts
     public function approvedBy(): BelongsTo
     {
         return $this->belongsTo(User::class, 'approved_by');
+    }
+
+    /** @return BelongsTo<User, $this> */
+    public function receivedBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'received_by');
+    }
+
+    /** @return BelongsTo<User, $this> */
+    public function rejectedBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'rejected_by');
     }
 
     /** @return BelongsTo<User, $this> */

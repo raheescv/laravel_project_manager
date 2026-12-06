@@ -172,3 +172,12 @@ it('backs the list and its search with dedicated indexes', function (): void {
     expect($indexes)->toContain('idx_products_search', 'idx_products_list_heads', 'idx_products_list_brand', 'idx_products_tenant_color')
         ->and(Product::query()->whereKey($this->bag->id)->value('search_text'))->toContain('Leather Bag');
 });
+
+it('shows products added since the list loaded when refreshed', function (): void {
+    $table = Livewire::test(Table::class)->assertSeeHtml('aria-label="Refresh product list"');
+    $cap = Product::factory()->create(['unit_id' => $this->shoe->unit_id, 'name' => 'Wool Cap']);
+
+    $table->call('$refresh');
+
+    expect($table->viewData('data')->pluck('id'))->toContain($cap->id);
+});

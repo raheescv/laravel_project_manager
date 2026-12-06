@@ -302,8 +302,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
       'itemwise' => ExportReport.items,
       'categorywise' => ExportReport.categories,
       'commission' => ExportReport.commission,
-      // No printed recharge report yet; the picker opens on the overview.
-      'recharges' => ExportReport.overview,
+      'recharges' => ExportReport.recharges,
       _ => ExportReport.staff,
     };
   }
@@ -317,16 +316,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
   /// Whether the Recharges breakdown is offered: a School Module business,
   /// and the full recharge report or any of the counter's top-up permissions
   /// (which read their own entries).
-  bool get _canSeeRecharges {
-    if (!_storage.schoolEnabled) return false;
-    final auth = context.read<AuthCubit>();
-    return [
-      PermissionSlug.studentRechargeReport,
-      PermissionSlug.studentTopupView,
-      PermissionSlug.studentTopupCreate,
-      PermissionSlug.studentTopupRefund,
-    ].any(auth.hasPermission);
-  }
+  bool get _canSeeRecharges => canSeeRecharges(context);
 
   /// Whether the recharges are everyone's or only the ones this user recorded —
   /// the server scopes them by the same permission.

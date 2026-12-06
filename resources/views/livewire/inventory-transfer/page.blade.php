@@ -6,15 +6,20 @@
                     <div class="row mb-2">
                         <div class="col-md-3">
                             <div wire:ignore>
-                                <label for="from_branch_id" class="form-label">From Branch *</label>
-                                {{ html()->select('from_branch_id', $fromBranch)->value($inventory_transfers['from_branch_id'])->class('select-branch_id-list selected_branch_id')->id('from_branch_id')->placeholder('Select Branch') }}
+                                <label for="from_branch_id" class="form-label">{{ $type === 'request' ? 'Request From Branch *' : 'From Branch *' }}</label>
+                                {{ html()->select('from_branch_id', $fromBranch)->value($inventory_transfers['from_branch_id'])->class('select-branch_id-list selected_branch_id')->id('from_branch_id')->placeholder('Select Branch')->attribute('data-cross-branch', $type === 'request' ? '1' : '0') }}
                             </div>
                         </div>
                         <div class="col-md-3">
-                            <div wire:ignore>
-                                <label for="to_branch_id" class="form-label">To Branch *</label>
-                                {{ html()->select('to_branch_id', $toBranch)->value($inventory_transfers['to_branch_id'])->class('select-branch_id-list')->id('to_branch_id')->placeholder('Select Branch') }}
-                            </div>
+                            @if ($type === 'request')
+                                <label class="form-label">To Branch (this branch)</label>
+                                <input type="text" class="form-control" value="{{ collect($toBranch)->first() }}" readonly>
+                            @else
+                                <div wire:ignore>
+                                    <label for="to_branch_id" class="form-label">To Branch *</label>
+                                    {{ html()->select('to_branch_id', $toBranch)->value($inventory_transfers['to_branch_id'])->class('select-branch_id-list')->id('to_branch_id')->placeholder('Select Branch') }}
+                                </div>
+                            @endif
                         </div>
                         <div class="col-md-3">
                         </div>
@@ -23,6 +28,16 @@
                             {{ html()->date('date')->value('')->class('form-control')->attribute('wire:model', 'inventory_transfers.date') }}
                         </div>
                     </div>
+                    @if ($type === 'request' || ($requiresApproval && ($inventory_transfers['status'] ?? '') !== 'completed'))
+                        <div class="alert alert-info py-2 mb-2">
+                            <i class="fa fa-info-circle me-1"></i>
+                            @if ($type === 'request')
+                                The selected branch will be notified and approve the quantity it can deliver. Then this branch confirms the quantity received. Stock moves only after that confirmation.
+                            @else
+                                Transfers need approval: the receiving branch will be notified, verify the quantity received and approve it. Stock moves only after approval.
+                            @endif
+                        </div>
+                    @endif
                     <div class="row">
                         <div class="col-md-12">
                             <label for="description" class="form-label">Description</label>
@@ -59,7 +74,7 @@
                                                     <th>Barcode</th>
                                                     <th class="text-end">{{ $fromBranchName ?: 'From Branch' }} Stock</th>
                                                     <th class="text-end">{{ $toBranchName ?: 'To Branch' }} Stock</th>
-                                                    <th class="text-end">Quantity</th>
+                                                    <th class="text-end">{{ $type === 'request' ? 'Requested Qty' : 'Quantity' }}</th>
                                                     <th>Action</th>
                                                 </tr>
                                             </thead>
@@ -120,7 +135,13 @@
                                 <button type="button" wire:click='save("pending")' class="btn btn-success btn-icon flex-fill">Save</button>
                             @endif
                             &nbsp;
-                            <button type="button" wire:confirm="Are you sure to submit this?"  wire:click='save("completed")' class="btn btn-primary btn-icon flex-fill">Transfer</button>
+                            @if ($this->canTransferDirectly())
+                                <button type="button" wire:confirm="Are you sure to submit this?" wire:click='save("completed")' class="btn btn-primary btn-icon flex-fill">Transfer</button>
+                            @else
+                                <button type="button" wire:confirm="Send this {{ $type === 'request' ? 'stock request' : 'transfer' }} to the other branch for approval?" wire:click='save("requested")' class="btn btn-primary btn-icon flex-fill">
+                                    <i class="fa fa-paper-plane me-1"></i> Send Request
+                                </button>
+                            @endif
                         </div>
                     </div>
                 </form>
@@ -131,7 +152,8 @@
         <script>
             $(document).ready(function() {
 
-                document.querySelector('#to_branch_id').tomselect.open();
+                const firstBranchBox = document.querySelector('#to_branch_id') || document.querySelector('#from_branch_id');
+                firstBranchBox?.tomselect?.open();
 
                 $('#inventory_id').on('change', function(e) {
                     const value = $(this).val() || null;
@@ -140,7 +162,8 @@
                 $('#from_branch_id').on('change', function(e) {
                     const value = $(this).val() || null;
                     @this.set('inventory_transfers.from_branch_id', value);
-                    document.querySelector('#to_branch_id').tomselect.open();
+                    const toBranchBox = document.querySelector('#to_branch_id');
+                    (toBranchBox || document.querySelector('#inventory_id'))?.tomselect?.open();
                 });
                 $('#to_branch_id').on('change', function(e) {
                     const value = $(this).val() || null;

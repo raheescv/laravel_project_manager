@@ -25,6 +25,7 @@ Route::middleware('auth')->group(function (): void {
         Route::name('transfer::')->prefix('transfer')->controller(InventoryTransferController::class)->group(function (): void {
             Route::get('', 'index')->name('index')->can('inventory transfer.view');
             Route::get('create', 'page')->name('create')->can('inventory transfer.create');
+            Route::get('request', 'requestPage')->name('request')->can('inventory transfer.create')->middleware(EnsureBranchSelected::class);
             Route::get('edit/{id}', 'page')->name('edit')->can('inventory transfer.edit');
             Route::get('view/{id}', 'view')->name('view')->can('inventory transfer.view');
             Route::get('print/{id}', 'print')->name('print');

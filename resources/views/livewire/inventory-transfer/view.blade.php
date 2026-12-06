@@ -38,6 +38,110 @@
             </div>
         </div>
 
+        @php
+            $approvingBranchName = $model->isStockRequest() ? $model->fromBranch?->name : $model->toBranch?->name;
+            $initiatingBranchName = $model->isStockRequest() ? $model->toBranch?->name : $model->fromBranch?->name;
+            $canRespond = $this->canRespond();
+            $canConfirm = $this->canConfirmReceipt();
+            $canEditQty = $canRespond || $canConfirm;
+            $hasRequestedColumn = $model->items->contains(fn ($item) => $item->requested_quantity !== null);
+            $hasApprovedColumn = (! $model->isAwaitingReceipt() || $canConfirm) && $model->items->contains(fn ($item) => $item->approved_quantity !== null);
+            $rejectedAtReceipt = $model->status === 'rejected' && $model->isStockRequest() && $model->approved_by;
+            $quantityHeading = match (true) {
+                $canRespond => $model->isStockRequest() ? 'Qty To Deliver' : 'Qty Received',
+                $canConfirm => 'Qty Received',
+                $model->isAwaitingReceipt() => 'Approved To Deliver',
+                $hasApprovedColumn => 'Received',
+                $hasRequestedColumn => 'Approved',
+                default => 'Quantity',
+            };
+        @endphp
+
+        @if ($model->isAwaitingApproval())
+            <div class="alert {{ $canRespond ? 'alert-warning' : 'alert-info' }} d-flex flex-wrap align-items-center justify-content-between gap-2 mb-4">
+                <div>
+                    <i class="fa fa-clock-o me-1"></i>
+                    @if ($canRespond)
+                        <strong>{{ $initiatingBranchName }}</strong>
+                        {{ $model->isStockRequest() ? 'requested this stock from your branch.' : 'sent this stock to your branch.' }}
+                        {{ $model->isStockRequest() ? 'Set the quantity you will deliver' : 'Verify the quantity received' }} below, then approve or reject it.
+                    @else
+                        Waiting for <strong>{{ $approvingBranchName }}</strong> to approve this {{ $model->isStockRequest() ? 'stock request' : 'transfer' }}.
+                        {{ $model->isStockRequest() ? 'After that, ' . $initiatingBranchName . ' confirms the quantity received, and only then stock moves.' : 'Stock moves only after approval.' }}
+                        @if ($model->approvingBranchId() === (int) session('branch_id'))
+                            <div class="mt-1 text-danger">
+                                <i class="fa fa-lock me-1"></i>
+                                You are in {{ $approvingBranchName }}, but your role does not have the <strong>Inventory Transfer &rarr; approve</strong> permission.
+                            </div>
+                        @endif
+                        @php $approverNames = $this->approverNames(); @endphp
+                        <div class="mt-1 small">
+                            @if (count($approverNames))
+                                <i class="fa fa-user me-1"></i> Can approve: <strong>{{ implode(', ', $approverNames) }}</strong>
+                            @else
+                                <i class="fa fa-exclamation-triangle me-1"></i>
+                                No one in {{ $approvingBranchName }} can approve it yet. Give the <strong>Inventory Transfer &rarr; approve</strong> permission to a role in
+                                Settings &rarr; Roles (press <em>Sync Permissions</em> first if it is not listed).
+                            @endif
+                        </div>
+                    @endif
+                </div>
+                @if ($this->canCancelRequest())
+                    <button type="button" class="btn btn-sm btn-outline-danger" wire:click="cancelRequest" wire:confirm="Cancel this request?">
+                        <i class="fa fa-times me-1"></i> Cancel Request
+                    </button>
+                @endif
+            </div>
+        @elseif ($model->isAwaitingReceipt())
+            <div class="alert {{ $canConfirm ? 'alert-warning' : 'alert-info' }} mb-4">
+                <i class="fa fa-truck me-1"></i>
+                <strong>{{ $model->fromBranch?->name }}</strong> approved this stock request{{ $model->approvedBy ? ' (' . $model->approvedBy->name . ')' : '' }}.
+                @if ($canConfirm)
+                    Check what actually arrived, enter the <strong>quantity received</strong> below and confirm. Stock moves only after you confirm.
+                @else
+                    Waiting for <strong>{{ $model->toBranch?->name }}</strong> to confirm the quantity received. Stock moves only after that.
+                    @if ((int) $model->to_branch_id === (int) session('branch_id'))
+                        <div class="mt-1 text-danger">
+                            <i class="fa fa-lock me-1"></i>
+                            You are in {{ $model->toBranch?->name }}, but your role does not have the <strong>Inventory Transfer &rarr; approve</strong> permission.
+                        </div>
+                    @endif
+                    @php $receiverNames = $this->approverNames(); @endphp
+                    <div class="mt-1 small">
+                        @if (count($receiverNames))
+                            <i class="fa fa-user me-1"></i> Can confirm: <strong>{{ implode(', ', $receiverNames) }}</strong>
+                        @else
+                            <i class="fa fa-exclamation-triangle me-1"></i>
+                            No one in {{ $model->toBranch?->name }} can confirm it yet. Give the <strong>Inventory Transfer &rarr; approve</strong> permission to a role in Settings &rarr; Roles.
+                        @endif
+                    </div>
+                @endif
+                @if ($model->response_note)
+                    <div class="mt-1">Note from {{ $model->fromBranch?->name }}: {{ $model->response_note }}</div>
+                @endif
+            </div>
+        @elseif ($model->status === 'rejected')
+            <div class="alert alert-danger mb-4">
+                <i class="fa fa-ban me-1"></i>
+                {{ $rejectedAtReceipt ? 'Receipt rejected' : 'Rejected' }} by <strong>{{ $model->rejectedBy?->name }}</strong> ({{ $rejectedAtReceipt ? $model->toBranch?->name : $approvingBranchName }}){{ $model->rejected_at ? ' on ' . systemDateTime($model->rejected_at) : '' }}.
+                @if ($rejectedAtReceipt ? $model->received_note : $model->response_note)
+                    <div class="mt-1">Reason: {{ $rejectedAtReceipt ? $model->received_note : $model->response_note }}</div>
+                @endif
+            </div>
+        @elseif ($model->status === 'completed' && ($model->response_note || $model->received_by))
+            <div class="alert alert-success mb-4">
+                @if ($model->received_by)
+                    <div><i class="fa fa-check me-1"></i> Receipt confirmed by <strong>{{ $model->receivedBy?->name }}</strong> ({{ $model->toBranch?->name }}){{ $model->received_at ? ' on ' . systemDateTime($model->received_at) : '' }}.</div>
+                @endif
+                @if ($model->response_note)
+                    <div><i class="fa fa-comment-o me-1"></i> Approval note: {{ $model->response_note }}</div>
+                @endif
+                @if ($model->received_note)
+                    <div><i class="fa fa-comment-o me-1"></i> Receipt note: {{ $model->received_note }}</div>
+                @endif
+            </div>
+        @endif
+
         <!-- Info Cards Grid -->
         <div class="info-grid mb-5">
             <div class="row g-4">
@@ -72,8 +176,9 @@
                             <h6 class="text-muted mb-1">Status</h6>
                             <div class="status-badge">
                                 <span class="status-dot"></span>
-                                {{ ucFirst($model->status) }}
+                                {{ $model->statusLabel() }}
                             </div>
+                            <small class="text-muted">{{ $model->isStockRequest() ? 'Stock Request' : 'Stock Transfer' }}</small>
                         </div>
                     </div>
                 </div>
@@ -94,8 +199,13 @@
                             <i class="fa fa-shield"></i>
                         </div>
                         <div class="card-content">
-                            <h6 class="text-muted mb-1">Approved By</h6>
-                            <h4 class="mb-0">{{ $model->approvedBy?->name }}</h4>
+                            @if ($model->status === 'rejected')
+                                <h6 class="text-muted mb-1">Rejected By</h6>
+                                <h4 class="mb-0">{{ $model->rejectedBy?->name }}</h4>
+                            @else
+                                <h6 class="text-muted mb-1">Approved By</h6>
+                                <h4 class="mb-0">{{ $model->approvedBy?->name ?? ($model->isAwaitingApproval() ? 'Pending · ' . $approvingBranchName : '') }}</h4>
+                            @endif
                         </div>
                     </div>
                 </div>
@@ -110,11 +220,13 @@
                     Transfer Items
                 </h4>
                 <div class="actions d-flex gap-3">
-                    @if ($model['status'] != 'cancelled')
+                    @if (! in_array($model['status'], ['cancelled', 'rejected']))
                         <button class="btn btn-light btn-with-icon" onclick="window.open('{{ route('inventory::transfer::print', $model['id']) }}', '_blank')">
                             <i class="fa fa-print"></i>
                             <span>Print</span>
                         </button>
+                    @endif
+                    @if (in_array($model['status'], ['pending', 'completed']))
                         @can('inventory transfer.edit completed')
                             <a href="{{ route('inventory::transfer::edit', $model['id']) }}" class="btn btn-primary btn-with-icon">
                                 <i class="fa fa-pencil"></i>
@@ -133,7 +245,16 @@
                             <th width="30%">Product</th>
                             <th>Batch</th>
                             <th>Barcode</th>
-                            <th class="text-end">Quantity</th>
+                            @if ($hasRequestedColumn)
+                                <th class="text-end">Requested</th>
+                            @endif
+                            @if ($hasApprovedColumn)
+                                <th class="text-end">Approved</th>
+                            @endif
+                            @if ($canEditQty)
+                                <th class="text-end">{{ $model->fromBranch?->name }} Stock</th>
+                            @endif
+                            <th class="text-end">{{ $quantityHeading }}</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -143,18 +264,69 @@
                                 <td> <a href="{{ route('inventory::product::view', $item->product_id) }}">{{ $item['name'] }}</a> </td>
                                 <td>{{ $item->inventory->batch }}</td>
                                 <td>{{ $item->inventory->barcode }}</td>
-                                <td class="text-end">{{ $item['quantity'] }}</td>
+                                @if ($hasRequestedColumn)
+                                    <td class="text-end">{{ $item->requested_quantity !== null ? round($item->requested_quantity, 3) : '-' }}</td>
+                                @endif
+                                @if ($hasApprovedColumn)
+                                    <td class="text-end">{{ $item->approved_quantity !== null ? round($item->approved_quantity, 3) : '-' }}</td>
+                                @endif
+                                @if ($canEditQty)
+                                    <td class="text-end">{{ round((float) $item->inventory?->quantity, 3) }}</td>
+                                    <td class="text-end" style="width: 160px">
+                                        <input type="number" min="0" max="{{ $item['quantity'] }}" step="any" class="form-control form-control-sm text-end select_on_focus"
+                                            wire:model="approvedQuantities.{{ $item->id }}">
+                                    </td>
+                                @else
+                                    <td class="text-end">{{ $item['quantity'] }}</td>
+                                @endif
                             </tr>
                         @endforeach
                     </tbody>
                     <tfoot>
                         <tr>
-                            <td colspan="4" class="text-end fw-bold">Total</td>
+                            <td colspan="{{ 4 + ($hasRequestedColumn ? 1 : 0) + ($hasApprovedColumn ? 1 : 0) + ($canEditQty ? 1 : 0) }}" class="text-end fw-bold">{{ $canRespond ? 'Requested Total' : ($canConfirm ? 'Approved Total' : 'Total') }}</td>
                             <td class="text-end fw-bold">{{ currency(collect($model->items)->sum('quantity')) }}</td>
                         </tr>
                     </tfoot>
                 </table>
             </div>
+
+            @if ($canConfirm)
+                <div class="card border mt-3">
+                    <div class="card-body">
+                        <label for="responseNote" class="form-label fw-medium">Note to {{ $model->fromBranch?->name }} <span class="text-muted small">(optional)</span></label>
+                        <textarea id="responseNote" rows="2" class="form-control mb-3" wire:model="responseNote" maxlength="255" placeholder="e.g. 1 carton short"></textarea>
+                        <div class="d-flex gap-2">
+                            <button type="button" class="btn btn-success flex-fill" wire:click="confirmReceipt" wire:loading.attr="disabled"
+                                wire:confirm="Confirm the quantities received? Stock will move from {{ $model->fromBranch?->name }} to {{ $model->toBranch?->name }}.">
+                                <i class="fa fa-check-square-o me-1"></i> Confirm Receipt
+                            </button>
+                            <button type="button" class="btn btn-outline-danger flex-fill" wire:click="reject" wire:loading.attr="disabled" wire:confirm="Reject this delivery? No stock will move.">
+                                <i class="fa fa-ban me-1"></i> Reject
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            @endif
+
+            @if ($canRespond)
+                <div class="card border mt-3">
+                    <div class="card-body">
+                        <label for="responseNote" class="form-label fw-medium">Note to {{ $initiatingBranchName }} <span class="text-muted small">(optional, shown with the approval or rejection)</span></label>
+                        <textarea id="responseNote" rows="2" class="form-control mb-3" wire:model="responseNote" maxlength="255"
+                            placeholder="{{ $model->isStockRequest() ? 'e.g. Only 5 available, rest next week' : 'e.g. 2 pieces arrived damaged' }}"></textarea>
+                        <div class="d-flex gap-2">
+                            <button type="button" class="btn btn-success flex-fill" wire:click="approve" wire:loading.attr="disabled"
+                                wire:confirm="{{ $model->isStockRequest() ? 'Approve these quantities? ' . $model->toBranch?->name . ' will confirm receipt before stock moves.' : 'Approve with the quantities entered? Stock will move from ' . $model->fromBranch?->name . ' to ' . $model->toBranch?->name . '.' }}">
+                                <i class="fa fa-check me-1"></i> Approve
+                            </button>
+                            <button type="button" class="btn btn-outline-danger flex-fill" wire:click="reject" wire:loading.attr="disabled" wire:confirm="Reject this request? No stock will move.">
+                                <i class="fa fa-ban me-1"></i> Reject
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            @endif
         </div>
 
         <!-- Description Section -->

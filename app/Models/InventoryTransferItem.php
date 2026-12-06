@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Scopes\AssignedBranchScope;
 use App\Traits\BelongsToTenantThroughParent;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -23,6 +24,8 @@ class InventoryTransferItem extends Model implements AuditableContracts
         'product_id',
         'inventory_id',
         'quantity',
+        'requested_quantity',
+        'approved_quantity',
         'remark',
     ];
 
@@ -58,7 +61,7 @@ class InventoryTransferItem extends Model implements AuditableContracts
     /** @return BelongsTo<Inventory, $this> */
     public function inventory(): BelongsTo
     {
-        return $this->belongsTo(Inventory::class);
+        return $this->belongsTo(Inventory::class)->withoutGlobalScope(AssignedBranchScope::class);
     }
 
     public function getNameAttribute()

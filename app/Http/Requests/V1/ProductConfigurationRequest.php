@@ -22,6 +22,7 @@ class ProductConfigurationRequest extends FormRequest
             'barcode_prefix' => ['sometimes', 'nullable', 'string', 'max:10'],
             'sync_barcode_to_code' => ['sometimes', Rule::in(['yes', 'no'])],
             'hide_out_of_stock_sale_items' => ['sometimes', Rule::in(['yes', 'no'])],
+            'inventory_transfer_method' => ['sometimes', Rule::in(['direct', 'approval'])],
         ];
     }
 
@@ -33,6 +34,7 @@ class ProductConfigurationRequest extends FormRequest
         return [
             'barcode_type.in' => 'Barcode type must be Product Wise or System Generation.',
             'barcode_prefix.max' => 'The barcode prefix can be at most 10 characters.',
+            'inventory_transfer_method.in' => 'Inventory transfer method must be Direct Transfer or Request & Approval.',
         ];
     }
 }

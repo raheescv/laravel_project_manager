@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import 'package:invo/features/admin/screens/v3/report_preview_screen.dart';
 import 'package:invo/features/admin/screens/v3/reports_screen.dart';
 import 'package:invo/shared/domain/constants/mobile_permissions.dart';
 import 'package:invo/shared/domain/models/index.dart';
@@ -127,5 +128,17 @@ void main() {
     expect(find.text('14 Jun · 10:42 · Office · Cash · Maya Chen'), findsOneWidget);
     expect(find.text('Net recharged'), findsOneWidget);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Card Recharges is printable only where the Recharges tab is offered', (tester) async {
+    final d = TestHarness();
+    await d.init(admin: true);
+    addTearDown(d.dispose);
+    await openBreakdown(tester, d);
+    final context = tester.element(find.byType(ReportsScreen));
+    expect(printableReports(context), contains(ExportReport.recharges));
+
+    await d.storage.setSchoolEnabled(false);
+    expect(printableReports(context), isNot(contains(ExportReport.recharges)));
   });
 }

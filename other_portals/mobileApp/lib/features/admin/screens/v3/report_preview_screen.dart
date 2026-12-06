@@ -18,10 +18,12 @@ import 'package:invo/features/auth/logic/auth_cubit/auth_cubit.dart';
 import 'package:invo/features/settings/logic/print_settings_cubit/print_settings_cubit.dart';
 import 'package:invo/shared/domain/constants/mobile_permissions.dart';
 import 'package:invo/shared/domain/helpers/formatters.dart';
+import 'package:invo/shared/domain/constants/global_variables.dart';
 import 'package:invo/shared/domain/models/index.dart';
 import 'package:invo/shared/logic/branch_cubit/branch_cubit.dart';
 import 'package:invo/shared/utils/components/theme/index.dart';
 import 'package:invo/shared/utils/printing/pdf_export.dart';
+import 'package:invo/shared/utils/local_storage/local_storage_service.dart';
 import 'package:invo/shared/utils/router/http_utils/common_exception.dart';
 import 'package:invo/shared/widgets/astra_snack.dart';
 import 'package:invo/shared/widgets/pdf_preview_page.dart';
@@ -34,6 +36,7 @@ enum ExportReport {
   categories('Category Sales', 'Sales mix by category', Icons.category_outlined),
   staff('Staff Sales', 'Revenue per person', Icons.people_alt_outlined),
   commission('Staff Commission', 'Commission per person and product', Icons.percent_rounded),
+  recharges('Card Recharges', 'Student card top-ups and refunds', Icons.account_balance_wallet_outlined),
   daySession('Sale Bill Report', 'The day session in the date filter', Icons.receipt_long_outlined);
 
   const ExportReport(this.title, this.hint, this.icon);
@@ -49,6 +52,7 @@ enum ExportReport {
         ExportReport.categories => ReportExportKind.categories,
         ExportReport.staff => ReportExportKind.stylists,
         ExportReport.commission => ReportExportKind.commission,
+        ExportReport.recharges => ReportExportKind.recharges,
         ExportReport.daySession => null,
       };
 
@@ -72,8 +76,25 @@ List<ExportReport> printableReports(BuildContext context, [List<ExportReport> re
   final auth = context.read<AuthCubit>();
   return [
     for (final r in reports)
-      if (auth.hasPermission(r == ExportReport.daySession ? PermissionSlug.daySessionPrint : PermissionSlug.report)) r,
+      if (auth.hasPermission(r == ExportReport.daySession ? PermissionSlug.daySessionPrint : PermissionSlug.report) &&
+          (r != ExportReport.recharges || canSeeRecharges(context)))
+        r,
   ];
+}
+
+/// Whether card recharges are offered — on the Reports tab and in print: a
+/// School Module business, and the full recharge report or any of the
+/// counter's top-up permissions (which read their own entries). The server
+/// scopes the rows by the same permissions.
+bool canSeeRecharges(BuildContext context) {
+  if (!serviceLocator<LocalStorageService>().schoolEnabled) return false;
+  final auth = context.read<AuthCubit>();
+  return [
+    PermissionSlug.studentRechargeReport,
+    PermissionSlug.studentTopupView,
+    PermissionSlug.studentTopupCreate,
+    PermissionSlug.studentTopupRefund,
+  ].any(auth.hasPermission);
 }
 
 /// The report's preview, full screen: the page itself, with the paper and
@@ -496,6 +517,11 @@ class _ReportPreviewScreenState extends State<ReportPreviewScreen> {
     }
     if (_report == ExportReport.commission) {
       parts.add(admin.commissionStaffName.isEmpty ? 'All staff' : admin.commissionStaffName);
+    }
+    if (_report == ExportReport.recharges) {
+      parts.add(context.read<AuthCubit>().hasPermission(PermissionSlug.studentRechargeReport)
+          ? 'All users'
+          : 'Your recharges');
     }
     if (branch.isNotEmpty) parts.add(branch);
     return parts.join(' · ');

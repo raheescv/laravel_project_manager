@@ -37,35 +37,48 @@ class Page extends Component
 
     public $items = [];
 
+    /** send: stock leaves this branch; request: this branch asks another branch for stock. */
+    public string $type = InventoryTransfer::TYPE_SEND;
+
+    /** Settings → Inventory Transfer Method is "Request & Approval". */
+    public bool $requiresApproval = false;
+
     public function refresh()
     {
-        $this->mount($this->table_id);
+        $this->mount($this->table_id, $this->type);
     }
 
     /**
      * @param  int|string|null  $table_id
      */
-    public function mount($table_id = null)
+    public function mount($table_id = null, ?string $type = null)
     {
         $this->table_id = $table_id;
         $this->items = [];
+        $this->requiresApproval = InventoryTransfer::requiresApproval();
+        $this->type = $type === InventoryTransfer::TYPE_REQUEST ? InventoryTransfer::TYPE_REQUEST : InventoryTransfer::TYPE_SEND;
         if (! $this->table_id) {
+            $isRequest = $this->type === InventoryTransfer::TYPE_REQUEST;
             $this->inventory_transfers = [
                 'date' => date('Y-m-d'),
                 'branch_id' => session('branch_id'),
-                'from_branch_id' => session('branch_id'),
-                'to_branch_id' => '',
+                'type' => $this->type,
+                'from_branch_id' => $isRequest ? '' : session('branch_id'),
+                'to_branch_id' => $isRequest ? session('branch_id') : '',
                 'description' => '',
                 'status' => 'pending',
             ];
-            $this->fromBranch = [
-                session('branch_id') => session('branch_name'),
-            ];
+            $this->fromBranch = $isRequest ? [] : [session('branch_id') => session('branch_name')];
+            $this->toBranch = $isRequest ? [session('branch_id') => session('branch_name')] : [];
         } else {
             $this->inventory_transfer = InventoryTransfer::with('fromBranch:id,name', 'toBranch:id,name', 'items.product:id,name')->find($this->table_id);
             if (! $this->inventory_transfer) {
                 return redirect()->route('inventory::transfer::index');
             }
+            if (! in_array($this->inventory_transfer->status, ['pending', 'completed'], true)) {
+                return redirect()->route('inventory::transfer::view', $this->table_id);
+            }
+            $this->type = $this->inventory_transfer->type ?: InventoryTransfer::TYPE_SEND;
             $this->fromBranch = [
                 $this->inventory_transfer['from_branch_id'] => $this->inventory_transfer->fromBranch?->name,
             ];
@@ -92,6 +105,24 @@ class Page extends Component
             $this->inventory_transfers = $this->inventory_transfer->toArray();
         }
         $this->dispatch('OpenToBranchBox');
+    }
+
+    public function isStockRequest(): bool
+    {
+        return $this->type === InventoryTransfer::TYPE_REQUEST;
+    }
+
+    /**
+     * Whether "Transfer" may complete it straight away: only an outgoing transfer
+     * under the Direct method, or re-saving one that is already completed.
+     */
+    public function canTransferDirectly(): bool
+    {
+        if (($this->inventory_transfers['status'] ?? '') === 'completed') {
+            return true;
+        }
+
+        return ! $this->isStockRequest() && ! $this->requiresApproval;
     }
 
     public function updated($key, $value)
@@ -122,7 +153,12 @@ class Page extends Component
 
     public function getProductByBarcode($value)
     {
-        $inventory = Inventory::where('branch_id', $this->inventory_transfers['from_branch_id'])->where('barcode', $value)->first();
+        $inventory = Inventory::query()
+            ->withoutGlobalScope(AssignedBranchScope::class)
+            ->where('branch_id', $this->inventory_transfers['from_branch_id'])
+            ->whereNull('employee_id')
+            ->where('barcode', $value)
+            ->first();
         if (! $inventory) {
             // $this->dispatch('error', ['message' => 'No Match Found']);
 
@@ -204,10 +240,20 @@ class Page extends Component
         $this->validate();
         try {
             DB::beginTransaction();
+            if (! in_array($status, ['pending', 'requested', 'completed'], true)) {
+                throw new Exception('Invalid status.', 1);
+            }
+            if ((int) $this->inventory_transfers['from_branch_id'] === (int) $this->inventory_transfers['to_branch_id']) {
+                throw new Exception($this->isStockRequest() ? 'You cannot request stock from your own branch. Choose another branch.' : 'The From Branch and To Branch must be different.', 1);
+            }
             if (count($this->items) == 0) {
                 throw new Exception('Please add any item to transfer', 1);
             }
+            if ($this->isStockRequest() && (int) $this->inventory_transfers['to_branch_id'] !== (int) session('branch_id')) {
+                throw new Exception('A stock request is always received by the current branch.', 1);
+            }
             $this->inventory_transfers['status'] = $status;
+            $this->inventory_transfers['type'] = $this->type;
             $this->inventory_transfers['items'] = $this->items;
             if (! $this->table_id) {
                 $response = (new CreateAction())->execute($this->inventory_transfers, Auth::id());
@@ -219,13 +265,16 @@ class Page extends Component
             }
             DB::commit();
             $this->dispatch('success', ['message' => $response['message']]);
+            if ($status == 'requested') {
+                return redirect(route('inventory::transfer::view', $response['data']['id']));
+            }
             if ($status == 'completed') {
                 if ($this->table_id) {
                     return redirect(route('inventory::transfer::view', $this->table_id));
                 }
                 $this->dispatch('Print', ['link' => route('inventory::transfer::print', $response['data']['id'])]);
             }
-            $this->mount($this->table_id);
+            $this->mount($this->table_id, $this->type);
             $this->dispatch('SelectDropDownValues', $this->inventory_transfers);
         } catch (\Throwable $e) {
             DB::rollback();

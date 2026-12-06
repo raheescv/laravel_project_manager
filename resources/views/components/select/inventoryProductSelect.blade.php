@@ -180,6 +180,9 @@
                 url += '?query=' + encodeURIComponent(query);
                 url += '&type=product';
                 url += '&branch_id=' + encodeURIComponent(branch_id);
+                if ($('.selected_branch_id').attr('data-cross-branch') === '1') {
+                    url += '&cross_branch=1';
+                }
                 fetch(url, {
                         headers: {
                             'Cache-Control': 'no-cache',

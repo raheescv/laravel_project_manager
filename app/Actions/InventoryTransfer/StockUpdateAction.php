@@ -5,6 +5,7 @@ namespace App\Actions\InventoryTransfer;
 use App\Actions\Product\Inventory\CreateAction;
 use App\Actions\Product\Inventory\UpdateAction;
 use App\Models\Inventory;
+use App\Models\Scopes\AssignedBranchScope;
 use Exception;
 
 class StockUpdateAction
@@ -18,6 +19,9 @@ class StockUpdateAction
         try {
             $this->forTransfer($model);
             foreach ($model->items as $item) {
+                if ((float) $item->quantity <= 0) {
+                    continue;
+                }
                 $fromInventory = Inventory::find($item->inventory_id);
                 if (! $fromInventory) {
                     throw new Exception('inventory not found', 1);
@@ -65,6 +69,7 @@ class StockUpdateAction
     public function toBranchCheckFunction($fromInventory, $branchId, $userId)
     {
         $toInventory = Inventory::query()
+            ->withoutGlobalScope(AssignedBranchScope::class)
             ->where('product_id', $fromInventory->product_id)
             ->where('branch_id', $branchId)
             ->whereNull('employee_id')

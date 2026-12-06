@@ -96,6 +96,7 @@ Future<Uint8List> buildReportPdf(ReportExport data, ReportPdfBrand brand) async 
           ReportExportKind.items || ReportExportKind.categories || ReportExportKind.stylists =>
             _breakdown(data, tone, brand),
           ReportExportKind.commission => _commission(data, tone, brand),
+          ReportExportKind.recharges => _recharges(data, tone, brand),
         },
       ],
     ),
@@ -112,7 +113,7 @@ pw.Widget _masthead(ReportExport d, ReportPdfBrand b, _Tone tone, String range) 
   // sitting under an empty one.
   final headline = company.isNotEmpty ? company : (b.branchName.isNotEmpty ? b.branchName : 'QLOUD POS');
   final subline = company.isNotEmpty ? b.branchName : '';
-  final filters = _filterLine(d);
+  final filters = _filterLine(d, b);
   final at = DateFormat('d MMM yyyy, h:mm a').format(d.generatedAt);
   final by = b.preparedBy.trim();
 
@@ -169,9 +170,13 @@ pw.Widget _masthead(ReportExport d, ReportPdfBrand b, _Tone tone, String range) 
 }
 
 /// The item filters that shaped the list, so the paper says how it was ranked.
-String _filterLine(ReportExport d) {
+String _filterLine(ReportExport d, ReportPdfBrand b) {
   if (d.kind == ReportExportKind.commission) {
     return d.staffName.isEmpty ? 'All staff' : 'Staff: ${d.staffName}';
+  }
+  if (d.kind == ReportExportKind.recharges) {
+    final by = b.preparedBy.trim();
+    return d.ownOnly ? (by.isEmpty ? 'Your recharges only' : 'Recharges recorded by $by') : 'Every recharge, all users';
   }
   if (d.kind != ReportExportKind.items && d.kind != ReportExportKind.categories) return '';
   final type = switch (d.productType) {
@@ -596,6 +601,57 @@ List<pw.Widget> _commission(ReportExport d, _Tone tone, ReportPdfBrand b) {
   ];
 }
 
+// ---- Card Recharges ---------------------------------------------------------
+
+/// Student card top-ups and refunds for the range, office and online alike,
+/// in the order the Recharges tab had them. A refund prints as a minus.
+List<pw.Widget> _recharges(ReportExport d, _Tone tone, ReportPdfBrand b) {
+  const heading = 'Recharges';
+  final lines = d.lines;
+  if (lines.isEmpty) return [_section(heading, tone), _note('No recharges in this period.')];
+
+  return [
+    _section('Summary', tone),
+    _kpiRow(
+      [
+        _Kpi('Students', '${d.staffCount}'),
+        _Kpi('Top-ups', Money.of(d.totalTopups)),
+        _Kpi('Refunds', Money.of(d.totalRefunds), color: d.totalRefunds > 0 ? _bad : null),
+        _Kpi('Net recharged', Money.of(d.totalAmount), color: tone.accent),
+      ],
+      tone,
+    ),
+    _section(heading, tone,
+        note: d.truncated ? 'Latest ${lines.length} of ${d.lineCount}' : _count(lines.length, 'entry', plural: 'entries')),
+    _table(
+      tone,
+      [
+        const _Col('#', 0.6),
+        const _Col('Date', 2),
+        const _Col('Student', 3),
+        const _Col('Method', 3),
+        if (!d.ownOnly) const _Col('Recorded by', 2.2),
+        _Col(_withCurrency('Amount'), 2, right: true),
+      ],
+      [
+        for (var i = 0; i < lines.length; i++)
+          [
+            '${i + 1}',
+            lines[i].date,
+            lines[i].name,
+            lines[i].isRefund ? 'Refund · ${lines[i].method}' : lines[i].method,
+            if (!d.ownOnly) lines[i].staff,
+            _amt(lines[i].amount),
+          ],
+      ],
+      total: ['', 'Net', '', '', if (!d.ownOnly) '', _amt(d.totalAmount)],
+    ),
+    if (d.truncated)
+      _note('The list stops at ${lines.length} of ${d.lineCount} entries; the totals cover all of them. '
+          'Export a shorter range to list every entry.'),
+  ];
+}
+
 /// Slice colours for the category mix, the accent first.
 List<PdfColor> _mixColors(_Tone tone) => [
       tone.accent,
@@ -879,7 +935,7 @@ String _share(double part, double whole) {
   return '${pct.toStringAsFixed(pct.abs() >= 10 ? 0 : 1)}%';
 }
 
-String _count(int n, String noun) => '$n $noun${n == 1 ? '' : 's'}';
+String _count(int n, String noun, {String? plural}) => '$n ${n == 1 ? noun : (plural ?? '${noun}s')}';
 
 String _day(String iso) {
   final d = DateTime.tryParse(iso);

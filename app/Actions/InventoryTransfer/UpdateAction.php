@@ -4,6 +4,7 @@ namespace App\Actions\InventoryTransfer;
 
 use App\Actions\InventoryTransfer\Item\CreateAction as ItemCreateAction;
 use App\Actions\InventoryTransfer\Item\UpdateAction as ItemUpdateAction;
+use App\Jobs\InventoryTransferNotificationJob;
 use App\Models\InventoryTransfer;
 use Exception;
 use Illuminate\Support\Facades\Auth;
@@ -17,6 +18,15 @@ class UpdateAction
             if (! $model) {
                 throw new Exception("InventoryTransfer not found with the specified ID: $inventoryTransferId.", 1);
             }
+            $oldStatus = $model->status;
+            if (! in_array($oldStatus, ['pending', 'completed'], true)) {
+                throw new Exception('Only a draft or a completed transfer can be edited.', 1);
+            }
+            unset($data['type']);
+            CreateAction::guardDifferentBranches($data['from_branch_id'] ?? $model->from_branch_id, $data['to_branch_id'] ?? $model->to_branch_id);
+            if ($oldStatus == 'pending') {
+                CreateAction::guardDirectCompletion((string) $model->type, $data['status']);
+            }
             if ($data['status'] == 'completed') {
                 $data['approved_by'] = $userId;
                 $data['approved_at'] = now();
@@ -24,7 +34,6 @@ class UpdateAction
             $data['updated_by'] = $userId;
 
             // if it is edit after complete
-            $oldStatus = $model->status;
             if ($oldStatus == 'completed') {
                 if (! Auth::user()->can('inventory transfer.edit completed')) {
                     throw new Exception("You don't have permission to edit it.", 1);
@@ -40,6 +49,7 @@ class UpdateAction
 
             foreach ($data['items'] as $value) {
                 $value['inventory_transfer_id'] = $inventoryTransferId;
+                $value['check_stock'] = $model->type !== InventoryTransfer::TYPE_REQUEST;
 
                 if (isset($value['id'])) {
                     $response = (new ItemUpdateAction())->execute($value, $value['id'], $userId);
@@ -64,8 +74,12 @@ class UpdateAction
                 }
             }
 
+            if ($oldStatus != 'requested' && $model['status'] == 'requested') {
+                InventoryTransferNotificationJob::notify($model, InventoryTransferNotificationJob::EVENT_REQUESTED, $userId);
+            }
+
             $return['success'] = true;
-            $return['message'] = 'Successfully Update InventoryTransfer';
+            $return['message'] = $model['status'] == 'requested' ? 'Request sent for approval' : 'Successfully Update InventoryTransfer';
             $return['data'] = $model;
         } catch (\Throwable $th) {
             $return['success'] = false;

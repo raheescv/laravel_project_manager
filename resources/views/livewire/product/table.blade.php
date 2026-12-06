@@ -113,6 +113,9 @@
                     </li>
                 </ul>
             </div>
+            <button type="button" class="btn btn-sm btn-ghost d-flex align-items-center" wire:click="$refresh" wire:loading.attr="disabled" wire:target="$refresh" title="Refresh list" aria-label="Refresh product list">
+                <i class="fa fa-refresh" wire:loading.class="fa-spin" wire:target="$refresh"></i><span class="hide-sm ms-1">Refresh</span>
+            </button>
         </div>
 
         {{-- Filter panel (kept in the DOM so the TomSelects stay initialised) --}}

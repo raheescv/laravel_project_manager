@@ -145,7 +145,9 @@ class Inventory extends Model implements AuditableContracts
 
     public function getDropDownList($request)
     {
-        $self = self::orderBy('products.name');
+        $self = ($request['cross_branch'] ?? false)
+            ? self::withoutGlobalScope(AssignedBranchScope::class)->orderBy('products.name')
+            : self::orderBy('products.name');
         $self = $self->whereNull('inventories.employee_id');
         $self = $self->join('products', 'inventories.product_id', '=', 'products.id');
         $self = $self->when($request['query'] ?? '', function ($query, $value) {

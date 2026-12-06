@@ -8,15 +8,22 @@
                     <li class="breadcrumb-item active" aria-current="page">Inventory</li>
                 </ol>
             </nav>
-            <h1 class="page-title mb-0 mt-2">Inventory Transfer</h1>
-            <p class="lead">
-                A page for Inventory Transfer
-            </p>
+            @if ($type === \App\Models\InventoryTransfer::TYPE_REQUEST)
+                <h1 class="page-title mb-0 mt-2">Request Stock</h1>
+                <p class="lead">
+                    Ask another branch to send stock to this branch
+                </p>
+            @else
+                <h1 class="page-title mb-0 mt-2">Inventory Transfer</h1>
+                <p class="lead">
+                    A page for Inventory Transfer
+                </p>
+            @endif
         </div>
     </div>
     <div class="content__boxed">
         <div class="content__wrap">
-            @livewire('inventory-transfer.page', ['table_id' => $id])
+            @livewire('inventory-transfer.page', ['table_id' => $id, 'type' => $type])
         </div>
     </div>
     @push('scripts')

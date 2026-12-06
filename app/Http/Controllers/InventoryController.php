@@ -34,7 +34,11 @@ class InventoryController extends Controller
 
     public function get(Request $request)
     {
-        $list = (new Inventory())->getDropDownList($request->all());
+        $filters = $request->all();
+        if (! $request->user()?->can('inventory transfer.create')) {
+            unset($filters['cross_branch']);
+        }
+        $list = (new Inventory())->getDropDownList($filters);
 
         return response()->json($list);
     }

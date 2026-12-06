@@ -15,6 +15,8 @@ class ProductConfiguration extends Component
 
     public $hide_out_of_stock_sale_items;
 
+    public $inventory_transfer_method;
+
     public function mount()
     {
         foreach (UpdateProductConfigurationAction::current() as $key => $value) {
@@ -30,6 +32,7 @@ class ProductConfiguration extends Component
             'barcode_prefix' => $this->barcode_prefix ?? '',
             'sync_barcode_to_code' => $this->sync_barcode_to_code ?? 'no',
             'hide_out_of_stock_sale_items' => $this->hide_out_of_stock_sale_items ?? 'no',
+            'inventory_transfer_method' => in_array($this->inventory_transfer_method, ['direct', 'approval'], true) ? $this->inventory_transfer_method : 'direct',
         ], auth()->user());
         $this->dispatch('success', ['message' => 'Updated Successfully']);
     }

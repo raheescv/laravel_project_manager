@@ -16,7 +16,21 @@ class InventoryTransferController extends Controller
 
     public function page($id = null)
     {
-        return view('inventory-transfer.page', compact('id'));
+        $type = InventoryTransfer::TYPE_SEND;
+
+        return view('inventory-transfer.page', compact('id', 'type'));
+    }
+
+    /**
+     * Ask another branch for stock: the current branch is the receiver and the
+     * other branch approves what it will deliver.
+     */
+    public function requestPage()
+    {
+        $id = null;
+        $type = InventoryTransfer::TYPE_REQUEST;
+
+        return view('inventory-transfer.page', compact('id', 'type'));
     }
 
     public function view($id)

@@ -397,7 +397,7 @@
                 ['target' => 'Storefront', 'label' => 'Storefront', 'icon' => 'fa fa-paint-brush', 'tone' => 'pink', 'desc' => 'Public storefront branding.', 'show' => false],
             ],
             'Sales & Stock' => [
-                ['target' => 'ProductSettings', 'label' => 'Product Settings', 'icon' => 'fa fa-cube', 'tone' => 'orange', 'desc' => 'Product defaults, barcodes and catalogue options.', 'show' => $user->can('product.view')],
+                ['target' => 'ProductSettings', 'label' => 'Product Settings', 'icon' => 'fa fa-cube', 'tone' => 'orange', 'desc' => 'Product defaults, barcodes, catalogue options and inventory transfer method.', 'show' => $user->can('product.view')],
                 ['target' => 'SaleSettings', 'label' => 'Sale Settings', 'icon' => 'demo-pli-receipt-4', 'tone' => 'green', 'desc' => 'POS behaviour, receipts and sale defaults.', 'show' => $user->can('sale.view')],
                 ['target' => 'Printers', 'label' => 'Printers', 'icon' => 'demo-pli-printer', 'tone' => 'slate', 'desc' => 'Receipt and label printers for this workspace.', 'show' => $user->canAny(['sale.create', 'student.view', 'tailoring order.view', 'issue.view'])],
                 ['target' => 'PurchaseSettings', 'label' => 'Purchase Settings', 'icon' => 'demo-pli-credit-card-2', 'tone' => 'blue', 'desc' => 'Purchase and LPO defaults.', 'show' => $user->can('purchase.view')],

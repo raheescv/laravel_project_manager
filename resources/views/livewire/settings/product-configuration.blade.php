@@ -25,6 +25,11 @@
                         <small class="form-text text-muted">When enabled, out of stock products will not show in sale/POS product lists and cannot be selected by barcode.</small>
                     </div>
                 @endcan
+                <div class="col-12 col-md-12">
+                    <label class="form-label fw-medium small mb-1" for="inventory_transfer_method">Inventory Transfer Method</label>
+                    {{ html()->select('inventory_transfer_method', ['direct' => 'Direct Transfer', 'approval' => 'Request & Approval'])->value($inventory_transfer_method)->class('form-select form-select-sm')->attribute('wire:model', 'inventory_transfer_method') }}
+                    <small class="form-text text-muted">Direct Transfer moves the stock as soon as the transfer is saved. With Request &amp; Approval the transfer waits until the receiving branch checks the quantities and approves it, and both branches are notified.</small>
+                </div>
             </div>
         </div>
         <div class="card-footer bg-light text-end py-2 px-3">

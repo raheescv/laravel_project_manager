@@ -8,7 +8,17 @@
                         <span class="vr"></span>
                         Add New
                     </a>
+                    <a class="btn btn-outline-primary hstack gap-2 align-self-center" href="{{ route('inventory::transfer::request') }}">
+                        <i class="fa fa-download"></i>
+                        <span class="vr"></span>
+                        Request Stock
+                    </a>
                 @endcan
+                <button type="button" wire:click="toggleAwaitingApproval" class="btn hstack gap-2 align-self-center {{ $awaiting_approval ? 'btn-warning' : 'btn-outline-warning' }}">
+                    <i class="fa fa-clock-o"></i>
+                    Awaiting My Approval
+                    <span class="badge {{ $awaitingApprovalCount ? 'bg-danger' : 'bg-secondary' }}">{{ $awaitingApprovalCount }}</span>
+                </button>
                 <div class="btn-group">
                     @can('inventory transfer.delete')
                         <button class="btn btn-icon btn-outline-light" title="To delete the selected items" wire:click="delete()" wire:confirm="Are you sure you want to delete the selected items?">
@@ -45,17 +55,21 @@
                     <label for="to_date" class="form-label">To Date</label>
                     {{ html()->date('to_date')->value('')->class('form-control')->id('to_date')->attribute('wire:model.live', 'to_date') }}
                 </div>
-                <div class="col-md-3" wire:ignore>
-                    <label for="from_branch_id" class="form-label">From Branch</label>
-                    {{ html()->select('from_branch_id', [session('branch_id') => session('branch_name')])->class('select-branch_id-list')->id('from_branch_id')->placeholder('All') }}
+                <div class="col-md-2" wire:ignore>
+                    <label for="branch_id" class="form-label">Branch (from or to)</label>
+                    {{ html()->select('branch_id', [session('branch_id') => session('branch_name')])->value(session('branch_id'))->class('select-branch_id-list')->id('branch_id')->placeholder('All') }}
                 </div>
-                <div class="col-md-3" wire:ignore>
+                <div class="col-md-2" wire:ignore>
+                    <label for="from_branch_id" class="form-label">From Branch</label>
+                    {{ html()->select('from_branch_id', [])->class('select-branch_id-list')->id('from_branch_id')->placeholder('All') }}
+                </div>
+                <div class="col-md-2" wire:ignore>
                     <label for="to_branch_id" class="form-label">To Branch</label>
                     {{ html()->select('to_branch_id', [])->value()->class('select-branch_id-list')->id('to_branch_id')->placeholder('All') }}
                 </div>
                 <div class="col-md-2" wire:ignore>
                     <label for="status" class="form-label">Status *</label>
-                    {{ html()->select('status', pendingCompletedStatuses())->value('')->class('tomSelect')->placeholder('Select Status')->id('status')->attribute('wire:model.live', 'status') }}
+                    {{ html()->select('status', \App\Models\InventoryTransfer::STATUSES)->value('')->class('tomSelect')->placeholder('Select Status')->id('status')->attribute('wire:model.live', 'status') }}
                 </div>
             </div>
         </div>
@@ -72,6 +86,7 @@
                         <th> <x-sortable-header :direction="$sortDirection" :sortField="$sortField" field="date" label="date" /> </th>
                         <th> <x-sortable-header :direction="$sortDirection" :sortField="$sortField" field="from_branch_id" label="from branch" /> </th>
                         <th> <x-sortable-header :direction="$sortDirection" :sortField="$sortField" field="to_branch_id" label="to branch" /> </th>
+                        <th> <x-sortable-header :direction="$sortDirection" :sortField="$sortField" field="type" label="type" /> </th>
                         <th width="30%"> <x-sortable-header :direction="$sortDirection" :sortField="$sortField" field="description" label="description" /> </th>
                         <th> <x-sortable-header :direction="$sortDirection" :sortField="$sortField" field="status" label="status" /> </th>
                     </tr>
@@ -92,8 +107,27 @@
                                 @endif
                             </td>
                             <td>{{ $item->toBranch?->name }}</td>
+                            <td>
+                                @if ($item->isStockRequest())
+                                    <span class="badge bg-info-subtle text-info-emphasis">Stock Request</span>
+                                @else
+                                    <span class="badge bg-secondary-subtle text-secondary-emphasis">Transfer</span>
+                                @endif
+                            </td>
                             <td>{{ $item->description }}</td>
-                            <td>{{ ucFirst($item->status) }}</td>
+                            <td>
+                                @php
+                                    $statusClass = match ($item->status) {
+                                        'requested' => 'bg-warning text-dark',
+                                        'dispatched' => 'bg-info text-dark',
+                                        'completed' => 'bg-success',
+                                        'rejected' => 'bg-danger',
+                                        'cancelled' => 'bg-secondary',
+                                        default => 'bg-light text-dark',
+                                    };
+                                @endphp
+                                <span class="badge {{ $statusClass }}">{{ $item->statusLabel() }}</span>
+                            </td>
                         </tr>
                     @endforeach
                 </tbody>
@@ -104,6 +138,10 @@
     @push('scripts')
         <script>
             $(document).ready(function() {
+                $('#branch_id').on('change', function(e) {
+                    const value = $(this).val() || null;
+                    @this.set('branch_id', value);
+                });
                 $('#from_branch_id').on('change', function(e) {
                     const value = $(this).val() || null;
                     @this.set('from_branch_id', value);
