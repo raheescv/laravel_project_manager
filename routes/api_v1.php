@@ -22,6 +22,7 @@ use App\Http\Controllers\Api\V1\SaleReturnController;
 use App\Http\Controllers\Api\V1\SaleSettingController;
 use App\Http\Controllers\Api\V1\SizeController;
 use App\Http\Controllers\Api\V1\StockCheckController;
+use App\Http\Controllers\Api\V1\StockTransferController;
 use App\Http\Controllers\Api\V1\StorefrontAddressController;
 use App\Http\Controllers\Api\V1\StorefrontCheckoutController;
 use App\Http\Controllers\Api\V1\StorefrontController;
@@ -311,6 +312,24 @@ Route::prefix('v1')->group(function () {
                     Route::match(['put', 'patch'], '/{id}', [StockCheckController::class, 'update'])->whereNumber('id')->name('api.v1.stock-check.update');
                     Route::match(['put', 'patch'], '/{id}/status', [StockCheckController::class, 'updateStatus'])->whereNumber('id')->name('api.v1.stock-check.update-status');
                     Route::delete('/{id}', [StockCheckController::class, 'destroy'])->whereNumber('id')->name('api.v1.stock-check.destroy');
+                });
+
+            // Stock Transfer — send stock to another branch or request it from
+            // one; under Settings → Request & Approval the other branch approves
+            // (and a stock request's receipt is confirmed) before stock moves.
+            Route::prefix('stock-transfer')
+                ->name('api.v1.stock-transfer.')
+                ->group(function (): void {
+                    $can = fn (string ...$actions): string => EnsureMobilePermission::class.':'.implode(',', array_map(fn ($a) => "inventory transfer.{$a}", $actions));
+                    Route::get('/meta', [StockTransferController::class, 'meta'])->middleware($can('view', 'create'))->name('meta');
+                    Route::get('/inventory', [StockTransferController::class, 'inventory'])->middleware($can('create'))->name('inventory');
+                    Route::get('/', [StockTransferController::class, 'index'])->middleware($can('view'))->name('index');
+                    Route::post('/', [StockTransferController::class, 'store'])->middleware($can('create'))->name('store');
+                    Route::get('/{id}', [StockTransferController::class, 'show'])->whereNumber('id')->middleware($can('view'))->name('show');
+                    Route::post('/{id}/approve', [StockTransferController::class, 'approve'])->whereNumber('id')->middleware($can('approve'))->name('approve');
+                    Route::post('/{id}/confirm-receipt', [StockTransferController::class, 'confirmReceipt'])->whereNumber('id')->middleware($can('approve'))->name('confirm-receipt');
+                    Route::post('/{id}/reject', [StockTransferController::class, 'reject'])->whereNumber('id')->middleware($can('approve'))->name('reject');
+                    Route::post('/{id}/cancel', [StockTransferController::class, 'cancel'])->whereNumber('id')->middleware($can('create'))->name('cancel');
                 });
 
             // Ticketing board — read one ticket (description, comments, attachments)

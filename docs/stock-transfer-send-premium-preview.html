@@ -1,0 +1,543 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Send Stock — premium directions</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400..800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet" />
+<style>
+:root{
+  --primary:#2563EB;
+  --p-soft:color-mix(in oklab,var(--primary) 10%,var(--surface));
+  --p-line:color-mix(in oklab,var(--primary) 28%,var(--surface));
+  --p-deep:color-mix(in oklab,var(--primary),black 55%);
+  --bg:#F3F6FB; --surface:#FFFFFF; --surface-2:#F7F9FC; --ink:#0F172A; --ink-2:#55627A; --ink-3:#9AA5B8; --line:#E5EAF2;
+  --ok:#0F9D6B; --warn:#D97706; --bad:#DC2626;
+  --shadow:0 1px 2px rgba(15,23,42,.05),0 8px 24px -12px rgba(15,23,42,.18);
+  --font:"Inter",system-ui,sans-serif; --mono:"JetBrains Mono",ui-monospace,monospace;
+}
+:root[data-theme="dark"]{
+  --bg:#0B1020; --surface:#131A2C; --surface-2:#182136; --ink:#E8EDF7; --ink-2:#9AA6BE; --ink-3:#5F6B84; --line:#243049;
+  --shadow:0 1px 2px rgba(0,0,0,.4),0 10px 30px -12px rgba(0,0,0,.6);
+}
+*{box-sizing:border-box}
+body{margin:0;background:#E9EDF3;font-family:var(--font);color:var(--ink);-webkit-font-smoothing:antialiased}
+:root[data-theme="dark"] body{background:#05070D}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;padding:0}
+input{font:inherit;color:inherit}
+svg{display:block}
+
+/* ---------- harness bar ---------- */
+.bar{position:sticky;top:0;z-index:20;display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 16px;background:rgba(255,255,255,.85);backdrop-filter:blur(10px);border-bottom:1px solid #d9dfe8}
+:root[data-theme="dark"] .bar{background:rgba(10,14,25,.85);border-color:#1e2740;color:#e8edf7}
+.bar b{font-size:13px;margin-right:6px}
+.bar .grp{display:flex;gap:4px;padding:3px;border-radius:10px;background:rgba(127,140,160,.14)}
+.bar .grp button{padding:6px 12px;border-radius:8px;font-size:12.5px;font-weight:600;color:inherit;opacity:.7}
+.bar .grp button.on{background:var(--surface);opacity:1;box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.bar .note{font-size:12px;opacity:.65;flex-basis:100%;margin-top:2px}
+.bar .sp{flex:1}
+
+.stage{display:flex;justify-content:center;padding:22px 12px 60px}
+.device{width:1280px;height:800px;border-radius:28px;overflow:hidden;background:var(--bg);box-shadow:0 0 0 10px #10141d,0 30px 80px -20px rgba(0,0,0,.45);transform-origin:top center;position:relative;color:var(--ink)}
+.desc{max-width:1280px;margin:0 auto;padding:0 16px;font-size:13.5px;line-height:1.55;color:#475569}
+:root[data-theme="dark"] .desc{color:#9aa6be}
+.desc h3{margin:18px 0 4px;font-size:15px;color:inherit}
+
+/* ---------- shared atoms ---------- */
+.ic{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.mono{font-family:var(--mono)}
+.app{display:flex;flex-direction:column;height:100%}
+.top{display:flex;align-items:center;gap:14px;padding:18px 24px}
+.iconbtn{width:42px;height:42px;border-radius:12px;display:grid;place-items:center;background:var(--surface);border:1px solid var(--line);box-shadow:var(--shadow)}
+.ttl h1{margin:0;font-size:22px;font-weight:750;letter-spacing:-.02em}
+.ttl p{margin:2px 0 0;font-size:13px;color:var(--ink-2);font-weight:500}
+.pill{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:99px;font-size:11.5px;font-weight:650}
+.stepper{display:inline-flex;align-items:center;gap:2px;border-radius:12px;background:var(--surface-2);border:1px solid var(--line);padding:3px}
+.stepper button{width:30px;height:30px;border-radius:9px;display:grid;place-items:center;color:var(--ink-2)}
+.stepper button:hover{background:var(--surface)}
+.stepper button.plus{background:var(--primary);color:#fff}
+.stepper input{width:44px;text-align:center;border:0;background:none;font-weight:700;font-size:15px;outline:none}
+.stepper .ic{width:15px;height:15px}
+.empty{flex:1;display:grid;place-items:center;text-align:center;color:var(--ink-3);font-size:13px;padding:30px}
+.empty .ring{width:64px;height:64px;border-radius:20px;display:grid;place-items:center;margin:0 auto 12px;background:var(--p-soft);color:var(--primary)}
+.scroll{overflow:auto;scrollbar-width:thin}
+.searchbox{display:flex;align-items:center;gap:10px;padding:0 8px 0 16px;height:50px;border-radius:14px;background:var(--surface);border:1px solid var(--line);box-shadow:var(--shadow)}
+.searchbox input{flex:1;border:0;background:none;outline:none;font-size:15px;font-weight:550}
+.searchbox .scan{height:36px;padding:0 12px;border-radius:10px;display:flex;align-items:center;gap:6px;font-size:12.5px;font-weight:700;background:var(--p-soft);color:var(--primary)}
+.chips{display:flex;gap:6px}
+.chip{padding:7px 12px;border-radius:99px;font-size:12.5px;font-weight:650;color:var(--ink-2);background:var(--surface);border:1px solid var(--line)}
+.chip.on{background:var(--ink);color:var(--surface);border-color:var(--ink)}
+.chip em{font-style:normal;opacity:.6;margin-left:4px}
+.btn-primary{display:flex;align-items:center;justify-content:center;gap:10px;height:54px;border-radius:16px;background:var(--primary);color:#fff;font-weight:750;font-size:15.5px;box-shadow:0 10px 24px -10px color-mix(in oklab,var(--primary) 80%,transparent)}
+.btn-primary[disabled]{opacity:.45;box-shadow:none;cursor:default}
+
+/* =====================================================================
+   A — ROUTE MANIFEST : airy, route strip, list with stock meters, manifest panel
+   ===================================================================== */
+.dA .body{flex:1;display:grid;grid-template-columns:1fr 400px;min-height:0}
+.dA .left{display:flex;flex-direction:column;gap:14px;padding:0 24px 0;min-height:0}
+.dA .route{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:14px;padding:14px;border-radius:20px;background:var(--surface);border:1px solid var(--line);box-shadow:var(--shadow)}
+.dA .node{display:flex;align-items:center;gap:12px;padding:8px 12px;border-radius:14px}
+.dA .node.to{background:var(--p-soft);border:1px solid var(--p-line);cursor:pointer}
+.dA .node .bx{width:42px;height:42px;border-radius:12px;display:grid;place-items:center;background:var(--surface-2);color:var(--ink-2)}
+.dA .node.to .bx{background:var(--primary);color:#fff}
+.dA .node small{display:block;font-size:10.5px;letter-spacing:.12em;font-weight:700;color:var(--ink-3);text-transform:uppercase}
+.dA .node b{font-size:16px;font-weight:750}
+.dA .node .chev{margin-left:auto;color:var(--primary)}
+.dA .link{display:flex;align-items:center;gap:6px;color:var(--primary)}
+.dA .link i{width:36px;border-top:2px dashed var(--p-line)}
+.dA .link .truck{width:38px;height:38px;border-radius:50%;display:grid;place-items:center;background:var(--surface);border:1px solid var(--p-line)}
+.dA .tools{display:flex;gap:12px;align-items:center}
+.dA .tools .searchbox{flex:1}
+.dA .list{flex:1;min-height:0;border-radius:20px 20px 0 0;background:var(--surface);border:1px solid var(--line);border-bottom:0;box-shadow:var(--shadow);padding:6px 0}
+.dA .row{display:grid;grid-template-columns:44px 1fr 170px 150px;gap:16px;align-items:center;padding:12px 18px;border-bottom:1px solid var(--line)}
+.dA .row:last-child{border-bottom:0}
+.dA .row.added{background:linear-gradient(90deg,var(--p-soft),transparent 70%)}
+.dA .av{width:44px;height:44px;border-radius:13px;display:grid;place-items:center;font-weight:800;font-size:14px;background:var(--surface-2);color:var(--ink-2);border:1px solid var(--line)}
+.dA .row.added .av{background:var(--primary);color:#fff;border-color:transparent}
+.dA .nm b{font-size:15px;font-weight:700;display:block}
+.dA .nm span{font-size:12px;color:var(--ink-3);font-weight:550}
+.dA .meter small{display:flex;justify-content:space-between;font-size:11.5px;color:var(--ink-3);font-weight:600;margin-bottom:6px}
+.dA .meter small b{color:var(--ink);font-size:14px}
+.dA .meter .tr{height:6px;border-radius:9px;background:var(--surface-2);overflow:hidden;border:1px solid var(--line)}
+.dA .meter .tr i{display:block;height:100%;border-radius:9px;background:var(--ok)}
+.dA .meter.low .tr i{background:var(--warn)}
+.dA .act{display:flex;justify-content:flex-end}
+.dA .add{height:38px;padding:0 16px;border-radius:11px;font-weight:700;font-size:13px;display:flex;align-items:center;gap:6px;color:var(--primary);background:var(--p-soft);border:1px solid var(--p-line)}
+.dA .add:hover{background:var(--primary);color:#fff}
+.dA .group{display:flex;align-items:center;gap:10px;padding:14px 18px 8px;font-size:11px;letter-spacing:.12em;font-weight:750;color:var(--ink-3);text-transform:uppercase}
+.dA .group i{flex:1;border-top:1px solid var(--line)}
+.dA .row.out{opacity:.55}
+.dA .row.out .tag{justify-self:end;font-size:11.5px;font-weight:700;color:var(--bad);background:color-mix(in oklab,var(--bad) 10%,var(--surface));padding:5px 10px;border-radius:8px}
+.dA .panel{display:flex;flex-direction:column;background:var(--surface);border-left:1px solid var(--line);min-height:0}
+.dA .ph{padding:22px 22px 16px;border-bottom:1px solid var(--line)}
+.dA .ph .k{font-size:11px;letter-spacing:.14em;font-weight:750;color:var(--ink-3);text-transform:uppercase}
+.dA .ph h2{margin:4px 0 0;font-size:22px;letter-spacing:-.02em;display:flex;align-items:center;gap:10px}
+.dA .ph h2 .pill{background:var(--p-soft);color:var(--primary)}
+.dA .lines{flex:1;min-height:0;padding:10px 14px}
+.dA .ln{display:grid;grid-template-columns:1fr auto;gap:8px 12px;align-items:center;padding:12px;border-radius:14px;border:1px solid var(--line);margin-bottom:8px;background:var(--surface-2)}
+.dA .ln b{font-size:14.5px}
+.dA .ln span{font-size:12px;color:var(--ink-3);font-weight:550}
+.dA .ln .rm{grid-column:2;grid-row:1;justify-self:end;color:var(--ink-3)}
+.dA .ln .stepper{grid-column:1/-1;justify-self:stretch;justify-content:space-between;background:var(--surface)}
+.dA .ln .of{font-size:12px;color:var(--ink-3);font-weight:600}
+.dA .pf{padding:16px 22px 22px;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:14px}
+.dA .tot{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.dA .tot div{padding:12px 14px;border-radius:14px;background:var(--surface-2);border:1px solid var(--line)}
+.dA .tot small{display:block;font-size:11px;color:var(--ink-3);font-weight:650;text-transform:uppercase;letter-spacing:.1em}
+.dA .tot b{font-size:22px;letter-spacing:-.02em}
+.dA .appr{display:flex;gap:10px;align-items:center;font-size:12.5px;color:var(--ink-2);font-weight:550}
+.dA .appr .ic{color:var(--warn)}
+
+/* =====================================================================
+   B — MIDNIGHT CONSOLE : tile grid + deep navy cart panel
+   ===================================================================== */
+.dB .app{background:radial-gradient(1200px 500px at 0% 0%,var(--p-soft),transparent 60%),var(--bg)}
+.dB .body{flex:1;display:grid;grid-template-columns:1fr 420px;min-height:0}
+.dB .left{display:flex;flex-direction:column;gap:14px;padding:0 24px;min-height:0}
+.dB .to-sel{display:flex;align-items:center;gap:8px;padding:6px 6px 6px 14px;border-radius:14px;background:var(--surface);border:1px solid var(--line);box-shadow:var(--shadow);margin-left:auto;font-size:13px;color:var(--ink-2);font-weight:600}
+.dB .to-sel b{color:var(--ink);font-size:14px}
+.dB .to-sel .dd{height:32px;padding:0 10px;border-radius:9px;background:var(--p-soft);color:var(--primary);display:flex;align-items:center;gap:4px;font-weight:700}
+.dB .grid{flex:1;min-height:0;display:grid;grid-template-columns:repeat(3,1fr);grid-auto-rows:max-content;gap:12px;align-content:start;padding-bottom:20px}
+.dB .tile{position:relative;padding:16px;border-radius:20px;background:var(--surface);border:1px solid var(--line);box-shadow:var(--shadow);display:flex;flex-direction:column;gap:12px;min-height:150px;transition:transform .15s}
+.dB .tile:hover{transform:translateY(-2px)}
+.dB .tile.added{border-color:var(--primary);box-shadow:0 0 0 3px color-mix(in oklab,var(--primary) 18%,transparent),var(--shadow)}
+.dB .tile .hd{display:flex;justify-content:space-between;align-items:flex-start}
+.dB .tile .stk{font-size:30px;font-weight:800;letter-spacing:-.04em;line-height:1}
+.dB .tile .stk small{display:block;font-size:10.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--ink-3);font-weight:700;margin-top:4px}
+.dB .tile.out .stk{color:var(--ink-3)}
+.dB .tile .badge{min-width:34px;height:34px;padding:0 8px;border-radius:11px;display:grid;place-items:center;background:var(--primary);color:#fff;font-weight:800}
+.dB .tile b{font-size:14.5px;font-weight:700;line-height:1.25}
+.dB .tile span{font-size:11.5px;color:var(--ink-3);font-weight:550}
+.dB .tile .ft{margin-top:auto;display:flex;align-items:center;justify-content:space-between}
+.dB .tile .plus{width:38px;height:38px;border-radius:12px;display:grid;place-items:center;background:var(--ink);color:var(--surface)}
+.dB .tile.out{background:var(--surface-2);box-shadow:none}
+.dB .tile.out .plus{background:var(--line);color:var(--ink-3);cursor:not-allowed}
+.dB .oos{font-size:11px;font-weight:700;color:var(--bad)}
+.dB .panel{margin:0 18px 18px 0;border-radius:26px;display:flex;flex-direction:column;min-height:0;color:#E8EEFB;
+  background:radial-gradient(500px 300px at 100% 0%,color-mix(in oklab,var(--primary) 55%,transparent),transparent 70%),linear-gradient(170deg,#121A33,#0A0F1F);
+  box-shadow:0 30px 60px -20px rgba(10,15,31,.6);border:1px solid rgba(255,255,255,.06)}
+.dB .ph{padding:22px 22px 10px}
+.dB .ph .k{font-size:11px;letter-spacing:.16em;font-weight:750;color:#8EA2D6;text-transform:uppercase}
+.dB .rt{display:flex;align-items:center;gap:10px;margin-top:10px;font-weight:750;font-size:15px}
+.dB .rt .ar{flex:1;height:2px;background:linear-gradient(90deg,rgba(255,255,255,.15),var(--primary),rgba(255,255,255,.15));position:relative}
+.dB .rt .ar:after{content:"";position:absolute;right:-1px;top:-4px;border:5px solid transparent;border-left:7px solid #fff;border-right:0}
+.dB .rt span{padding:6px 10px;border-radius:10px;background:rgba(255,255,255,.08)}
+.dB .lines{flex:1;min-height:0;padding:10px 16px}
+.dB .ln{display:flex;align-items:center;gap:12px;padding:12px;border-radius:16px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.07);margin-bottom:8px}
+.dB .ln .q{width:44px;height:44px;border-radius:13px;display:grid;place-items:center;font-weight:800;font-size:16px;background:var(--primary);color:#fff}
+.dB .ln .m{flex:1;min-width:0}
+.dB .ln b{display:block;font-size:14px}
+.dB .ln span{font-size:11.5px;color:#8EA2D6}
+.dB .ln .stepper{background:rgba(0,0,0,.25);border-color:rgba(255,255,255,.08)}
+.dB .ln .stepper button{color:#C8D3EE}
+.dB .ln .stepper button:hover{background:rgba(255,255,255,.08)}
+.dB .ln .stepper input{width:34px;color:#fff}
+.dB .empty{color:#6F80AE}
+.dB .empty .ring{background:rgba(255,255,255,.07);color:#fff}
+.dB .pf{padding:18px 22px 22px;border-top:1px solid rgba(255,255,255,.08)}
+.dB .sum{display:flex;justify-content:space-between;align-items:flex-end;margin-bottom:16px}
+.dB .sum small{font-size:11px;letter-spacing:.14em;color:#8EA2D6;font-weight:700;text-transform:uppercase}
+.dB .sum b{display:block;font-size:40px;letter-spacing:-.04em;line-height:1;margin-top:4px}
+.dB .sum .r{text-align:right;font-size:12.5px;color:#AFC0EA;font-weight:600;line-height:1.6}
+.dB .btn-primary{background:linear-gradient(90deg,var(--primary),color-mix(in oklab,var(--primary),#8B5CF6 35%));box-shadow:0 12px 30px -8px color-mix(in oklab,var(--primary) 90%,transparent)}
+
+/* =====================================================================
+   C — LEDGER : dense table, inline qty, bottom action dock
+   ===================================================================== */
+.dC .top{border-bottom:1px solid var(--line);background:var(--surface)}
+.dC .seg{display:flex;align-items:center;gap:0;margin-left:auto;border-radius:12px;border:1px solid var(--line);overflow:hidden;background:var(--surface-2)}
+.dC .seg div{padding:8px 14px;font-size:12.5px;font-weight:600;color:var(--ink-2);display:flex;flex-direction:column;line-height:1.25}
+.dC .seg div small{font-size:10px;letter-spacing:.12em;color:var(--ink-3);font-weight:700;text-transform:uppercase}
+.dC .seg div b{color:var(--ink);font-size:13.5px}
+.dC .seg .to{background:var(--surface);border-left:1px solid var(--line);cursor:pointer}
+.dC .seg .to b{color:var(--primary)}
+.dC .seg .arr{padding:0 6px;color:var(--ink-3)}
+.dC .main{flex:1;min-height:0;display:flex;flex-direction:column;padding:16px 24px 0;gap:12px}
+.dC .tools{display:flex;gap:12px;align-items:center}
+.dC .tools .searchbox{flex:1;height:44px;box-shadow:none}
+.dC .tbl{flex:1;min-height:0;border:1px solid var(--line);border-radius:16px;background:var(--surface);overflow:auto}
+.dC table{width:100%;border-collapse:collapse;font-size:13.5px}
+.dC th{position:sticky;top:0;background:var(--surface-2);text-align:left;font-size:10.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--ink-3);font-weight:750;padding:11px 14px;border-bottom:1px solid var(--line);z-index:1}
+.dC td{padding:9px 14px;border-bottom:1px solid var(--line);vertical-align:middle}
+.dC tr:last-child td{border-bottom:0}
+.dC tr.added td{background:color-mix(in oklab,var(--primary) 5%,var(--surface))}
+.dC tr.added td:first-child{box-shadow:inset 3px 0 0 var(--primary)}
+.dC tr.out td{color:var(--ink-3)}
+.dC td.nm b{font-weight:650}
+.dC td .code{font-family:var(--mono);font-size:12px;color:var(--ink-2)}
+.dC .bt{display:inline-block;font-size:11px;font-weight:650;padding:3px 8px;border-radius:6px;background:var(--surface-2);border:1px solid var(--line);color:var(--ink-2)}
+.dC .sv{display:flex;align-items:center;gap:10px;justify-content:flex-end}
+.dC .sv b{min-width:28px;text-align:right;font-family:var(--mono)}
+.dC .sv .tr{width:80px;height:5px;border-radius:9px;background:var(--surface-2);overflow:hidden}
+.dC .sv .tr i{display:block;height:100%;background:var(--ok)}
+.dC tr.out .sv b{color:var(--bad)}
+.dC .qcell{width:170px;text-align:right}
+.dC .qcell .stepper{padding:2px}
+.dC .qcell .stepper button{width:28px;height:28px}
+.dC .qcell .stepper input{width:40px;font-size:14px}
+.dC .ghost{height:32px;padding:0 12px;border-radius:9px;border:1px dashed var(--line);color:var(--ink-2);font-weight:650;font-size:12.5px;display:inline-flex;align-items:center;gap:6px}
+.dC .ghost:hover{border-color:var(--primary);color:var(--primary);border-style:solid}
+.dC .na{font-size:12px;font-weight:600;color:var(--ink-3)}
+.dC .dock{margin:12px 24px 18px;display:flex;align-items:center;gap:18px;padding:12px 12px 12px 20px;border-radius:18px;background:var(--ink);color:var(--surface);box-shadow:0 20px 40px -18px rgba(15,23,42,.6)}
+:root[data-theme="dark"] .dC .dock{background:#E8EDF7;color:#0B1020}
+.dC .dock .st{display:flex;flex-direction:column}
+.dC .dock .st small{font-size:10.5px;letter-spacing:.12em;text-transform:uppercase;opacity:.55;font-weight:700}
+.dC .dock .st b{font-size:20px;font-family:var(--mono)}
+.dC .dock .sep{width:1px;height:32px;background:currentColor;opacity:.15}
+.dC .dock .chipsline{flex:1;display:flex;gap:6px;overflow:hidden}
+.dC .dock .chipsline span{white-space:nowrap;font-size:12px;font-weight:600;padding:6px 10px;border-radius:9px;background:color-mix(in oklab,currentColor 10%,transparent)}
+.dC .dock .btn-primary{height:46px;padding:0 22px;border-radius:13px}
+
+/* =====================================================================
+   D — WAYBILL : product cards + boarding-pass style ticket
+   ===================================================================== */
+.dD .body{flex:1;display:grid;grid-template-columns:1fr 420px;gap:0;min-height:0}
+.dD .left{display:flex;flex-direction:column;gap:14px;padding:0 20px 0 24px;min-height:0}
+.dD .hero{display:flex;align-items:center;gap:16px}
+.dD .hero .searchbox{flex:1;height:56px;border-radius:18px}
+.dD .hero .searchbox input{font-size:16px}
+.dD .cards{flex:1;min-height:0;display:grid;grid-template-columns:1fr 1fr;gap:12px;align-content:start;padding-bottom:20px}
+.dD .card{display:flex;align-items:center;gap:14px;padding:14px;border-radius:18px;background:var(--surface);border:1px solid var(--line);box-shadow:var(--shadow)}
+.dD .card .thumb{width:56px;height:56px;border-radius:16px;display:grid;place-items:center;font-weight:800;font-size:18px;color:#fff;flex:none}
+.dD .card .m{flex:1;min-width:0}
+.dD .card b{display:block;font-size:14.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dD .card span{font-size:11.5px;color:var(--ink-3);font-weight:550}
+.dD .card .sk{margin-top:6px;display:inline-flex;gap:6px;align-items:center;font-size:11.5px;font-weight:700;padding:3px 9px;border-radius:99px;background:color-mix(in oklab,var(--ok) 12%,var(--surface));color:var(--ok)}
+.dD .card .sk.low{background:color-mix(in oklab,var(--warn) 14%,var(--surface));color:var(--warn)}
+.dD .card .sk.no{background:color-mix(in oklab,var(--bad) 10%,var(--surface));color:var(--bad)}
+.dD .card.out{opacity:.5;box-shadow:none}
+.dD .card .add{width:44px;height:44px;border-radius:14px;display:grid;place-items:center;background:var(--p-soft);color:var(--primary);flex:none}
+.dD .card .add:hover{background:var(--primary);color:#fff}
+.dD .card.added{border-color:var(--p-line);background:linear-gradient(135deg,var(--p-soft),var(--surface) 60%)}
+.dD .card .qty{min-width:44px;height:44px;border-radius:14px;display:grid;place-items:center;background:var(--primary);color:#fff;font-weight:800;font-size:16px;flex:none}
+.dD .side{padding:0 22px 20px 4px;min-height:0;display:flex}
+.dD .ticket{flex:1;display:flex;flex-direction:column;min-height:0;border-radius:24px;background:var(--surface);box-shadow:var(--shadow);border:1px solid var(--line);position:relative;overflow:hidden}
+.dD .tk-head{padding:20px 22px 22px;color:#fff;background:linear-gradient(135deg,color-mix(in oklab,var(--primary),white 8%),var(--p-deep));position:relative}
+.dD .tk-head:after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(135deg,rgba(255,255,255,.05) 0 2px,transparent 2px 12px);pointer-events:none}
+.dD .tk-head .k{display:flex;justify-content:space-between;font-size:10.5px;letter-spacing:.16em;font-weight:750;opacity:.8;text-transform:uppercase}
+.dD .codes{display:grid;grid-template-columns:1fr auto 1fr;align-items:end;margin-top:14px;gap:8px}
+.dD .codes .c{font-size:40px;font-weight:800;letter-spacing:-.03em;line-height:1}
+.dD .codes .c small{display:block;font-size:11.5px;font-weight:600;letter-spacing:0;opacity:.8;margin-top:6px}
+.dD .codes .c.r{text-align:right}
+.dD .codes .pl{padding-bottom:22px;opacity:.9}
+.dD .codes .to-btn{cursor:pointer;text-decoration:underline dotted;text-underline-offset:3px}
+.dD .perf{height:0;border-top:2px dashed var(--line);margin:0 14px;position:relative}
+.dD .perf:before,.dD .perf:after{content:"";position:absolute;top:-13px;width:24px;height:24px;border-radius:50%;background:var(--bg)}
+.dD .perf:before{left:-27px}.dD .perf:after{right:-27px}
+.dD .lines{flex:1;min-height:0;padding:14px 18px}
+.dD .ln{display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px dashed var(--line)}
+.dD .ln:last-child{border-bottom:0}
+.dD .ln .idx{font-family:var(--mono);font-size:11px;color:var(--ink-3);width:22px}
+.dD .ln .m{flex:1;min-width:0}
+.dD .ln b{display:block;font-size:14px}
+.dD .ln span{font-size:11.5px;color:var(--ink-3)}
+.dD .meta{display:grid;grid-template-columns:repeat(3,1fr);gap:0;border-top:1px solid var(--line)}
+.dD .meta div{padding:12px 18px;border-right:1px solid var(--line)}
+.dD .meta div:last-child{border-right:0}
+.dD .meta small{display:block;font-size:10px;letter-spacing:.14em;color:var(--ink-3);font-weight:750;text-transform:uppercase}
+.dD .meta b{font-size:18px}
+.dD .bc{height:34px;margin:0 18px 12px;background:repeating-linear-gradient(90deg,var(--ink) 0 2px,transparent 2px 4px,var(--ink) 4px 5px,transparent 5px 9px,var(--ink) 9px 12px,transparent 12px 14px);opacity:.75;border-radius:2px}
+.dD .tk-foot{padding:0 18px 18px}
+</style>
+</head>
+<body>
+
+<div class="bar">
+  <b>Send Stock · premium directions</b>
+  <div class="grp" id="dirs">
+    <button data-dir="A" class="on">A · Route Manifest</button>
+    <button data-dir="B">B · Midnight Console</button>
+    <button data-dir="C">C · Ledger</button>
+    <button data-dir="D">D · Waybill</button>
+  </div>
+  <div class="grp" id="modes">
+    <button data-mode="send" class="on">Send</button>
+    <button data-mode="request">Request</button>
+  </div>
+  <div class="sp"></div>
+  <div class="grp" id="themes">
+    <button data-theme="light" class="on">Light</button>
+    <button data-theme="dark">Dark</button>
+  </div>
+  <div class="note">Tablet landscape (1280×800). Everything works: tap + / Add, use the steppers, type in the search, remove lines. Out-of-stock items can't be added.</div>
+</div>
+
+<div class="stage"><div class="device" id="device"></div></div>
+<div class="desc" id="desc"></div>
+
+<script>
+const I = {
+  back:'<path d="M15 18l-6-6 6-6"/>',
+  scan:'<path d="M4 8V5a1 1 0 011-1h3M16 4h3a1 1 0 011 1v3M20 16v3a1 1 0 01-1 1h-3M8 20H5a1 1 0 01-1-1v-3M7 12h10"/>',
+  search:'<circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/>',
+  store:'<path d="M4 10l1.5-5h13L20 10M4 10h16v9a1 1 0 01-1 1H5a1 1 0 01-1-1v-9zM9 20v-5h6v5"/>',
+  chev:'<path d="M6 9l6 6 6-6"/>',
+  plus:'<path d="M12 5v14M5 12h14"/>',
+  minus:'<path d="M5 12h14"/>',
+  x:'<path d="M6 6l12 12M18 6L6 18"/>',
+  truck:'<path d="M3 6h11v10H3zM14 10h4l3 3v3h-7"/><circle cx="7" cy="18" r="1.8"/><circle cx="17.5" cy="18" r="1.8"/>',
+  arrow:'<path d="M5 12h14M13 6l6 6-6 6"/>',
+  shield:'<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/>',
+  box:'<path d="M3 7l9-4 9 4-9 4-9-4zM3 7v10l9 4 9-4V7M12 11v10"/>',
+  plane:'<path d="M2 16l20-6-20-6 4 6-4 6zM6 10h8"/>',
+};
+const ic = (n,s='') => `<svg class="ic" ${s} viewBox="0 0 24 24">${I[n]}</svg>`;
+
+const FROM = {name:'AIA-LUSAIL', code:'LUS'};
+const BRANCHES = [{name:'AIA-DOHA B1', code:'DOH'},{name:'AIA-WAKRA', code:'WAK'},{name:'AIA-ALKHOR', code:'KHR'}];
+let toIdx = 0;
+const products = [
+  {id:1,name:'mulak',code:'mulak',batch:'General',stock:5},
+  {id:2,name:'Mulak powder – 250g',code:'PRD611204',batch:'B-2611',stock:42},
+  {id:3,name:'Mulak whole – 1kg',code:'PRD611977',batch:'General',stock:12},
+  {id:4,name:'Mulak flakes – 200g',code:'PRD612450',batch:'General',stock:3},
+  {id:5,name:'Mulak pack – 100g',code:'PRD529112',batch:'General',stock:0},
+  {id:6,name:'Mulak pack – 100g',code:'PRD026442',batch:'General',stock:0},
+  {id:7,name:'Mulak pack – 100g',code:'PRD088454',batch:'General',stock:0},
+  {id:8,name:'Mulak pack – 100g',code:'PRD079888',batch:'General',stock:0},
+  {id:9,name:'Mulak pack – 100g',code:'PRD057090',batch:'General',stock:0},
+  {id:10,name:'Mulak pack – 100g',code:'PRD511876',batch:'General',stock:0},
+  {id:11,name:'Mulak pack – 100g',code:'PRD809323',batch:'General',stock:0},
+  {id:12,name:'Mulak pack – 100g',code:'PRD499139',batch:'General',stock:0},
+];
+const cart = new Map([[1,5],[2,10]]);
+let dir = 'A', mode = 'send', q = 'mulak', filter = 'all';
+
+const maxStock = Math.max(...products.map(p=>p.stock));
+const to = () => BRANCHES[toIdx];
+const isReq = () => mode === 'request';
+const title = () => isReq() ? 'Request Stock' : 'Send Stock';
+const sub = () => isReq() ? `Into ${FROM.name} · supplier approves` : `From ${FROM.name} · receiver approves`;
+const toLabel = () => isReq() ? 'Request from' : 'Send to';
+const stockWord = () => isReq() ? 'they have' : 'in stock';
+const cta = () => isReq() ? 'Send request' : 'Send for approval';
+const initials = n => n.replace(/[^A-Za-z ]/g,'').split(/\s+/).filter(Boolean).slice(0,2).map(w=>w[0].toUpperCase()).join('');
+const hue = id => [221,262,158,24,199,330,45,280,140,8,190,300][id%12];
+const visible = () => products.filter(p => (p.name+' '+p.code).toLowerCase().includes(q.toLowerCase()))
+  .filter(p => filter==='all' || (filter==='in' ? p.stock>0 : p.stock===0));
+const inCount = () => products.filter(p=>p.stock>0 && (p.name+p.code).toLowerCase().includes(q.toLowerCase())).length;
+const outCount = () => products.filter(p=>p.stock===0 && (p.name+p.code).toLowerCase().includes(q.toLowerCase())).length;
+const lines = () => [...cart.entries()].map(([id,qty])=>({p:products.find(x=>x.id===id),qty}));
+const units = () => lines().reduce((s,l)=>s+l.qty,0);
+const stepper = (id,qty) => `<div class="stepper"><button data-dec="${id}">${ic('minus')}</button><input data-qty="${id}" value="${qty}" inputmode="numeric"/><button class="plus" data-inc="${id}">${ic('plus')}</button></div>`;
+const search = (extra='') => `<label class="searchbox">${ic('search')}<input id="q" value="${q}" placeholder="Search name, code or barcode"/>${extra}<span class="scan">${ic('scan')} Scan</span></label>`;
+const chips = () => `<div class="chips">
+  <button class="chip ${filter==='all'?'on':''}" data-filter="all">All<em>${inCount()+outCount()}</em></button>
+  <button class="chip ${filter==='in'?'on':''}" data-filter="in">In stock<em>${inCount()}</em></button>
+  <button class="chip ${filter==='out'?'on':''}" data-filter="out">Out<em>${outCount()}</em></button></div>`;
+const emptyCart = (txt) => `<div class="empty"><div><div class="ring">${ic('box','style="width:28px;height:28px"')}</div><b style="color:var(--ink-2)">Nothing added yet</b><br>${txt}</div></div>`;
+const topBar = (right='') => `<div class="top"><button class="iconbtn">${ic('back')}</button><div class="ttl"><h1>${title()}</h1><p>${sub()}</p></div>${right}</div>`;
+
+/* ---------- A ---------- */
+function renderA(){
+  const v = visible(), inS = v.filter(p=>p.stock>0), outS = v.filter(p=>p.stock===0);
+  const row = p => {
+    const qty = cart.get(p.id);
+    if (p.stock===0) return `<div class="row out"><div class="av">${initials(p.name)}</div><div class="nm"><b>${p.name}</b><span>${p.code} · batch ${p.batch}</span></div><div></div><span class="tag">Out of stock</span></div>`;
+    const pct = Math.max(6, p.stock/maxStock*100), low = p.stock<=5;
+    return `<div class="row ${qty?'added':''}"><div class="av">${qty?ic('box'):initials(p.name)}</div>
+      <div class="nm"><b>${p.name}</b><span>${p.code} · batch ${p.batch}</span></div>
+      <div class="meter ${low?'low':''}"><small><span>${low?'Low · ':''}${stockWord()}</span><b>${p.stock}</b></small><div class="tr"><i style="width:${pct}%"></i></div></div>
+      <div class="act">${qty?stepper(p.id,qty):`<button class="add" data-add="${p.id}">${ic('plus')} Add</button>`}</div></div>`;
+  };
+  return `<div class="app dA">${topBar()}
+  <div class="body"><div class="left">
+    <div class="route">
+      <div class="node"><div class="bx">${ic('store')}</div><div><small>${isReq()?'Into':'From'} · your branch</small><b>${FROM.name}</b></div></div>
+      <div class="link"><i></i><div class="truck">${ic('truck')}</div><i></i></div>
+      <div class="node to" data-cycle><div class="bx">${ic('store')}</div><div><small>${toLabel()}</small><b>${to().name}</b></div><span class="chev">${ic('chev')}</span></div>
+    </div>
+    <div class="tools">${search()}${chips()}</div>
+    <div class="list scroll">
+      ${inS.length?`<div class="group">Available<i></i>${inS.length}</div>`+inS.map(row).join(''):''}
+      ${outS.length?`<div class="group">Out of stock<i></i>${outS.length}</div>`+outS.map(row).join(''):''}
+      ${!v.length?'<div class="empty">No products match.</div>':''}
+    </div>
+  </div>
+  <div class="panel">
+    <div class="ph"><div class="k">Manifest · ${isReq()?'from':'to'} ${to().name}</div><h2>${isReq()?'Request':'Transfer'} <span class="pill">${cart.size} items</span></h2></div>
+    <div class="lines scroll">${cart.size?lines().map(({p,qty})=>`<div class="ln"><div><b>${p.name}</b><br><span>${p.code} · ${stockWord()} ${p.stock}</span></div><button class="rm" data-del="${p.id}">${ic('x')}</button>${stepper(p.id,qty).replace('</div>',`</div>`)}</div>`).join(''):emptyCart('Tap Add on a product or scan a barcode.')}</div>
+    <div class="pf">
+      <div class="tot"><div><small>Lines</small><b>${cart.size}</b></div><div><small>Units</small><b>${units()}</b></div></div>
+      <div class="appr">${ic('shield')} ${isReq()?to().name+' approves before it ships':to().name+' confirms on receipt — stock moves then'}</div>
+      <button class="btn-primary" ${cart.size?'':'disabled'}>${cta()} ${ic('arrow')}</button>
+    </div>
+  </div></div></div>`;
+}
+
+/* ---------- B ---------- */
+function renderB(){
+  const v = visible().sort((a,b)=>(b.stock>0)-(a.stock>0));
+  const tile = p => {
+    const qty = cart.get(p.id), out = p.stock===0;
+    return `<div class="tile ${qty?'added':''} ${out?'out':''}">
+      <div class="hd"><div class="stk">${p.stock}<small>${stockWord()}</small></div>${qty?`<div class="badge">${qty}</div>`:''}</div>
+      <div><b>${p.name}</b><br><span>${p.code} · ${p.batch}</span></div>
+      <div class="ft">${out?'<span class="oos">Out of stock</span>':(qty?stepper(p.id,qty):'<span></span>')}${qty?'':`<button class="plus" ${out?'':`data-add="${p.id}"`}>${ic('plus')}</button>`}</div></div>`;
+  };
+  return `<div class="app dB">${topBar(`<div class="to-sel">${toLabel()} <b>${to().name}</b><button class="dd" data-cycle>Change ${ic('chev','style="width:14px;height:14px"')}</button></div><button class="iconbtn" style="width:auto;padding:0 14px;gap:8px;display:flex;font-weight:700;font-size:13px">${ic('scan')} Scan</button>`)}
+  <div class="body"><div class="left">
+    <div style="display:flex;gap:12px;align-items:center">${search()}${chips()}</div>
+    <div class="grid scroll">${v.map(tile).join('')||'<div class="empty">No products match.</div>'}</div>
+  </div>
+  <div class="panel">
+    <div class="ph"><div class="k">${isReq()?'Stock request':'Outbound transfer'}</div>
+      <div class="rt"><span>${isReq()?to().name:FROM.name}</span><div class="ar"></div><span>${isReq()?FROM.name:to().name}</span></div></div>
+    <div class="lines scroll">${cart.size?lines().map(({p,qty})=>`<div class="ln"><div class="q">${qty}</div><div class="m"><b>${p.name}</b><span>${p.code} · of ${p.stock}</span></div>${stepper(p.id,qty)}</div>`).join(''):emptyCart('Pick from the catalogue on the left.')}</div>
+    <div class="pf">
+      <div class="sum"><div><small>Total units</small><b>${units()}</b></div><div class="r">${cart.size} line${cart.size===1?'':'s'}<br>${isReq()?'Supplier approves':'Receiver approves'}</div></div>
+      <button class="btn-primary" style="width:100%" ${cart.size?'':'disabled'}>${cta()} ${ic('arrow')}</button>
+    </div>
+  </div></div></div>`;
+}
+
+/* ---------- C ---------- */
+function renderC(){
+  const v = visible();
+  const tr = p => {
+    const qty = cart.get(p.id), out = p.stock===0, pct = Math.max(4,p.stock/maxStock*100);
+    return `<tr class="${qty?'added':''} ${out?'out':''}">
+      <td class="nm"><b>${p.name}</b></td><td><span class="code">${p.code}</span></td><td><span class="bt">${p.batch}</span></td>
+      <td><div class="sv"><div class="tr"><i style="width:${out?0:pct}%"></i></div><b>${p.stock}</b></div></td>
+      <td class="qcell">${out?'<span class="na">Unavailable</span>':(qty?stepper(p.id,qty):`<button class="ghost" data-add="${p.id}">${ic('plus','style="width:14px;height:14px"')} Add</button>`)}</td></tr>`;
+  };
+  return `<div class="app dC">${topBar(`<div class="seg"><div><small>${isReq()?'Into':'From'}</small><b>${FROM.name}</b></div><div class="arr">${ic('arrow')}</div><div class="to" data-cycle><small>${toLabel()} ▾</small><b>${to().name}</b></div></div><button class="iconbtn">${ic('scan')}</button>`)}
+  <div class="main">
+    <div class="tools">${search()}${chips()}</div>
+    <div class="tbl scroll"><table><thead><tr><th>Product</th><th>Code</th><th>Batch</th><th style="text-align:right">${isReq()?'They have':'In stock'}</th><th style="text-align:right">Qty to ${isReq()?'request':'send'}</th></tr></thead>
+    <tbody>${v.map(tr).join('')||'<tr><td colspan="5" class="empty">No products match.</td></tr>'}</tbody></table></div>
+  </div>
+  <div class="dock">
+    <div class="st"><small>Lines</small><b>${cart.size}</b></div><div class="sep"></div>
+    <div class="st"><small>Units</small><b>${units()}</b></div><div class="sep"></div>
+    <div class="chipsline">${lines().map(({p,qty})=>`<span>${qty} × ${p.name}</span>`).join('')||'<span style="opacity:.6">No items yet — add from the table</span>'}</div>
+    <button class="btn-primary" ${cart.size?'':'disabled'}>${cta()} → ${to().name}</button>
+  </div></div>`;
+}
+
+/* ---------- D ---------- */
+function renderD(){
+  const v = visible().sort((a,b)=>(b.stock>0)-(a.stock>0));
+  const card = p => {
+    const qty = cart.get(p.id), out = p.stock===0, cls = out?'no':(p.stock<=5?'low':'');
+    return `<div class="card ${qty?'added':''} ${out?'out':''}">
+      <div class="thumb" style="background:linear-gradient(135deg,hsl(${hue(p.id)} 75% 60%),hsl(${hue(p.id)+30} 70% 42%))">${initials(p.name)}</div>
+      <div class="m"><b>${p.name}</b><span>${p.code} · ${p.batch}</span><br><span class="sk ${cls}">${out?'Out of stock':p.stock+' '+stockWord()}</span></div>
+      ${out?'':(qty?stepper(p.id,qty):`<button class="add" data-add="${p.id}">${ic('plus')}</button>`)}</div>`;
+  };
+  const a = isReq()?to():FROM, b = isReq()?FROM:to();
+  return `<div class="app dD">${topBar()}
+  <div class="body"><div class="left">
+    <div class="hero">${search()}</div>
+    ${chips()}
+    <div class="cards scroll">${v.map(card).join('')||'<div class="empty">No products match.</div>'}</div>
+  </div>
+  <div class="side"><div class="ticket">
+    <div class="tk-head"><div class="k"><span>${isReq()?'Stock request':'Stock waybill'}</span><span>#DRAFT</span></div>
+      <div class="codes"><div class="c">${a.code}<small>${a.name}</small></div><div class="pl">${ic('truck','style="width:26px;height:26px"')}</div>
+      <div class="c r">${b.code}<small class="${isReq()?'':'to-btn'}" ${isReq()?'':'data-cycle'}>${b.name}${isReq()?'':' ▾'}</small></div></div></div>
+    <div class="lines scroll">${cart.size?lines().map(({p,qty},i)=>`<div class="ln"><span class="idx">${String(i+1).padStart(2,'0')}</span><div class="m"><b>${p.name}</b><span>${p.code} · of ${p.stock}</span></div>${stepper(p.id,qty)}</div>`).join(''):emptyCart('Add products to fill the waybill.')}</div>
+    <div class="perf"></div>
+    <div class="meta"><div><small>Lines</small><b>${cart.size}</b></div><div><small>Units</small><b>${units()}</b></div><div><small>Approval</small><b style="font-size:13px">${isReq()?'Supplier':'Receiver'}</b></div></div>
+    <div class="bc" style="margin-top:12px"></div>
+    <div class="tk-foot"><button class="btn-primary" style="width:100%" ${cart.size?'':'disabled'}>${cta()} ${ic('arrow')}</button></div>
+  </div></div></div></div>`;
+}
+
+const DESC = {
+  A:`<h3>A · Route Manifest</h3>Clean and airy. A <b>From → To route strip</b> at the top makes the direction clear. Each row has a <b>stock meter</b> (amber when low), and products split into <b>Available / Out of stock</b> groups so the dead rows drop to the bottom. Adding turns the row into an inline stepper. The right side is a <b>manifest</b> showing line and unit totals and who approves.`,
+  B:`<h3>B · Midnight Console</h3>Bold. Products show as a <b>tile grid</b> with the stock count as the main number, and an added tile gets a primary ring and a qty badge. The cart is a <b>deep navy glass panel</b> with a gradient route line, a large unit total and a glowing button. It looks the most "premium app".`,
+  C:`<h3>C · Ledger</h3>Fastest for big transfers. A <b>dense table</b> (Product · Code · Batch · Stock · Qty) where you type the qty <b>right in the row</b>, so there's no side panel and the catalogue gets the full width. A dark <b>action dock</b> at the bottom sums up lines and units and has the send button. Best for warehouse staff moving 20+ lines.`,
+  D:`<h3>D · Waybill</h3>Most distinctive. Product cards in two columns with coloured monograms and status pills. The cart is a <b>boarding-pass style waybill</b> with big branch codes (LUS → DOH), a perforated tear line, a lines/units/approval stub and a barcode strip. Tap the destination name to change it.`,
+};
+
+const R = {A:renderA,B:renderB,C:renderC,D:renderD};
+const dev = document.getElementById('device');
+function render(keepFocus){
+  const pos = keepFocus ? document.getElementById('q')?.selectionStart : null;
+  const scrolls = [...dev.querySelectorAll('.scroll')].map(e=>e.scrollTop);
+  dev.innerHTML = R[dir]();
+  [...dev.querySelectorAll('.scroll')].forEach((e,i)=>e.scrollTop=scrolls[i]||0);
+  document.getElementById('desc').innerHTML = DESC[dir];
+  if (keepFocus){ const el = document.getElementById('q'); el.focus(); el.setSelectionRange(pos,pos); }
+  fit();
+}
+function fit(){
+  const s = Math.min(1,(window.innerWidth-40)/1300);
+  dev.style.transform = `scale(${s})`;
+  dev.parentElement.style.height = (800*s+40)+'px';
+}
+const clamp = (id,v) => { const p = products.find(x=>x.id===id); v = Math.max(0,Math.min(p.stock,v|0)); v? cart.set(id,v) : cart.delete(id); };
+
+dev.addEventListener('click',e=>{
+  const t = e.target.closest('button,[data-cycle]'); if(!t) return;
+  const d = t.dataset;
+  if (d.add) { clamp(+d.add,1); }
+  else if (d.inc) { clamp(+d.inc,(cart.get(+d.inc)||0)+1); }
+  else if (d.dec) { clamp(+d.dec,(cart.get(+d.dec)||0)-1); }
+  else if (d.del) { cart.delete(+d.del); }
+  else if (d.filter) { filter = d.filter; }
+  else if ('cycle' in d) { toIdx = (toIdx+1)%BRANCHES.length; }
+  else return;
+  render();
+});
+dev.addEventListener('input',e=>{
+  if (e.target.id==='q'){ q = e.target.value; render(true); }
+});
+dev.addEventListener('change',e=>{
+  if (e.target.dataset.qty){ clamp(+e.target.dataset.qty,+e.target.value); render(); }
+});
+const seg = (id,fn) => document.getElementById(id).addEventListener('click',e=>{
+  const b = e.target.closest('button'); if(!b) return;
+  [...b.parentElement.children].forEach(x=>x.classList.toggle('on',x===b)); fn(b.dataset); render();
+});
+seg('dirs',d=>dir=d.dir);
+seg('modes',d=>mode=d.mode);
+seg('themes',d=>document.documentElement.dataset.theme=d.theme);
+window.addEventListener('resize',fit);
+render();
+</script>
+</body>
+</html>

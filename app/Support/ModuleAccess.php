@@ -28,6 +28,9 @@ final class ModuleAccess
     /** Project contracts with vendors (the Agreement Module). */
     public const AGREEMENT = 'agreement';
 
+    /** Daily kitchen batches added to stock (restaurants, POS Module). */
+    public const KITCHEN_PRODUCTION = 'kitchen_production';
+
     /** Modules that are off unless the active system includes them. */
     public const OPT_IN = [self::SCHOOL, self::AGREEMENT];
 
@@ -59,6 +62,12 @@ final class ModuleAccess
     public static function agreement(): bool
     {
         return self::enabled(self::AGREEMENT);
+    }
+
+    /** Daily kitchen production entries. */
+    public static function kitchenProduction(): bool
+    {
+        return self::enabled(self::KITCHEN_PRODUCTION);
     }
 
     /**

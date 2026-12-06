@@ -89,4 +89,14 @@ class EndPoints {
   static String stockCheckItems(int id) => '/stock-check/$id/items';
   static String stockCheckScan(int id) => '/stock-check/$id/scan';
   static String stockCheckStatus(int id) => '/stock-check/$id/status';
+
+  // ---- Stock Transfer (`inventory transfer.*`) ----
+  static const String stockTransfer = '/stock-transfer';
+  static const String stockTransferMeta = '/stock-transfer/meta';
+  static const String stockTransferInventory = '/stock-transfer/inventory';
+  static String stockTransferById(int id) => '/stock-transfer/$id';
+  static String stockTransferApprove(int id) => '/stock-transfer/$id/approve';
+  static String stockTransferConfirmReceipt(int id) => '/stock-transfer/$id/confirm-receipt';
+  static String stockTransferReject(int id) => '/stock-transfer/$id/reject';
+  static String stockTransferCancel(int id) => '/stock-transfer/$id/cancel';
 }

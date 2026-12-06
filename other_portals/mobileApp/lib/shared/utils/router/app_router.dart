@@ -26,6 +26,10 @@ import 'package:invo/features/stock_check/domain/models/stock_check_models.dart'
 import 'package:invo/features/stock_check/screens/v3/new_stock_check_screen.dart';
 import 'package:invo/features/stock_check/screens/v3/stock_check_count_screen.dart';
 import 'package:invo/features/stock_check/screens/v3/stock_check_list_screen.dart';
+import 'package:invo/features/stock_transfer/domain/models/stock_transfer_models.dart';
+import 'package:invo/features/stock_transfer/screens/v3/new_stock_transfer_screen.dart';
+import 'package:invo/features/stock_transfer/screens/v3/stock_transfer_detail_screen.dart';
+import 'package:invo/features/stock_transfer/screens/v3/stock_transfer_list_screen.dart';
 import 'package:invo/features/settings/logic/pos_settings_cubit/pos_settings_cubit.dart';
 import 'package:invo/features/settings/screens/v3/choose_start_screen.dart';
 import 'package:invo/features/settings/screens/v3/offline_data_screen.dart';
@@ -107,6 +111,13 @@ GoRouter createRouter(AuthCubit auth) {
       // Stock Check module — gated on the same permission as the web feature.
       if (loc.startsWith(Routes.stockCheck) && !auth.hasPermission(PermissionSlug.stockCheck)) {
         return Routes.sale;
+      }
+      // Stock Transfer — viewing needs `.view`; raising one needs `.create`.
+      if (loc.startsWith(Routes.stockTransfer)) {
+        if (!auth.hasPermission(PermissionSlug.transferView)) return Routes.sale;
+        if (loc.startsWith(Routes.stockTransferNew) && !auth.hasPermission(PermissionSlug.transferCreate)) {
+          return Routes.stockTransfer;
+        }
       }
       // Queue tokens — the screen and its settings share one gate.
       if (loc.startsWith(Routes.token) && !auth.hasPermission(PermissionSlug.tokenIssue)) {
@@ -200,6 +211,27 @@ GoRouter createRouter(AuthCubit auth) {
           builder: (_, state) => TabletRailScaffold(
               activeTab: kStockCheckTab,
               child: StockCheckCountScreen(detail: state.extra as StockCheckDetail))),
+      // On tablet Stock Transfer is a shell destination (`/home?tab=16`) with
+      // the transfer beside the list; these routes serve phones and deep links.
+      GoRoute(
+          path: Routes.stockTransfer,
+          builder: (_, __) => const TabletRailScaffold(
+              activeTab: kStockTransferTab, child: StockTransferListScreen())),
+      // Before `/:id`, which would otherwise take "new" for an id. A task flow,
+      // so no rail.
+      GoRoute(
+          path: Routes.stockTransferNew,
+          builder: (_, state) => NewStockTransferScreen(
+              type: state.uri.queryParameters['type'] == TransferType.request
+                  ? TransferType.request
+                  : TransferType.send)),
+      GoRoute(
+          path: '${Routes.stockTransfer}/:id',
+          redirect: (_, state) =>
+              int.tryParse(state.pathParameters['id'] ?? '') == null ? Routes.stockTransfer : null,
+          builder: (_, state) => TabletRailScaffold(
+              activeTab: kStockTransferTab,
+              child: StockTransferDetailScreen(id: int.parse(state.pathParameters['id']!)))),
       // On tablet Link Card is a shell destination (`/home?tab=9`); this route
       // still serves phones and any deep link, and keeps the rail so the two
       // look the same.

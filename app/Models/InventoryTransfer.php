@@ -150,6 +150,46 @@ class InventoryTransfer extends Model implements AuditableContracts
             ->values();
     }
 
+    /**
+     * What the given user, working as the given branch, may do with this
+     * transfer right now — shared by the web view and the mobile API so both
+     * offer exactly the same buttons.
+     *
+     * @return array{can_approve: bool, can_confirm_receipt: bool, can_reject: bool, can_cancel: bool}
+     */
+    public function actionsFor(?User $user, mixed $branchId): array
+    {
+        $branchId = (int) $branchId;
+        $mayApprove = (bool) $user?->can('inventory transfer.approve');
+        $canApprove = $this->isAwaitingApproval() && $this->approvingBranchId() === $branchId && $mayApprove;
+        $canConfirm = $this->isAwaitingReceipt() && (int) $this->to_branch_id === $branchId && $mayApprove;
+        $canCancel = $this->isAwaitingApproval()
+            && $this->initiatingBranchId() === $branchId
+            && ($user?->can('inventory transfer.create') || (int) $this->created_by === (int) $user?->id);
+
+        return [
+            'can_approve' => $canApprove,
+            'can_confirm_receipt' => $canConfirm,
+            'can_reject' => $canApprove || $canConfirm,
+            'can_cancel' => $canCancel,
+        ];
+    }
+
+    /**
+     * Who has to act next, by name: the approvers while requested, the
+     * receivers once a stock request is dispatched.
+     *
+     * @return array<int, string>
+     */
+    public function waitingOnUserNames(): array
+    {
+        return match (true) {
+            $this->isAwaitingApproval() => $this->approvers()->pluck('name')->all(),
+            $this->isAwaitingReceipt() => $this->receivers()->pluck('name')->all(),
+            default => [],
+        };
+    }
+
     public function isAwaitingApproval(): bool
     {
         return $this->status === 'requested';

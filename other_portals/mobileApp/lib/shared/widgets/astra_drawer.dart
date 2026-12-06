@@ -116,8 +116,10 @@ class AstraDrawer extends StatelessWidget {
                             onTap: () => context.isTablet
                                 ? _toTab(context, kReturnsTab)
                                 : _toRoute(context, Routes.salesReturns)),
-                      if (auth.hasPermission(PermissionSlug.stockCheck)) ...[
+                      if (auth.hasPermission(PermissionSlug.stockCheck) ||
+                          auth.hasPermission(PermissionSlug.transferView))
                         _section(p, 'INVENTORY'),
+                      if (auth.hasPermission(PermissionSlug.stockCheck))
                         _item(context, p,
                             icon: Icons.fact_check_outlined,
                             label: 'Stock Check',
@@ -129,7 +131,15 @@ class AstraDrawer extends StatelessWidget {
                             onTap: () => context.isTablet
                                 ? _toTab(context, kStockCheckTab)
                                 : _toRoute(context, Routes.stockCheck)),
-                      ],
+                      if (auth.hasPermission(PermissionSlug.transferView))
+                        _item(context, p,
+                            icon: Icons.swap_horiz_rounded,
+                            label: 'Stock Transfer',
+                            subtitle: 'Send, request & approve between branches',
+                            active: context.isTablet && activeTab == kStockTransferTab,
+                            onTap: () => context.isTablet
+                                ? _toTab(context, kStockTransferTab)
+                                : _toRoute(context, Routes.stockTransfer)),
                       if (auth.hasPermission(PermissionSlug.tokenIssue)) ...[
                         _section(p, 'QUEUE'),
                         _item(context, p,

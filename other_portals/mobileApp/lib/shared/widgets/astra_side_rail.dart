@@ -61,6 +61,10 @@ const kSettingsChildTabs = {kProductsTab, kServicesTab, kProductFormTab, kServic
 /// a shell destination on tablet for the same reason as Link Card.
 const int kStudentsTab = 15;
 
+/// Stock Transfer (`inventory transfer.view`): the list with the open transfer
+/// beside it — a shell destination on tablet like Stock Check.
+const int kStockTransferTab = 16;
+
 /// The rail's scrolling destinations, in display order. Dashboard and Settings
 /// are not in it: the pinned logo is the way home, and Settings is pinned in
 /// the footer beside Log out.
@@ -82,6 +86,8 @@ List<({IconData icon, String label, int tab})> railDestinations(BuildContext con
       (icon: Icons.assignment_return_outlined, label: 'Returns', tab: kReturnsTab),
     if (auth.hasPermission(PermissionSlug.stockCheck))
       (icon: Icons.fact_check_outlined, label: 'Stock Check', tab: kStockCheckTab),
+    if (auth.hasPermission(PermissionSlug.transferView))
+      (icon: Icons.swap_horiz_rounded, label: 'Transfers', tab: kStockTransferTab),
     tab(2),
     if (auth.hasPermission(PermissionSlug.daySession))
       (icon: Icons.schedule, label: 'Day Session', tab: kDaySessionTab),

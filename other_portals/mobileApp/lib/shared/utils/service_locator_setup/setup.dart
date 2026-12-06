@@ -31,6 +31,8 @@ import 'package:invo/features/student_card/logic/students_cubit/students_cubit.d
 import 'package:invo/features/student_card/logic/registrations_cubit/registrations_cubit.dart';
 import 'package:invo/features/student_card/logic/student_updates_cubit/student_updates_cubit.dart';
 import 'package:invo/features/stock_check/domain/services/stock_check_service.dart';
+import 'package:invo/features/stock_transfer/domain/repository/stock_transfer_repository.dart';
+import 'package:invo/features/stock_transfer/domain/services/stock_transfer_service.dart';
 import 'package:invo/features/settings/logic/pos_settings_cubit/pos_settings_cubit.dart';
 import 'package:invo/features/settings/logic/print_settings_cubit/print_settings_cubit.dart';
 import 'package:invo/features/token/domain/repository/token_repository.dart';
@@ -94,6 +96,7 @@ Future<void> setUpServiceLocator() async {
     ..registerLazySingleton<SaleRepository>(() => OfflineFirstSaleService(onlineSales))
     ..registerLazySingleton<SaleReturnRepository>(SaleReturnService.new)
     ..registerLazySingleton<StockCheckRepository>(StockCheckService.new)
+    ..registerLazySingleton<StockTransferRepository>(StockTransferService.new)
     ..registerLazySingleton<CatalogRepository>(CatalogService.new)
     ..registerLazySingleton<AdminRepository>(AdminService.new)
     ..registerLazySingleton<StudentCardRepository>(StudentCardService.new)

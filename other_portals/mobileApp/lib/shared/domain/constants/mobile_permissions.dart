@@ -44,6 +44,11 @@ abstract final class PermissionSlug {
   static const saleReturnCreate = 'sales return.create';
   static const saleReturnEdit = 'sales return.edit';
   static const stockCheck = 'inventory.stock check';
+  // Stock Transfer: see transfers, raise one (send or request), and approve /
+  // confirm receipt / reject for the working branch.
+  static const transferView = 'inventory transfer.view';
+  static const transferCreate = 'inventory transfer.create';
+  static const transferApprove = 'inventory transfer.approve';
   static const studentCardAssign = 'student card.assign';
   // The Students page (list → student → statement), and recording a top-up
   // (add) or deduction (refund) on a card from it.
@@ -167,6 +172,27 @@ const mobilePermissions = <MobilePermission>[
     description: 'Count physical stock & reconcile inventory',
     group: 'Inventory',
     icon: Icons.fact_check_outlined,
+  ),
+  MobilePermission(
+    slug: PermissionSlug.transferView,
+    label: 'Stock Transfers',
+    description: 'See transfers and stock requests of your branch',
+    group: 'Inventory',
+    icon: Icons.swap_horiz_rounded,
+  ),
+  MobilePermission(
+    slug: PermissionSlug.transferCreate,
+    label: 'Send / Request Stock',
+    description: 'Send stock to, or request it from, another branch',
+    group: 'Inventory',
+    icon: Icons.send_outlined,
+  ),
+  MobilePermission(
+    slug: PermissionSlug.transferApprove,
+    label: 'Approve Transfers',
+    description: 'Approve, confirm receipt of, or reject transfers',
+    group: 'Inventory',
+    icon: Icons.verified_outlined,
   ),
   MobilePermission(
     slug: PermissionSlug.tokenIssue,

@@ -13,6 +13,7 @@ import 'package:invo/features/admin/screens/v3/reports_screen.dart';
 import 'package:invo/features/sales/screens/v3/sales_list_screen.dart';
 import 'package:invo/features/settings/screens/v3/settings_screen.dart';
 import 'package:invo/features/stock_check/screens/v3/stock_check_list_screen.dart';
+import 'package:invo/features/stock_transfer/screens/v3/stock_transfer_list_screen.dart';
 import 'package:invo/features/sales_returns/screens/v3/sales_returns_list_screen.dart';
 import 'package:invo/features/admin/screens/v3/day_session_screen.dart';
 import 'package:invo/features/profile/screens/v3/profile_screen.dart';
@@ -159,6 +160,8 @@ class _HomeShellState extends State<HomeShell> {
               _visited.contains(kStudentsTab)
           ? const StudentsScreen()
           : const SizedBox.shrink(),
+      // [kStockTransferTab]
+      extra(kStockTransferTab, PermissionSlug.transferView, () => const StockTransferListScreen()),
     ];
   }
 

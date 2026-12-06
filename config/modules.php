@@ -73,6 +73,7 @@ return [
             'accounting',
             'hr_management',
             'employee_commission',
+            'kitchen_production',
             'reports_inventory',
             'reports_purchase',
             'reports_accounting',
@@ -275,6 +276,14 @@ return [
             'permissions' => [
                 'inventory',
                 'inventory transfer',
+            ],
+        ],
+
+        // ── Kitchen Production (restaurant daily batches → stock) ─────────────
+        'kitchen_production' => [
+            'label' => 'Kitchen Production',
+            'permissions' => [
+                'kitchen production',
             ],
         ],
 

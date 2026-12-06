@@ -51,6 +51,7 @@ return [
         'stock check price edit',
     ],
     'inventory transfer' => ['create', 'view', 'edit', 'edit completed', 'approve', 'delete', 'import', 'export'],
+    'kitchen production' => ['create', 'view', 'edit', 'edit completed', 'cancel', 'delete', 'print'],
     'issue' => ['create', 'view', 'edit', 'delete', 'print'],
     'ticket' => ['create', 'view', 'edit', 'delete', 'comment', 'import', 'manage board'],
     'day session' => ['create', 'view', 'list', 'print', 'moq sync'],

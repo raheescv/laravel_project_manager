@@ -72,6 +72,14 @@ class Routes {
   /// Requires a `StockCheckDetail` in `extra`; guarded by the route's redirect.
   static const String stockCheckCount = '/stock-check/count';
 
+  // ---- Stock transfer (`inventory transfer.*`) ----
+  static const String stockTransfer = '/stock-transfer';
+
+  /// `?type=send|request`; a missing or unknown type means send.
+  static const String stockTransferNew = '$stockTransfer/new';
+  static String stockTransferNewOf(String type) => '$stockTransferNew?type=$type';
+  static String stockTransferDetail(int id) => '$stockTransfer/$id';
+
   // ---- Queue tokens (`sale.queue token`) ----
   static const String token = '/token';
   static const String tokenSettings = '/token/settings';

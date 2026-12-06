@@ -68,9 +68,7 @@ class View extends Component
      */
     public function canRespond(): bool
     {
-        return $this->model->isAwaitingApproval()
-            && $this->model->approvingBranchId() === (int) session('branch_id')
-            && (bool) auth()->user()?->can('inventory transfer.approve');
+        return $this->model->actionsFor(auth()->user(), session('branch_id'))['can_approve'];
     }
 
     /**
@@ -78,9 +76,7 @@ class View extends Component
      */
     public function canConfirmReceipt(): bool
     {
-        return $this->model->isAwaitingReceipt()
-            && (int) $this->model->to_branch_id === (int) session('branch_id')
-            && (bool) auth()->user()?->can('inventory transfer.approve');
+        return $this->model->actionsFor(auth()->user(), session('branch_id'))['can_confirm_receipt'];
     }
 
     /**
@@ -90,11 +86,7 @@ class View extends Component
      */
     public function approverNames(): array
     {
-        return match (true) {
-            $this->model->isAwaitingApproval() => $this->model->approvers()->pluck('name')->all(),
-            $this->model->isAwaitingReceipt() => $this->model->receivers()->pluck('name')->all(),
-            default => [],
-        };
+        return $this->model->waitingOnUserNames();
     }
 
     /**
@@ -102,11 +94,7 @@ class View extends Component
      */
     public function canCancelRequest(): bool
     {
-        $user = auth()->user();
-
-        return $this->model->isAwaitingApproval()
-            && $this->model->initiatingBranchId() === (int) session('branch_id')
-            && ($user?->can('inventory transfer.create') || (int) $this->model->created_by === (int) $user?->id);
+        return $this->model->actionsFor(auth()->user(), session('branch_id'))['can_cancel'];
     }
 
     public function approve()

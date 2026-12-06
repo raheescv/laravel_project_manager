@@ -3,6 +3,7 @@
         auth()->user()->can('inventory.barcode cart') ||
         auth()->user()->can('inventory transfer.create') ||
         auth()->user()->can('inventory.transfer') ||
+        (\App\Support\ModuleAccess::kitchenProduction() && auth()->user()->can('kitchen production.view')) ||
         auth()->user()->can('report.product'))
     <li class="nav-item has-sub">
         @php
@@ -20,6 +21,8 @@
                 'report/product',
                 'inventory/stock-check',
                 'inventory/stock-check/*',
+                'kitchen-production',
+                'kitchen-production/*',
             ];
         @endphp
         <a href="#" class="mininav-toggle nav-link {{ request()->is($list) ? 'active' : '' }}">
@@ -60,6 +63,14 @@
                     </a>
                 </li>
             @endcan
+            @if (\App\Support\ModuleAccess::kitchenProduction() && auth()->user()->can('kitchen production.view'))
+                <li class="nav-item">
+                    <a href="{{ route('kitchen-production::index') }}"
+                        class="nav-link {{ request()->is(['kitchen-production', 'kitchen-production/*']) ? 'active' : '' }}">
+                        Kitchen Production
+                    </a>
+                </li>
+            @endif
             @can('report.product-not-using')
                 <li class="nav-item">
                     <a href="{{ route('report::product') }}"
