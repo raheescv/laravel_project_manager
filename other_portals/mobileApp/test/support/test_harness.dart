@@ -3,6 +3,9 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
 import 'package:invo/features/admin/domain/repository/admin_repository.dart';
+import 'package:invo/features/app_update/domain/models/app_release_model.dart';
+import 'package:invo/features/app_update/domain/repository/app_update_repository.dart';
+import 'package:invo/features/app_update/logic/app_update_cubit/app_update_cubit.dart';
 import 'package:invo/features/admin/logic/admin_cubit/admin_cubit.dart';
 import 'package:invo/features/admin/logic/day_session_cubit/day_session_cubit.dart';
 import 'package:invo/features/auth/domain/repository/auth_repository.dart';
@@ -164,6 +167,7 @@ class TestHarness {
         BlocProvider<PosSettingsCubit>.value(value: posSettings),
         BlocProvider<TokenCubit>.value(value: token),
         BlocProvider<CatalogOptionsCubit>.value(value: catalogOptions),
+        BlocProvider<AppUpdateCubit>(create: (_) => AppUpdateCubit(_NoAppRelease(), installedVersion: () async => '1.0.0')),
         BlocProvider<CartCubit>.value(value: cart),
         BlocProvider<ReturnDraftCubit>(create: (_) => ReturnDraftCubit()),
         BlocProvider<CatalogCubit>(create: (_) => CatalogCubit()),
@@ -197,4 +201,10 @@ class TestHarness {
       ),
     );
   }
+}
+
+/// Nothing published: Settings renders without an update notice and no request.
+class _NoAppRelease implements AppUpdateRepository {
+  @override
+  Future<AppRelease?> latestRelease({String variant = ''}) async => null;
 }

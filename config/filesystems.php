@@ -37,6 +37,12 @@ return [
             'throw' => false,
         ],
 
+        'app_releases' => [
+            'driver' => 'local',
+            'root' => env('APP_RELEASES_PATH') ?: storage_path('app/private/app-releases'),
+            'throw' => false,
+        ],
+
         'public' => [
             'driver' => 'local',
             'root' => storage_path('app/public'),

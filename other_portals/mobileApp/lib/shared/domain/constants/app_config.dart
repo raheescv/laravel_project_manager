@@ -28,6 +28,9 @@ class AppConfig {
   static const String envBaseUrl = String.fromEnvironment('API_BASE_URL');
   static const String envTenant = String.fromEnvironment('API_TENANT');
   static const String envHostHeader = String.fromEnvironment('API_HOST');
+  /// Device build the APK was made for (`sunmi`), so the update check asks
+  /// for the same build. Empty = the default Android APK.
+  static const String envAppVariant = String.fromEnvironment('APP_VARIANT');
 
   /// Last-resort host when there is neither an env value nor a saved override.
   static const String fallbackBaseUrl = 'https://project_manager.test';

@@ -37,6 +37,10 @@ class EndPoints {
   static String catalogImages(String type, int id) => '/catalog/$type/$id/images';
   static String catalogImage(String type, int id, int imageId) => '/catalog/$type/$id/images/$imageId';
 
+  // ---- App update ----
+  /// Newest APK published on the site (no login needed).
+  static const String appLatestVersion = '/app/latest-version';
+
   // ---- Diagnostics ----
   /// Where CrashReporter posts uncaught client errors.
   static const String clientError = '/client-error';

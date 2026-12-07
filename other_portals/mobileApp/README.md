@@ -273,3 +273,6 @@ Connecting via a non-tenant subdomain host that isn't an IP would still 404.
 
 <!-- pkill -9 -f "bin/flutter" ; pkill -9 -f dart -->
 <!-- rm -f "$(dirname "$(dirname "$(which flutter)")")/bin/cache/lockfile" -->
+
+
+PUBLISH_TO=root@demo.astraqatar.com:/var/www/html/demo.astraqatar.com PUBLISH_PORT=1980 other_portals/mobileApp/build_apk.sh env.json

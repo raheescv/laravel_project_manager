@@ -13,6 +13,11 @@ class AppStrings {
   static const String couldNotReachServer =
       'Could not reach the server. Check your connection and try again.';
 
+  // App update.
+  static const String updateAvailable = 'Update available';
+  static const String tapToDownloadUpdate = 'Tap to download and install';
+  static const String couldNotOpenDownload = 'Could not open the download link.';
+
   // Auth.
   static const String signIn = 'Sign in';
   static const String enterPin = 'Enter PIN';

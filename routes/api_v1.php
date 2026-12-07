@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Api\V1\AppReleaseController;
 use App\Http\Controllers\Api\V1\AuthController;
 use App\Http\Controllers\Api\V1\BranchController;
 use App\Http\Controllers\Api\V1\BrandController;
@@ -75,6 +76,9 @@ Route::prefix('v1')->group(function () {
         Route::prefix('sizes')->group(function () {
             Route::get('/', [SizeController::class, 'index'])->name('api.v1.sizes.index');
         });
+
+        // Newest APK in the server's release folder (no login: checked before sign-in too)
+        Route::get('app/latest-version', [AppReleaseController::class, 'latest'])->name('api.v1.app.latest-version');
 
         // Color routes
         Route::prefix('colors')->group(function () {

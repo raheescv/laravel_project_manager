@@ -1,6 +1,9 @@
 import 'package:flutter/foundation.dart';
 import 'package:invo/features/admin/domain/repository/admin_repository.dart';
 import 'package:invo/features/admin/domain/services/admin_service.dart';
+import 'package:invo/features/app_update/domain/repository/app_update_repository.dart';
+import 'package:invo/features/app_update/domain/services/app_update_service.dart';
+import 'package:invo/features/app_update/logic/app_update_cubit/app_update_cubit.dart';
 import 'package:invo/features/auth/domain/repository/auth_repository.dart';
 import 'package:invo/features/auth/domain/services/auth_service.dart';
 import 'package:invo/features/auth/logic/auth_cubit/auth_cubit.dart';
@@ -103,6 +106,7 @@ Future<void> setUpServiceLocator() async {
     ..registerLazySingleton<StudentCardCache>(StudentCardCache.new)
     ..registerLazySingleton<StudentRepository>(StudentService.new)
     ..registerLazySingleton<TokenRepository>(TokenService.new)
+    ..registerLazySingleton<AppUpdateRepository>(AppUpdateService.new)
     // ---- App-wide cubits (survive the whole session) ----
     ..registerLazySingleton<AuthCubit>(AuthCubit.new)
     ..registerLazySingleton<ThemeCubit>(ThemeCubit.new)
@@ -120,6 +124,7 @@ Future<void> setUpServiceLocator() async {
     ..registerLazySingleton<CatalogOptionsCubit>(() => CatalogOptionsCubit(serviceLocator()))
     ..registerLazySingleton<OfflineSyncCubit>(() => OfflineSyncCubit(onlineSales))
     ..registerLazySingleton<StudentUpdatesCubit>(StudentUpdatesCubit.new)
+    ..registerLazySingleton<AppUpdateCubit>(() => AppUpdateCubit(serviceLocator()))
     // One per tap sheet / Link Card screen; the owner closes it.
     ..registerFactory<StudentCardCubit>(() => StudentCardCubit(serviceLocator()))
     // One per Students list / student page; the owner closes it.

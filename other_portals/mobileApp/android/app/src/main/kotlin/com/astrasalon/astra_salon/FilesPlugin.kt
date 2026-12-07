@@ -44,6 +44,10 @@ class FilesPlugin(private val activity: Activity) : MethodChannel.MethodCallHand
     private val main = Handler(Looper.getMainLooper())
 
     override fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
+        if (call.method == "openUrl") {
+            result.success(openUrl(call.argument<String>("url")))
+            return
+        }
         if (call.method != "saveToDownloads" && call.method != "shareToWhatsApp") {
             result.notImplemented()
             return
@@ -62,6 +66,21 @@ class FilesPlugin(private val activity: Activity) : MethodChannel.MethodCallHand
                 val file = writeShareCopy(bytes, name)
                 main.post { result.success(file != null && openWhatsApp(file, call.argument<String>("text"))) }
             }
+        }
+    }
+
+    /**
+     * Hands an http(s) link to the browser — the app-update APK download, which
+     * the browser saves and offers to install. False when nothing can open it.
+     */
+    private fun openUrl(url: String?): Boolean {
+        if (url.isNullOrEmpty() || !(url.startsWith("https://") || url.startsWith("http://"))) return false
+        return try {
+            activity.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url)))
+            true
+        } catch (e: ActivityNotFoundException) {
+            Log.w(TAG, "no app to open $url", e)
+            false
         }
     }
 

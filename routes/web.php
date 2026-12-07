@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\AppDownloadController;
 use App\Http\Controllers\AppointmentController;
 use App\Http\Controllers\AuditController;
 use App\Http\Controllers\BackupController;
@@ -32,6 +33,8 @@ Route::get('/home', [PublicScanController::class, 'home'])->name('public_home');
 // Public barcode lookup: never answer without a tenant, or it searches every tenant's products.
 Route::get('/scan', [PublicScanController::class, 'index'])->name('scan.index')->middleware(IdentifyTenant::class.':required');
 Route::post('/scan/search', [PublicScanController::class, 'search'])->name('scan.search')->middleware(IdentifyTenant::class.':required');
+// Public APK download (staff phones have no login yet): the newest file in the release folder.
+Route::get('/app/download/{variant?}', [AppDownloadController::class, 'download'])->name('app.download')->where('variant', '[A-Za-z0-9]+');
 Route::middleware('auth')->group(function (): void {
     Route::get('/dashboard', [HomeController::class, 'index'])->name('dashboard');
     Route::get('/', [HomeController::class, 'index'])->name('home');

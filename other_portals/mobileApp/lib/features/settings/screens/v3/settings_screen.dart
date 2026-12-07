@@ -26,6 +26,7 @@ import 'package:invo/shared/widgets/astra_widgets.dart';
 import 'package:invo/shared/widgets/tablet_widgets.dart';
 import 'package:invo/features/auth/widgets/v3/connection_sheet.dart';
 import 'package:invo/features/catalog/domain/models/catalog_models.dart';
+import 'package:invo/features/app_update/widgets/v3/app_update_card.dart';
 import 'package:invo/features/catalog/screens/v3/product_config_screen.dart';
 import 'package:invo/features/settings/screens/v3/offline_data_screen.dart';
 import 'package:invo/features/settings/screens/v3/permissions_screen.dart';
@@ -140,6 +141,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ..._grouped(context, cats,
                     (t) => Padding(padding: const EdgeInsets.only(bottom: 8), child: _catRow(context, t))),
                 const SizedBox(height: 8),
+                const AppUpdateCard(),
                 _logoutCard(context),
                 const SizedBox(height: 14),
                 _versionLine(context),
@@ -367,6 +369,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     ..._grouped(context, cats, (t) => _navTile(context, t.icon, t.title, t.sub,
                         active: t.cat == sel.cat, onTap: () => setState(() => _sel = t.cat))),
                     const SizedBox(height: 16),
+                    const AppUpdateCard(),
                     _logoutCard(context),
                     const SizedBox(height: 14),
                     _versionLine(context),
