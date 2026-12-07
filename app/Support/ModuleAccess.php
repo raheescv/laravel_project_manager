@@ -31,6 +31,9 @@ final class ModuleAccess
     /** Daily kitchen batches added to stock (restaurants, POS Module). */
     public const KITCHEN_PRODUCTION = 'kitchen_production';
 
+    /** The Mobile App page: APK download, QR code and install steps. */
+    public const MOBILE_APP = 'mobile_app';
+
     /** Modules that are off unless the active system includes them. */
     public const OPT_IN = [self::SCHOOL, self::AGREEMENT];
 
@@ -68,6 +71,12 @@ final class ModuleAccess
     public static function kitchenProduction(): bool
     {
         return self::enabled(self::KITCHEN_PRODUCTION);
+    }
+
+    /** The Mobile App download page. */
+    public static function mobileApp(): bool
+    {
+        return self::enabled(self::MOBILE_APP);
     }
 
     /**

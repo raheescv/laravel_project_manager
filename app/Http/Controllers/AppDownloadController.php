@@ -3,10 +3,22 @@
 namespace App\Http\Controllers;
 
 use App\Services\AppReleaseService;
+use Illuminate\Contracts\View\View;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class AppDownloadController extends Controller
 {
+    /**
+     * The Mobile App page: the newest APK, its QR code, and the install steps.
+     */
+    public function index(AppReleaseService $releases): View
+    {
+        return view('mobile-app.index', [
+            'release' => $releases->latest(),
+            'sunmiRelease' => $releases->latest('sunmi'),
+        ]);
+    }
+
     /**
      * Stream the newest APK from the release folder. Public on purpose: staff
      * open this link (or its QR code) on a phone that has no login yet.

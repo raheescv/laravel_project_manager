@@ -159,6 +159,7 @@ return [
     'system health' => ['view'],
     'visitor analytics' => ['view'],
     'configuration' => ['barcode', 'settings', 'cheque'],
+    'mobile app' => ['download'],
     'tailoring category' => ['create', 'view', 'edit', 'delete'],
     'tailoring measurement option' => ['create', 'view', 'edit', 'delete', 'quick add'],
     'tailoring order' => ['view', 'create', 'edit', 'delete', 'export', 'view journal entries', 'receipts'],

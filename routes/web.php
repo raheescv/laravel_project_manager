@@ -22,9 +22,11 @@ use App\Http\Controllers\SupplyRequestController;
 use App\Http\Controllers\UserAttendanceController;
 use App\Http\Controllers\UserController;
 use App\Http\Controllers\VisitorAnalyticsController;
+use App\Http\Middleware\EnsureModuleEnabled;
 use App\Http\Middleware\IdentifyTenant;
 use App\Http\Middleware\RequireSuperAdmin;
 use App\Livewire\RentOut\Comparison\Dashboard as RentOutComparisonDashboard;
+use App\Support\ModuleAccess;
 use Illuminate\Support\Facades\Route;
 
 require __DIR__.'/auth.php';
@@ -42,6 +44,9 @@ Route::middleware('auth')->group(function (): void {
         Route::get('widgets/{key}', 'widget')->name('widget')->where('key', '[a-z0-9-]+');
         Route::put('widgets/{key}/option', 'saveOption')->name('option.save')->where('key', '[a-z0-9-]+');
         Route::put('layout', 'saveLayout')->name('layout.save')->can('dashboard.customize');
+    });
+    Route::name('mobile_app::')->prefix('mobile-app')->middleware(EnsureModuleEnabled::class.':'.ModuleAccess::MOBILE_APP)->controller(AppDownloadController::class)->group(function (): void {
+        Route::get('', 'index')->name('index')->can('mobile app.download');
     });
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');

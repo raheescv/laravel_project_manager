@@ -353,7 +353,7 @@
                                         @endif
 
                                         {{-- People + System --}}
-                                        @if(auth()->user()->canAny(['customer.view', 'vendor.view', 'customer type.view', 'designation.view', 'department.view', 'configuration.barcode', 'api_log.moq settings', 'configuration.settings', 'backup.view']))
+                                        @if(auth()->user()->canAny(['customer.view', 'vendor.view', 'customer type.view', 'designation.view', 'department.view', 'configuration.barcode', 'api_log.moq settings', 'configuration.settings', 'backup.view']) || (\App\Support\ModuleAccess::mobileApp() && auth()->user()->can('mobile app.download')))
                                             <div class="header-mega-section">
                                                 <div class="header-mega-title">
                                                     <i class="fa fa-users"></i>
@@ -384,7 +384,7 @@
                                                         <i class="fa fa-sitemap fs-5 me-2"></i>Department
                                                     </a>
                                                 @endcan
-                                                @if(auth()->user()->canAny(['configuration.barcode', 'api_log.moq settings', 'configuration.settings', 'backup.view']))
+                                                @if(auth()->user()->canAny(['configuration.barcode', 'api_log.moq settings', 'configuration.settings', 'backup.view']) || (\App\Support\ModuleAccess::mobileApp() && auth()->user()->can('mobile app.download')))
                                                     <div class="header-mega-section">
                                                         <div class="header-mega-title">
                                                             <i class="fa fa-cog"></i>
@@ -405,6 +405,11 @@
                                                                 <i class="fa fa-cogs fs-5 me-2"></i>Settings
                                                             </a>
                                                         @endcan
+                                                        @if (\App\Support\ModuleAccess::mobileApp() && auth()->user()->can('mobile app.download'))
+                                                            <a href="{{ route('mobile_app::index') }}" class="list-group-item list-group-item-action header-mega-child">
+                                                                <i class="fa fa-mobile fs-5 me-2"></i>Mobile App
+                                                            </a>
+                                                        @endif
                                                         @if (auth()->user()->is_super_admin && auth()->user()->can('backup.view'))
                                                             <a href="{{ route('backup::index') }}" class="list-group-item list-group-item-action header-mega-child">
                                                                 <i class="fa fa-database fs-5 me-2"></i>Backup

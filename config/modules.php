@@ -31,6 +31,7 @@ return [
 
         'Tailor Module' => [
             'core',
+            'mobile_app',
             'product_management',
             'inventory_management',
             'sales',
@@ -64,6 +65,7 @@ return [
 
         'POS Module' => [
             'core',
+            'mobile_app',
             'product_management',
             'inventory_management',
             'sales',
@@ -81,6 +83,7 @@ return [
 
         'School Module' => [
             'core',
+            'mobile_app',
             'product_management',
             'inventory_management',
             'kitchen_production',
@@ -277,6 +280,14 @@ return [
             'permissions' => [
                 'inventory',
                 'inventory transfer',
+            ],
+        ],
+
+        // ── Mobile App (APK download page + install steps) ────────────────────
+        'mobile_app' => [
+            'label' => 'Mobile App',
+            'permissions' => [
+                'mobile app',
             ],
         ],
 

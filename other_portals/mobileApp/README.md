@@ -213,6 +213,64 @@ Output locations:
 > **Android signing:** release builds require `android/key.properties` pointing to a
 > keystore — see the [Flutter docs](https://docs.flutter.dev/deployment/android).
 
+## Publish an APK update (download link + in-app notice)
+
+APKs are copied into one release folder on the server. The site serves the
+newest one at `https://<site>/app/download` and reports it at
+`/api/v1/app/latest-version`. On Android, Settings shows **"Update available ·
+vX.Y.Z"** when that version is higher than the installed one. There is no table
+and no upload screen: copying the file is the release.
+
+### One-time server setup
+
+```bash
+mkdir -p /var/www/apk-releases                       # any folder the web server can read
+# in the site's .env:
+APP_RELEASES_PATH=/var/www/apk-releases              # blank = storage/app/private/app-releases
+php artisan config:cache
+```
+
+SSH to the demo server is on port **1980**. Before the first upload, run
+`ssh -p 1980 root@demo.astraqatar.com` once and accept the host key.
+
+### Each release
+
+1. Raise `version:` in `pubspec.yaml` (e.g. `1.4.0` → `1.4.1`). Phones are only
+   offered an update when the uploaded version is higher than theirs.
+2. Build and upload, from the project root:
+
+```bash
+# build + upload in one go
+PUBLISH_TO=root@demo.astraqatar.com:/var/www/apk-releases PUBLISH_PORT=1980 other_portals/mobileApp/build_apk.sh env.json
+
+# upload an APK that is already built (name from build/app/outputs/flutter-apk/)
+PUBLISH_TO=root@demo.astraqatar.com:/var/www/apk-releases PUBLISH_PORT=1980 other_portals/mobileApp/publish_apk.sh demo-1.4.1.apk
+```
+
+`publish_apk.sh` with no APK name uses `{API_NAME}-{pubspec version}.apk`. A
+wrong name makes it print the APKs that exist.
+
+3. Check it: `curl https://demo.astraqatar.com/api/v1/app/latest-version`
+   should show the new `version`.
+
+### Rules
+
+- **File name carries the version.** It must be `{name}-{version}.apk`
+  (`demo-1.4.1.apk`) or `{name}-{version}-{variant}.apk`
+  (`demo-1.4.1-sunmi.apk`). The highest version wins; `1.10.0` beats `1.9.0`.
+  `app-arm64-v8a-release.apk` is refused.
+- **Sunmi build.** Name the file `*-sunmi.apk`, and put `"APP_VARIANT": "sunmi"`
+  in that build's env file so those devices check for Sunmi builds. The link
+  for it is `/app/download/sunmi`.
+- **One folder per server.** Every tenant on that server is offered the same
+  newest file, and each APK has its own `API_BASE_URL` built in. Don't put
+  different tenants' builds in one folder.
+- **Older installs.** Phones on a build without the update check never see the
+  notice. Install once from `/app/download`; later releases show up in Settings.
+- **iOS** can't install from a link. Use TestFlight or the App Store.
+- **Old APKs** can stay in the folder as a rollback. To roll back, delete the
+  newer file.
+
 ## What's implemented
 
 | Area | Screens | API |
