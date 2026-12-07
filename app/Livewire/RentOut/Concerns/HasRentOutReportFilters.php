@@ -154,24 +154,41 @@ trait HasRentOutReportFilters
     protected function applyRentOutFilters(Builder $query, string $rentOutRelation = 'rentOut'): Builder
     {
         return $query
-            ->when($this->filterGroup, function ($q, $value) use ($rentOutRelation) {
-                return $q->whereHas($rentOutRelation, fn ($r) => $r->where('property_group_id', $value));
+            ->when($this->filterValues($this->filterGroup), function ($q, $values) use ($rentOutRelation) {
+                return $q->whereHas($rentOutRelation, fn ($r) => $r->whereIn('property_group_id', $values));
             })
-            ->when($this->filterBuilding, function ($q, $value) use ($rentOutRelation) {
-                return $q->whereHas($rentOutRelation, fn ($r) => $r->where('property_building_id', $value));
+            ->when($this->filterValues($this->filterBuilding), function ($q, $values) use ($rentOutRelation) {
+                return $q->whereHas($rentOutRelation, fn ($r) => $r->whereIn('property_building_id', $values));
             })
-            ->when($this->filterType, function ($q, $value) use ($rentOutRelation) {
-                return $q->whereHas($rentOutRelation, fn ($r) => $r->where('property_type_id', $value));
+            ->when($this->filterValues($this->filterType), function ($q, $values) use ($rentOutRelation) {
+                return $q->whereHas($rentOutRelation, fn ($r) => $r->whereIn('property_type_id', $values));
             })
-            ->when($this->filterProperty, function ($q, $value) use ($rentOutRelation) {
-                return $q->whereHas($rentOutRelation, fn ($r) => $r->where('property_id', $value));
+            ->when($this->filterValues($this->filterProperty), function ($q, $values) use ($rentOutRelation) {
+                return $q->whereHas($rentOutRelation, fn ($r) => $r->whereIn('property_id', $values));
             })
-            ->when($this->filterCustomer, function ($q, $value) use ($rentOutRelation) {
-                return $q->whereHas($rentOutRelation, fn ($r) => $r->where('account_id', $value));
+            ->when($this->filterValues($this->filterCustomer), function ($q, $values) use ($rentOutRelation) {
+                return $q->whereHas($rentOutRelation, fn ($r) => $r->whereIn('account_id', $values));
             })
-            ->when($this->filterOwnership, function ($q, $value) use ($rentOutRelation) {
-                return $q->whereHas("{$rentOutRelation}.property", fn ($p) => $p->where('ownership', $value));
+            ->when($this->filterValues($this->filterOwnership), function ($q, $values) use ($rentOutRelation) {
+                return $q->whereHas("{$rentOutRelation}.property", fn ($p) => $p->whereIn('ownership', $values));
             });
+    }
+
+    /**
+     * Normalise a filter that may come from a single or a multi-select.
+     *
+     * A multi-select hands over an array, and `where($column, $array)` binds
+     * only the first element, so every other selected value was silently
+     * dropped. Empty selections mean "no filter".
+     *
+     * @return list<string|int>
+     */
+    protected function filterValues(mixed $value): array
+    {
+        return array_values(array_filter(
+            (array) $value,
+            fn ($item) => $item !== null && $item !== '',
+        ));
     }
 
     /**

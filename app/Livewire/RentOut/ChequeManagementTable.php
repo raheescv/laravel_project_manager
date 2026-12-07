@@ -51,7 +51,8 @@ class ChequeManagementTable extends Component
             ->tap(fn ($q) => $this->applyDateFilter($q, 'date'))
             ->tap(fn ($q) => $this->applySearch($q))
             ->when(! empty($this->filterStatus), fn ($q) => $q->whereIn('status', $this->filterStatus))
-            ->orderBy($this->sortField === 'id' ? 'rent_out_cheques.id' : $this->sortField, $this->sortDirection);
+            ->orderBy($this->sortField === 'id' ? 'rent_out_cheques.id' : $this->sortField, $this->sortDirection)
+            ->when($this->sortField !== 'id', fn ($q) => $q->orderBy('rent_out_cheques.id', $this->sortDirection));
     }
 
     public function openStatusModal(): void
@@ -81,21 +82,8 @@ class ChequeManagementTable extends Component
     public function download()
     {
         abort_unless(auth()->user()?->can('rent out cheque.export'), 403);
-        $filters = [
-            'agreementType' => $this->agreementType,
-            'filterGroup' => $this->filterGroup,
-            'filterBuilding' => $this->filterBuilding,
-            'filterType' => $this->filterType,
-            'filterProperty' => $this->filterProperty,
-            'filterCustomer' => $this->filterCustomer,
-            'filterOwnership' => $this->filterOwnership,
-            'filterStatus' => $this->filterStatus,
-            'dateFrom' => $this->dateFrom,
-            'dateTo' => $this->dateTo,
-            'search' => $this->search,
-        ];
 
-        return Excel::download(new ChequeExport($filters), 'cheque-management-'.now()->format('Y-m-d').'.xlsx');
+        return Excel::download(new ChequeExport($this->buildQuery()), 'cheque-management-'.now()->format('Y-m-d').'.xlsx');
     }
 
     public function resetFilters(): void
