@@ -137,6 +137,18 @@ void main() {
     expect(office.length, lessThan(full.length), reason: 'no barcode, payments or footer on the office bill');
   });
 
+  test('every receipt layout and the test print embed the logo when one is set', () async {
+    bool hasImage(Uint8List pdf) => RegExp(r'/Image\b').hasMatch(latin1.decode(pdf));
+    for (final style in PrintStyle.values) {
+      final withLogo = await buildReceiptPdf(_demoSale(), _settings(style: style, logo: _pngLogo));
+      final without = await buildReceiptPdf(_demoSale(), _settings(style: style));
+      expect(hasImage(withLogo), isTrue, reason: '${style.name} should print the logo');
+      expect(hasImage(without), isFalse, reason: '${style.name} should skip a missing logo');
+    }
+    expect(hasImage(await buildTestReceiptPdf(_settings(logo: _pngLogo))), isTrue);
+    expect(hasImage(await buildTestReceiptPdf(_settings())), isFalse);
+  });
+
   test('Office bill falls back to the invoice reference for an unsynced sale', () async {
     final bytes = await buildReceiptPdf(
       Sale.fromJson({..._demoSaleJson, 'pending': true}),

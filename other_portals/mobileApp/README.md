@@ -334,3 +334,4 @@ Connecting via a non-tenant subdomain host that isn't an IP would still 404.
 
 
 PUBLISH_TO=root@demo.astraqatar.com:/var/www/html/demo.astraqatar.com PUBLISH_PORT=1980 other_portals/mobileApp/build_apk.sh env.json
+PUBLISH_TO=root@skd.astraqatar.com:/var/www/apk-releases PUBLISH_PORT=1980 other_portals/mobileApp/publish_apk.sh skd-1.5.0.apk

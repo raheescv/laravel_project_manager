@@ -325,6 +325,7 @@ Future<Uint8List> _buildOfficeBill(Sale sale, PrintSettings settings, pw.ThemeDa
   final billNo = sale.billNo.isEmpty ? invoiceNo : sale.billNo;
   // No company name configured → head with the branch, like the web print.
   final company = settings.companyName.trim().isNotEmpty ? settings.companyName.trim() : sale.branch.trim();
+  final logo = pdfLogo(settings.logo, width: format.availableWidth - pad * 2);
   final body = pw.TextStyle(fontSize: s(9));
   final bold = pw.TextStyle(fontSize: s(9), fontWeight: pw.FontWeight.bold);
   pw.TextStyle caps(double size) =>
@@ -348,6 +349,7 @@ Future<Uint8List> _buildOfficeBill(Sale sale, PrintSettings settings, pw.ThemeDa
         crossAxisAlignment: pw.CrossAxisAlignment.stretch,
         mainAxisSize: pw.MainAxisSize.min,
         children: [
+          if (logo != null) pw.Padding(padding: pw.EdgeInsets.only(bottom: s(6)), child: pw.Center(child: logo)),
           if (company.isNotEmpty)
             pw.Center(
                 child: pw.Text(company.toUpperCase(),
@@ -803,6 +805,8 @@ Future<Uint8List> buildTestReceiptPdf(PrintSettings settings) async {
   final format = is58 ? PdfPageFormat.roll57 : PdfPageFormat.roll80;
   final k = is58 ? 0.84 : 1.0;
   final company = settings.companyName.trim();
+  final pad = is58 ? 6.0 : 10.0;
+  final logo = pdfLogo(settings.logo, width: format.availableWidth - pad * 2);
 
   final doc = pw.Document(title: 'Printer test');
   doc.addPage(
@@ -813,11 +817,14 @@ Future<Uint8List> buildTestReceiptPdf(PrintSettings settings) async {
         bold: pw.Font.helveticaBold(),
         fontFallback: [if (_arabicFont != null) _arabicFont!],
       ),
-      margin: pw.EdgeInsets.all(is58 ? 6.0 : 10.0),
+      margin: pw.EdgeInsets.all(pad),
       build: (context) => pw.Column(
         crossAxisAlignment: pw.CrossAxisAlignment.stretch,
         mainAxisSize: pw.MainAxisSize.min,
         children: [
+          // Shows the logo exactly as a real receipt would, so a test print
+          // proves the cached logo prints on this head.
+          if (logo != null) pw.Padding(padding: pw.EdgeInsets.only(bottom: 4 * k), child: pw.Center(child: logo)),
           if (company.isNotEmpty)
             pw.Center(
                 child: pw.Text(company,
