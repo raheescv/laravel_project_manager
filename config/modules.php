@@ -31,7 +31,6 @@ return [
 
         'Tailor Module' => [
             'core',
-            'mobile_app',
             'product_management',
             'inventory_management',
             'sales',
