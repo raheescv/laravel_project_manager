@@ -50,3 +50,22 @@ it('limits property types to the selected group and building', function (): void
         ->and($names(['property_group_id' => $groupA->id, 'property_building_id' => $buildingA2->id]))->toBe(['2 Bedroom'])
         ->and($names(['building_id' => $buildingB1->id]))->toBe(['Villa']);
 });
+
+it('scopes the type list endpoint to the building the complaint form sends', function (): void {
+    $tenantId = $this->world->tenant->id;
+    $group = PropertyGroup::create(['tenant_id' => $tenantId, 'name' => 'Marina']);
+    $tower = PropertyBuilding::create(['tenant_id' => $tenantId, 'property_group_id' => $group->id, 'name' => 'Marina Tower']);
+    $annex = PropertyBuilding::create(['tenant_id' => $tenantId, 'property_group_id' => $group->id, 'name' => 'Marina Annex']);
+    $oneBed = PropertyType::create(['tenant_id' => $tenantId, 'name' => '1 Bedroom']);
+    $studio = PropertyType::create(['tenant_id' => $tenantId, 'name' => 'Studio']);
+
+    typeDropDownUnit($group, $tower, $oneBed);
+    typeDropDownUnit($group, $annex, $studio);
+
+    $query = http_build_query(['query' => '', 'property_group_id' => $group->id, 'property_building_id' => $tower->id]);
+
+    $this->getJson($this->world->url(route('property::type::list', absolute: false).'?'.$query))
+        ->assertOk()
+        ->assertJsonCount(1, 'items')
+        ->assertJsonPath('items.0.name', '1 Bedroom');
+});

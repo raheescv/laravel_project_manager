@@ -225,7 +225,7 @@
                             <label class="form-label fw-semibold small mb-1 text-secondary">
                                 <i class="fa fa-tag me-1" style="font-size: 0.7rem;"></i> Type
                             </label>
-                            {{ html()->select('property_type_id', $preFilledDropDowns['type'] ?? [])->value($supply_request['property_type_id'] ?? '')->class('select-property_type_id')->id('property_type_id')->placeholder('Select Type') }}
+                            {{ html()->select('property_type_id', $preFilledDropDowns['type'] ?? [])->value($supply_request['property_type_id'] ?? '')->class('select-property_type_id')->id('property_type_id')->placeholder('Select Type')->attribute('data-group-select', '#property_group_id')->attribute('data-building-select', '#property_building_id') }}
                         </div>
                         <div class="col-12 col-sm-8">
                             <label class="form-label fw-semibold small mb-1 text-primary">
@@ -384,13 +384,17 @@
                 $('#property_group_id').on('change', function() {
                     @this.set('supply_request.property_group_id', $(this).val());
                     clearAndReload('property_building_id');
+                    clearAndReload('property_type_id');
                     clearAndReload('property_id');
                     @this.set('supply_request.property_building_id', '');
+                    @this.set('supply_request.property_type_id', '');
                     @this.set('supply_request.property_id', '');
                 });
                 $('#property_building_id').on('change', function() {
                     @this.set('supply_request.property_building_id', $(this).val());
+                    clearAndReload('property_type_id');
                     clearAndReload('property_id');
+                    @this.set('supply_request.property_type_id', '');
                     @this.set('supply_request.property_id', '');
                 });
                 $('#property_type_id').on('change', function() {

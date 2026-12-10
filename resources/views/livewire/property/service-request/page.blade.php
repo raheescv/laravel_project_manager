@@ -33,7 +33,7 @@
                     </div>
                     <div class="col-md-2" wire:ignore>
                         <label class="form-label fw-semibold small"><i class="fa fa-home text-info me-1"></i>Type</label>
-                        {{ html()->select('property_type_id', $preFilledDropDowns['type'] ?? [])->value($formData['property_type_id'] ?? '')->class('select-property_type_id')->id('property_type_id')->placeholder('Search Here') }}
+                        {{ html()->select('property_type_id', $preFilledDropDowns['type'] ?? [])->value($formData['property_type_id'] ?? '')->class('select-property_type_id')->id('property_type_id')->placeholder('Search Here')->attribute('data-group-select', '#property_group_id')->attribute('data-building-select', '#property_building_id') }}
                     </div>
                     <div class="col-md-5" wire:ignore>
                         <label class="form-label fw-semibold small"><i class="fa fa-key text-warning me-1"></i>Property No/Unit *</label>
@@ -269,13 +269,17 @@
                 $('#property_group_id').on('change', function() {
                     @this.set('formData.property_group_id', $(this).val());
                     clearAndReload('property_building_id');
+                    clearAndReload('property_type_id');
                     clearAndReload('property_id');
                     @this.set('formData.property_building_id', '');
+                    @this.set('formData.property_type_id', '');
                     @this.set('formData.property_id', '');
                 });
                 $('#property_building_id').on('change', function() {
                     @this.set('formData.property_building_id', $(this).val());
+                    clearAndReload('property_type_id');
                     clearAndReload('property_id');
+                    @this.set('formData.property_type_id', '');
                     @this.set('formData.property_id', '');
                 });
                 $('#property_type_id').on('change', function() {
