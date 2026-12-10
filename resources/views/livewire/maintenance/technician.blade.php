@@ -218,6 +218,12 @@
 
     @push('scripts')
         <script>
+            function maintenanceTechnicianUrl(query) {
+                var url = new URL(@js(\App\Support\MaintenanceOptions::technicianListUrl()), window.location.origin);
+                url.searchParams.set('query', query);
+                return url;
+            }
+
             $(document).ready(function() {
                 // Property cascading filter
                 $('#filter_group_id').on('change', function() {
@@ -241,7 +247,7 @@
                         labelField: 'name',
                         searchField: 'name',
                         load: function(query, callback) {
-                            fetch("{{ route('users::list') }}?query=" + encodeURIComponent(query))
+                            fetch(maintenanceTechnicianUrl(query))
                                 .then(response => response.json())
                                 .then(json => callback(json.items))
                                 .catch(() => callback());

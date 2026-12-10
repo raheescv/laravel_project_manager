@@ -407,6 +407,7 @@
             'Property' => [
                 ['target' => 'RentOutSettings', 'label' => 'Rent Out Settings', 'icon' => 'demo-pli-home', 'tone' => 'indigo', 'desc' => 'Bookings, agreement print layout and PDF branding.', 'show' => $user->can('rent out.view')],
                 ['target' => 'LeadSettings', 'label' => 'Lead Settings', 'icon' => 'demo-pli-list-view', 'tone' => 'orange', 'desc' => 'Lead sources, statuses and assignee designations.', 'show' => $user->can('property lead.settings')],
+                ['target' => 'MaintenanceSettings', 'label' => 'Maintenance Settings', 'icon' => 'demo-pli-repair', 'tone' => 'teal', 'desc' => 'Designations offered as maintenance technicians.', 'show' => $user->can('maintenance.assign')],
             ],
             'School' => [
                 ['target' => 'StudentCards', 'label' => 'Student Cards', 'icon' => 'fa fa-graduation-cap', 'tone' => 'teal', 'desc' => 'Student card and wallet settings.', 'show' => $user->can('student settings.edit')],
@@ -559,6 +560,11 @@
                                     <div id="tabsLeadSettings" class="tab-pane" role="tabpanel">
                                         @livewire('settings.lead-assignee-designations')
                                         @livewire('settings.lead-dropdown-options')
+                                    </div>
+                                @endcan
+                                @can('maintenance.assign')
+                                    <div id="tabsMaintenanceSettings" class="tab-pane" role="tabpanel">
+                                        @livewire('settings.maintenance-technician-designations')
                                     </div>
                                 @endcan
                                 @if (\App\Support\ModuleAccess::school() && auth()->user()->can('student settings.edit'))

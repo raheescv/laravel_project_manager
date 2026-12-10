@@ -6,7 +6,7 @@ use App\Actions\Maintenance\Complaint\AssignAction;
 use App\Actions\Maintenance\Complaint\CompleteAction;
 use App\Actions\Maintenance\CompleteAction as MaintenanceCompleteAction;
 use App\Models\Maintenance;
-use App\Models\User;
+use App\Support\MaintenanceOptions;
 use Livewire\Component;
 
 class Assign extends Component
@@ -112,7 +112,7 @@ class Assign extends Component
 
     public function render()
     {
-        $technicians = User::orderBy('name')->get(['id', 'name']);
+        $technicians = MaintenanceOptions::technicians(array_column($this->complaintData, 'technician_id'));
 
         return view('livewire.maintenance.assign', [
             'technicians' => $technicians,
