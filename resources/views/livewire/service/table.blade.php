@@ -195,7 +195,7 @@
                                 @if ($columns['name'] ?? true)
                                     <td>
                                         <a href="{{ route('service::edit', $item->id) }}" class="text-decoration-none fw-medium text-primary">
-                                            <i class="fa fa-wrench me-1"></i>{{ $item->name }}
+                                            <i class="fa fa-wrench me-1"></i>{{ $item->displayName() }}
                                         </a>
                                     </td>
                                 @endif

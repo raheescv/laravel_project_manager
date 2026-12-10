@@ -376,7 +376,7 @@ class Page extends Component
             'Attributes' => $isProduct || $isFixedAsset,
             'Depreciation' => $isFixedAsset,
             'Accounting' => $isFixedAsset,
-            'Variants' => $isEditing && $isProduct,
+            'Variants' => $isEditing && ($isProduct || $this->type === 'service'),
             'Options' => $isEditing && ! $isFixedAsset,
             'Stock' => $isProduct,
             'Uom' => $isEditing && $isProduct,

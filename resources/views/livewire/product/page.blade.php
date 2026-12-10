@@ -73,7 +73,7 @@
                 <i class="fa fa-sitemap"></i>
                 <span>
                     This is <b>{{ \App\Models\Product::variantLabel($products['size'] ?? '', $products['color'] ?? '', $products['variant_value'] ?? '') }}</b>, a variant of
-                    <a href="{{ route('product::edit', $variantParent['id']) }}" class="alert-link">{{ $variantParent['name'] }}</a>.
+                    <a href="{{ route($type === 'service' ? 'service::edit' : 'product::edit', $variantParent['id']) }}" class="alert-link">{{ $variantParent['name'] }}</a>.
                     Name, category, brand, unit, tax and accounts come from {{ $variantParent['name'] }} and are changed there.
                 </span>
             </div>
@@ -806,7 +806,7 @@
                                                         </a>
                                                     </li>
                                                 @endif
-                                                @if (isset($table_id) && $type == 'product')
+                                                @if (isset($table_id) && in_array($type, ['product', 'service'], true))
                                                     <li class="nav-item" role="presentation">
                                                         <a
                                                             class="nav-link @if ($selectedTab == 'Variants') active show @endif d-flex align-items-center gap-2"
@@ -1453,6 +1453,8 @@
                                                         role="tabpanel">
                                                         @livewire('product.raw-materials', ['product_id' => $table_id], key('raw-materials-' . $table_id))
                                                     </div>
+                                                @endif
+                                                @if (isset($table_id) && in_array($type, ['product', 'service'], true))
                                                     <div id="tabVariants"
                                                         class="tab-pane fade @if ($selectedTab == 'Variants') active show @endif"
                                                         role="tabpanel">

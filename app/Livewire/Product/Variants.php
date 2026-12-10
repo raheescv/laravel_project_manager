@@ -38,6 +38,9 @@ class Variants extends Component
 
     public bool $isVariant = false;
 
+    /** The family's product type: 'product' (stocked) or 'service' (price only, no cost or stock). */
+    public string $type = 'product';
+
     /** @var array{id: int, name: string, size: string, design: string} */
     public array $head = [];
 
@@ -121,6 +124,7 @@ class Variants extends Component
 
         $this->isVariant = $product->isVariant();
         $head = $this->isVariant ? $product->parent : $product;
+        $this->type = (string) $head->type;
         $this->option = $head->optionName();
         $this->sizeOption = $head->sizeName();
         $this->head = [
@@ -631,7 +635,7 @@ class Variants extends Component
             $this->authorizeEdit();
         }
         if ($newKeys) {
-            abort_unless(auth()->user()?->can('product.create'), 403);
+            abort_unless(auth()->user()?->can($this->type.'.create'), 403);
         }
         if (! $changed && ! $newKeys) {
             return;
@@ -685,6 +689,9 @@ class Variants extends Component
             throw new \Exception($label.' no longer exists.');
         }
         $edit = $this->edits[$key];
+        if ($this->type === 'service') {
+            $edit['cost'] = $edit['mrp'];
+        }
         foreach (['cost', 'mrp'] as $field) {
             if (! is_numeric(trim((string) $edit[$field])) || (float) $edit[$field] < 0) {
                 throw new \Exception($label.': '.strtoupper($field === 'mrp' ? 'MRP' : $field).' must be a number of 0 or more.');
@@ -699,6 +706,12 @@ class Variants extends Component
         if (! $response['success']) {
             throw new \Exception($label.': '.$response['message']);
         }
+    }
+
+    /** The edit page route for a family member: services open on the service page. */
+    public function editRoute(): string
+    {
+        return $this->type === 'service' ? 'service::edit' : 'product::edit';
     }
 
     /** "Floral / M / Navy" for a cell key. */
@@ -777,7 +790,7 @@ class Variants extends Component
 
     private function authorizeEdit(): void
     {
-        abort_unless(auth()->user()?->can('product.edit'), 403);
+        abort_unless(auth()->user()?->can($this->type.'.edit'), 403);
     }
 
     /**

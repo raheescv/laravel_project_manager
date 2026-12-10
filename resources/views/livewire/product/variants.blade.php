@@ -159,6 +159,8 @@
         $newCount = count($orderedPicked);
         $madeCount = count($existing);
         $colourTabs = $hasDesigns && $coloursOn;
+        $isService = $type === 'service';
+        $priceLabel = $isService ? 'Price' : 'MRP';
     @endphp
 
     @if ($isVariant)
@@ -166,13 +168,13 @@
         <div class="pvd-card">
             <div class="d-flex flex-wrap align-items-center gap-2 px-3 py-3 border-bottom">
                 <h6 class="m-0 fw-semibold"><i class="fa fa-sitemap me-1"></i> Variant of {{ $head['name'] }}</h6>
-                <a href="{{ route('product::edit', $head['id']) }}" class="ms-auto small">Open {{ $head['name'] }} to add {{ $optionPlural }}, {{ $sizePlural }} or colours <i class="fa fa-chevron-right"></i></a>
+                <a href="{{ route($this->editRoute(), $head['id']) }}" class="ms-auto small">Open {{ $head['name'] }} to add {{ $optionPlural }}, {{ $sizePlural }} or colours <i class="fa fa-chevron-right"></i></a>
             </div>
             <div class="p-3">
                 <p class="pvd-muted small mb-2">Name, category, brand, unit, tax and accounts come from {{ $head['name'] }} and are changed there. Barcode, {{ $optionLower }}, {{ $sizeLower }}, colour and prices belong to this variant.</p>
                 <div class="pvd-sib">
                     @foreach ($siblings as $sibling)
-                        <a href="{{ route('product::edit', $sibling['id']) }}" @class(['on' => $sibling['current']]) wire:key="sib-{{ $sibling['id'] }}">
+                        <a href="{{ route($this->editRoute(), $sibling['id']) }}" @class(['on' => $sibling['current']]) wire:key="sib-{{ $sibling['id'] }}">
                             {!! $swatch($sibling['colour']) !!} {{ $sibling['label'] }}
                         </a>
                     @endforeach
@@ -202,7 +204,7 @@
                     $coloursOn ? count($colours) . ' ' . (count($colours) === 1 ? 'colour' : 'colours') : null,
                 ])->filter()->implode(' × ')],
                 2 => ['Which ones exist?', $madeCount . ' made · ' . $newCount . ' new'],
-                3 => ['Barcode and prices', $newCount ? $newCount . ' new to price' : 'Edit the made ones'],
+                3 => [$type === 'service' ? 'Prices' : 'Barcode and prices', $newCount ? $newCount . ' new to price' : 'Edit the made ones'],
             ];
             $saveLabel = collect([
                 $newCount ? 'Create ' . $newCount . ' variant' . ($newCount === 1 ? '' : 's') : null,
@@ -405,7 +407,7 @@
                                             @php $key = $this->gridKey($size, $column); @endphp
                                             <td wire:key="cell-{{ $key }}">
                                                 @if (isset($existing[$key]))
-                                                    <a class="pvd-cell made" href="{{ route('product::edit', $existing[$key]['id']) }}" title="{{ $label($key) }}: already made — open it">
+                                                    <a class="pvd-cell made" href="{{ route($this->editRoute(), $existing[$key]['id']) }}" title="{{ $label($key) }}: already made — open it">
                                                         <i class="fa {{ $existing[$key]['id'] === $head['id'] ? 'fa-lock' : 'fa-check-circle' }}"></i> {{ $existing[$key]['id'] === $head['id'] ? 'Original' : 'Made' }}
                                                     </a>
                                                 @elseif (isset($picked[$key]))
@@ -424,12 +426,16 @@
                 @else
                     {{-- 3 · Barcode, price and opening stock, grouped --}}
                     <div class="pvd-bulk">
-                        <h4 class="pvd-h m-0 me-2">Barcode and prices</h4>
+                        <h4 class="pvd-h m-0 me-2">{{ $isService ? 'Prices' : 'Barcode and prices' }}</h4>
                         @if ($orderedPicked || $existing)
                             <span class="pvd-eyebrow">Same for all</span>
-                            <input class="form-control form-control-sm" wire:model="bulk.cost" placeholder="Cost" />
-                            <input class="form-control form-control-sm" wire:model="bulk.mrp" placeholder="MRP" />
-                            <input class="form-control form-control-sm" wire:model="bulk.opening_stock" placeholder="Opening stock" style="width: 140px" />
+                            @unless ($isService)
+                                <input class="form-control form-control-sm" wire:model="bulk.cost" placeholder="Cost" />
+                            @endunless
+                            <input class="form-control form-control-sm" wire:model="bulk.mrp" placeholder="{{ $priceLabel }}" />
+                            @unless ($isService)
+                                <input class="form-control form-control-sm" wire:model="bulk.opening_stock" placeholder="Opening stock" style="width: 140px" />
+                            @endunless
                             <button type="button" class="pvd-btn sm" wire:click="applyToAll"><i class="fa fa-check"></i> Apply</button>
                         @endif
                         <span class="pvd-muted small ms-auto">Name, category, brand, tax and unit come from {{ $head['name'] }}</span>
@@ -449,9 +455,11 @@
                                 <span class="pvd-muted small">{{ $groupNew }} new{{ count($group['existing']) ? ' · ' . count($group['existing']) . ' made' : '' }}</span>
                                 <span class="ms-auto d-flex flex-wrap align-items-center gap-2">
                                     <span class="pvd-eyebrow">Same for {{ $groupLabel }}</span>
-                                    <input class="form-control form-control-sm" wire:model="groupBulk.{{ $group['key'] }}.cost" placeholder="Cost" />
-                                    <input class="form-control form-control-sm" wire:model="groupBulk.{{ $group['key'] }}.mrp" placeholder="MRP" />
-                                    @if ($groupNew)
+                                    @unless ($isService)
+                                        <input class="form-control form-control-sm" wire:model="groupBulk.{{ $group['key'] }}.cost" placeholder="Cost" />
+                                    @endunless
+                                    <input class="form-control form-control-sm" wire:model="groupBulk.{{ $group['key'] }}.mrp" placeholder="{{ $priceLabel }}" />
+                                    @if ($groupNew && ! $isService)
                                         <input class="form-control form-control-sm" wire:model="groupBulk.{{ $group['key'] }}.opening_stock" placeholder="Stock" title="Opening stock for the new ones" />
                                     @endif
                                     <button type="button" class="pvd-btn sm" wire:click="applyToGroup('{{ $group['key'] }}')" title="Apply to {{ $groupLabel }}"><i class="fa fa-check"></i></button>
@@ -460,17 +468,21 @@
                             <div class="table-responsive">
                                 <table class="table pvd-table">
                                     <thead>
-                                        <tr><th>Variant</th><th></th><th>Barcode</th><th>Cost</th><th>MRP</th><th>Opening stock</th><th></th></tr>
+                                        <tr><th>Variant</th><th></th>@unless ($isService)<th>Barcode</th><th>Cost</th>@endunless<th>{{ $priceLabel }}</th>@unless ($isService)<th>Opening stock</th>@endunless<th></th></tr>
                                     </thead>
                                     <tbody>
                                         @foreach ($group['picked'] as $key)
                                             <tr wire:key="new-{{ $key }}">
                                                 <td><div class="pvd-vname">{!! $swatch($cells[$key]['colour']) !!} {{ $label($key) }}</div></td>
                                                 <td><span class="pvd-pill new"><i class="fa fa-plus"></i> New</span></td>
-                                                <td><input class="form-control form-control-sm pvd-mono" wire:model="picked.{{ $key }}.barcode_number" placeholder="Auto" style="min-width: 140px" /></td>
-                                                <td><input class="form-control form-control-sm" wire:model="picked.{{ $key }}.cost" /></td>
+                                                @unless ($isService)
+                                                    <td><input class="form-control form-control-sm pvd-mono" wire:model="picked.{{ $key }}.barcode_number" placeholder="Auto" style="min-width: 140px" /></td>
+                                                    <td><input class="form-control form-control-sm" wire:model="picked.{{ $key }}.cost" /></td>
+                                                @endunless
                                                 <td><input class="form-control form-control-sm" wire:model="picked.{{ $key }}.mrp" /></td>
-                                                <td><input class="form-control form-control-sm" wire:model="picked.{{ $key }}.opening_stock" placeholder="Optional" /></td>
+                                                @unless ($isService)
+                                                    <td><input class="form-control form-control-sm" wire:model="picked.{{ $key }}.opening_stock" placeholder="Optional" /></td>
+                                                @endunless
                                                 <td class="text-end"><button type="button" class="pvd-ibtn" wire:click="toggle('{{ $key }}')" title="Don't create this one"><i class="fa fa-trash-o"></i></button></td>
                                             </tr>
                                         @endforeach
@@ -482,16 +494,20 @@
                                                     @if ($member['id'] === $head['id'])
                                                         <span class="pvd-pill base"><i class="fa fa-lock"></i> Original</span>
                                                     @else
-                                                        <a href="{{ route('product::edit', $member['id']) }}" class="pvd-pill made text-decoration-none" title="Open this variant"><i class="fa fa-check"></i> Made</a>
+                                                        <a href="{{ route($this->editRoute(), $member['id']) }}" class="pvd-pill made text-decoration-none" title="Open this variant"><i class="fa fa-check"></i> Made</a>
                                                     @endif
                                                     @if (in_array($key, $changed, true))
                                                         <span class="pvd-pill edited"><i class="fa fa-pencil"></i> Edited</span>
                                                     @endif
                                                 </td>
-                                                <td><input class="form-control form-control-sm pvd-mono" wire:model.live.debounce.500ms="edits.{{ $key }}.barcode_number" style="min-width: 140px" /></td>
-                                                <td><input class="form-control form-control-sm" wire:model.live.debounce.500ms="edits.{{ $key }}.cost" /></td>
+                                                @unless ($isService)
+                                                    <td><input class="form-control form-control-sm pvd-mono" wire:model.live.debounce.500ms="edits.{{ $key }}.barcode_number" style="min-width: 140px" /></td>
+                                                    <td><input class="form-control form-control-sm" wire:model.live.debounce.500ms="edits.{{ $key }}.cost" /></td>
+                                                @endunless
                                                 <td><input class="form-control form-control-sm" wire:model.live.debounce.500ms="edits.{{ $key }}.mrp" /></td>
-                                                <td class="pvd-muted small">In stock — change through purchase / stock adjustment</td>
+                                                @unless ($isService)
+                                                    <td class="pvd-muted small">In stock — change through purchase / stock adjustment</td>
+                                                @endunless
                                                 <td></td>
                                             </tr>
                                         @endforeach

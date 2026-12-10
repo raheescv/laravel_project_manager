@@ -31,8 +31,8 @@ class CreateVariantsAction
             if ($head->parent_id) {
                 throw new \Exception("{$head->name} is itself a variant. Add variants from the main product instead.");
             }
-            if ($head->type !== 'product') {
-                throw new \Exception('Only products can have variants.');
+            if (! in_array($head->type, ['product', 'service'], true)) {
+                throw new \Exception('Only products and services can have variants.');
             }
             if (! $variants) {
                 throw new \Exception('Pick at least one variant to create.');

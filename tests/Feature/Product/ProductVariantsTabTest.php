@@ -486,3 +486,47 @@ it('keeps the design layer when the product form is saved', function (): void {
 
     expect($this->shoe->fresh()->only(['variant_option', 'variant_value']))->toBe(['variant_option' => 'Flavour', 'variant_value' => 'Mango']);
 });
+
+it('gives a service its own variants: price only, no cost, barcode or stock', function (): void {
+    foreach (['service.view', 'service.edit', 'service.create'] as $permission) {
+        $this->world->user->givePermissionTo(Permission::firstOrCreate(['name' => $permission, 'guard_name' => 'web']));
+    }
+    $this->shoe->update(['type' => 'service', 'name' => 'Face Mask', 'size' => null, 'color' => null, 'variant_value' => 'Floral', 'cost' => 40, 'mrp' => 40]);
+
+    Livewire::test(Page::class, ['type' => 'service', 'table_id' => $this->shoe->id])
+        ->assertSee('Variants')
+        ->call('tabSelect', 'Variants')
+        ->assertSet('selectedTab', 'Variants');
+
+    $tab = Livewire::test(Variants::class, ['product_id' => $this->shoe->id])
+        ->assertSet('type', 'service')
+        ->set('newDesign', 'Gold')->call('addDesign')
+        ->call('goToStep', 3)
+        ->assertDontSee('Opening stock')
+        ->assertDontSee('placeholder="Cost"', false)
+        ->assertSee('Create 1 variant');
+
+    $goldKey = collect($tab->instance()->orderedPickedKeys())->first();
+    $tab->set("picked.{$goldKey}.mrp", '60')
+        ->call('save')
+        ->assertDispatched('success')
+        ->assertSee(route('service::edit', Product::where('parent_id', $this->shoe->id)->value('id')));
+
+    $gold = Product::where('parent_id', $this->shoe->id)->sole();
+    expect($gold->type)->toBe('service')
+        ->and($gold->variant_value)->toBe('Gold')
+        ->and((float) $gold->mrp)->toBe(60.0)
+        ->and((float) $gold->cost)->toBe(60.0);
+
+    $floralKey = $tab->instance()->cellKey('', '', 'Floral');
+    $tab->set("edits.{$floralKey}.mrp", '55')
+        ->call('save')
+        ->assertDispatched('success');
+
+    expect((float) $this->shoe->fresh()->mrp)->toBe(55.0)
+        ->and((float) $this->shoe->fresh()->cost)->toBe(55.0);
+
+    Livewire::test(\App\Livewire\Service\Table::class)
+        ->assertSee('Face Mask - Floral')
+        ->assertSee('Face Mask - Gold');
+});
