@@ -83,6 +83,12 @@ class SupplyRequest extends Model implements AuditableContracts
         return $this->hasMany(SupplyRequestNote::class);
     }
 
+    /** @return HasMany<MaintenanceComplaint, $this> */
+    public function maintenanceComplaints(): HasMany
+    {
+        return $this->hasMany(MaintenanceComplaint::class);
+    }
+
     /** @return BelongsTo<Property, $this> */
     public function property(): BelongsTo
     {

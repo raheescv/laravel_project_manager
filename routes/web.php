@@ -145,7 +145,7 @@ Route::middleware('auth')->group(function (): void {
         Route::get('', 'index')->name('index')->defaults('type', 'Add');
         Route::get('create', 'create')->name('create')->defaults('type', 'Add');
         Route::get('{id}/edit', 'edit')->name('edit');
-        Route::get('{id}/print/{mode?}', 'print')->name('print');
+        Route::get('{id}/print/{mode?}', 'print')->name('print')->can('supply request.print');
     });
 
     // Supply Request - Return
@@ -153,7 +153,7 @@ Route::middleware('auth')->group(function (): void {
         Route::get('', 'index')->name('index')->defaults('type', 'Return');
         Route::get('create', 'create')->name('create')->defaults('type', 'Return');
         Route::get('{id}/edit', 'edit')->name('edit');
-        Route::get('{id}/print/{mode?}', 'print')->name('print');
+        Route::get('{id}/print/{mode?}', 'print')->name('print')->can('supply request.print');
     });
 });
 

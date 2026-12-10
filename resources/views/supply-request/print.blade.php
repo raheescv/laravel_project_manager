@@ -284,6 +284,52 @@
                 </div>
             </div>
 
+            <!-- Maintenance Details Section -->
+            @if ($maintenance)
+                <div class="section-header">Maintenance Details</div>
+                <div class="meta-grid compact-section">
+                    <div class="meta-row">
+                        <div class="meta-cell label">Customer</div>
+                        <div class="meta-cell value">{{ $maintenance->customer?->name }}</div>
+                        <div class="meta-cell label">Contact No</div>
+                        <div class="meta-cell value">{{ $maintenance->contact_no }}</div>
+                    </div>
+                    <div class="meta-row">
+                        <div class="meta-cell label">Appointment Date</div>
+                        <div class="meta-cell value">{{ $maintenance->date ? systemDate($maintenance->date) : '' }}</div>
+                        <div class="meta-cell label">Priority</div>
+                        <div class="meta-cell value">{{ $maintenance->priority?->label() }}</div>
+                    </div>
+                    <div class="meta-row">
+                        <div class="meta-cell label">Appointment Time</div>
+                        <div class="meta-cell value">{{ $maintenance->time ? date('h:i A', strtotime($maintenance->time)) : '' }}</div>
+                        <div class="meta-cell label">Segment</div>
+                        <div class="meta-cell value">{{ $maintenance->segment?->label() }}</div>
+                    </div>
+                </div>
+
+                @if ($supplyRequest->maintenanceComplaints->isNotEmpty())
+                    <table class="data-table compact-section">
+                        <thead>
+                            <tr>
+                                <th width="8%">#</th>
+                                <th width="46%">Group</th>
+                                <th width="46%">Requests</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach ($supplyRequest->maintenanceComplaints as $maintenanceComplaint)
+                                <tr>
+                                    <td class="text-center">{{ $loop->iteration }}</td>
+                                    <td>{{ $maintenanceComplaint->complaint?->category?->name }}</td>
+                                    <td>{{ $maintenanceComplaint->complaint?->name }}</td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                @endif
+            @endif
+
             <!-- Items Section -->
             <div class="section-header">Items Details</div>
             <table class="data-table inventory-table">
@@ -332,6 +378,13 @@
                         <td class="text-bold">Grand Total</td>
                         <td class="text-bold">{{ currency($supplyRequest->grand_total) }}</td>
                     </tr>
+                    @if ($supplyRequest->paymentMode)
+                        <tr>
+                            <td colspan="4"></td>
+                            <td class="text-bold">Payment Mode</td>
+                            <td class="text-bold">{{ $supplyRequest->paymentMode->name }}</td>
+                        </tr>
+                    @endif
                 </tfoot>
             </table>
 

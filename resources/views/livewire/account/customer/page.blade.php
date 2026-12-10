@@ -67,7 +67,16 @@
                                     @enderror
                                 </div>
                             </div>
-                            <div class="col-12">
+                            <div class="col-md-7">
+                                <div class="form-floating">
+                                    {{ html()->input('name_arabic')->value('')->class('form-control form-control-sm')->attribute('wire:model', 'accounts.name_arabic')->attribute('dir', 'rtl')->attribute('lang', 'ar')->placeholder('الاسم بالعربية') }}
+                                    <label><i class="fa fa-language me-1 text-muted"></i> Name in Arabic</label>
+                                </div>
+                                @error('accounts.name_arabic')
+                                    <div class="text-danger small mt-1"><i class="fa fa-exclamation-circle me-1"></i>{{ $message }}</div>
+                                @enderror
+                            </div>
+                            <div class="col-md-5 d-flex align-items-center">
                                 <div class="d-flex align-items-center gap-2">
                                     <span class="small text-secondary"><i class="fa fa-building-o me-1"></i> Entity</span>
                                     <div class="btn-group btn-group-sm" role="group" aria-label="Company or individual">

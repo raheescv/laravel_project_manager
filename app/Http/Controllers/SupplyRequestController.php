@@ -44,10 +44,16 @@ class SupplyRequestController extends Controller
             'finalApprover',
             'completer',
             'updater',
+            'paymentMode',
+            'maintenanceComplaints.complaint.category',
+            'maintenanceComplaints.maintenance.customer',
+            'maintenanceComplaints.maintenance.rentOut',
         ])->findOrFail($id);
 
-        $rentout = null;
-        if ($supplyRequest->property_id) {
+        $maintenance = $supplyRequest->maintenanceComplaints->first()?->maintenance;
+
+        $rentout = $maintenance?->rentOut;
+        if (! $rentout && $supplyRequest->property_id) {
             $rentout = RentOut::where('property_id', $supplyRequest->property_id)
                 ->where('status', 'occupied')
                 ->first();
@@ -58,6 +64,7 @@ class SupplyRequestController extends Controller
 
         $html = view('supply-request.print', compact(
             'supplyRequest',
+            'maintenance',
             'rentout',
             'companyLogo',
             'companyName',

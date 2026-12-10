@@ -6,6 +6,7 @@
 
     $identity = [
         ['Name', $account?->name],
+        ['Name (Arabic)', $account?->name_arabic],
         ['Customer Type', $account?->customerType?->name],
         ['Entity', \App\Enums\Account\EntityType::tryFrom((string) $account?->entity_type)?->label()],
         ['Date of Birth', ! empty($account?->dob) ? systemDate($account->dob) : null],

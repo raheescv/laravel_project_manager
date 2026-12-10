@@ -32,6 +32,12 @@
                     </span>
                 </div>
                 <div class="d-flex align-items-center gap-2">
+                    @if (! empty($supply_request['id']) && auth()->user()->can('supply request.print'))
+                        <a href="{{ route('supply-request::print', ['id' => $supply_request['id'], 'mode' => 'Work Order Form']) }}" target="_blank"
+                            class="btn btn-sm btn-outline-primary rounded-pill px-3 py-0" style="font-size: 0.75rem;">
+                            <i class="fa fa-print me-1"></i>Work Order Form
+                        </a>
+                    @endif
                     @if(!empty($propertyInfo['segment']))
                         <span class="badge bg-{{ $propertyInfo['segment_color'] ?? 'secondary' }} bg-opacity-10 text-{{ $propertyInfo['segment_color'] ?? 'secondary' }} rounded-pill px-2 py-1" style="font-size: 0.7rem;">
                             <i class="fa fa-tags me-1"></i>{{ $propertyInfo['segment'] }}

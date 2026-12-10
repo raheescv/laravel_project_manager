@@ -17,7 +17,7 @@ beforeEach(function (): void {
 
 it('shows the CR, EID and authorized by inputs', function (string $field): void {
     Livewire::test(Page::class)->assertSeeHtml('wire:model="accounts.'.$field.'"');
-})->with(['po_box', 'cr_number', 'cr_issue_date', 'cr_expiry_date', 'eid_number', 'eid_issue_date', 'eid_expiry_date', 'authorized_by']);
+})->with(['name_arabic', 'po_box', 'cr_number', 'cr_issue_date', 'cr_expiry_date', 'eid_number', 'eid_issue_date', 'eid_expiry_date', 'authorized_by']);
 
 it('creates a customer with the CR, EID and authorized by details', function (): void {
     Livewire::test(Page::class)
@@ -171,3 +171,26 @@ it('rejects invalid details', function (string $field, string $value, string $ru
     'eid expiry date' => ['eid_expiry_date', 'not-a-date', 'date'],
     'authorized by too long' => ['authorized_by', str_repeat('a', 101), 'max'],
 ]);
+
+it('saves and reloads the customer name in Arabic', function (): void {
+    Livewire::test(Page::class)
+        ->set('accounts.name', 'Ahmed Khalid')
+        ->set('accounts.name_arabic', 'أحمد خالد')
+        ->set('accounts.mobile', '55598765')
+        ->call('save')
+        ->assertHasNoErrors()
+        ->assertDispatched('success');
+
+    $customer = Account::where('name', 'Ahmed Khalid')->firstOrFail();
+
+    expect($customer->name_arabic)->toBe('أحمد خالد');
+
+    Livewire::test(Page::class)
+        ->call('edit', $customer->id)
+        ->assertSet('accounts.name_arabic', 'أحمد خالد')
+        ->set('accounts.name_arabic', '')
+        ->call('save')
+        ->assertHasNoErrors();
+
+    expect($customer->fresh()->name_arabic)->toBeNull();
+});

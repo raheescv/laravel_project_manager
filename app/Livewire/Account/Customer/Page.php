@@ -21,6 +21,7 @@ class Page extends Component
     use WithFileUploads;
 
     private const NULL_WHEN_BLANK_FIELDS = [
+        'name_arabic',
         'entity_type',
         'po_box',
         'cr_number',
@@ -95,6 +96,7 @@ class Page extends Component
                 'account_type' => $account_type,
                 'account_category_id' => $account_category_id,
                 'name' => $name,
+                'name_arabic' => '',
                 'mobile' => $mobile,
                 'whatsapp_mobile' => '',
                 'email' => $email,
@@ -141,6 +143,7 @@ class Page extends Component
     {
         return [
             'accounts.name' => ['required', 'max:100'],
+            'accounts.name_arabic' => ['nullable', 'max:100'],
             'accounts.email' => ['email', 'max:50'],
             'accounts.mobile' => ['required', 'max:15'],
             'accounts.tax_no' => ['nullable', 'max:30'],
@@ -160,6 +163,7 @@ class Page extends Component
     protected $messages = [
         'accounts.name.required' => 'The name field is required',
         'accounts.name.max' => 'The name field must not be greater than 100 characters',
+        'accounts.name_arabic.max' => 'The Arabic name must not be greater than 100 characters',
         'accounts.mobile.required' => 'The mobile field is required',
         'accounts.mobile.max' => 'The name field must not be greater than 15 characters',
         'accounts.email.max' => 'The name field must not be greater than 50 characters',

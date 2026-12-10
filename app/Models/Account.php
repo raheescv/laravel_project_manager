@@ -63,6 +63,7 @@ class Account extends Model implements AuditableContracts
         'customer_type_id',
         'account_category_id',
         'name',
+        'name_arabic',
         'alias_name',
         'mobile',
         'whatsapp_mobile',

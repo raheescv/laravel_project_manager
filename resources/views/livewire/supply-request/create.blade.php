@@ -51,7 +51,7 @@
                         </div>
                     </div>
                     <div class="d-flex flex-wrap gap-1">
-                        @if ($table_id)
+                        @if ($table_id && auth()->user()->can('supply request.print'))
                             <a href="{{ route('supply-request::print', ['id' => $table_id, 'mode' => 'Invoice']) }}" target="_blank"
                                 class="btn btn-sm btn-outline-info d-flex align-items-center gap-1 rounded-pill px-3">
                                 <i class="fa fa-file-pdf-o"></i><span class="d-none d-md-inline">Invoice</span>
