@@ -64,7 +64,7 @@
             <div class="sign-space"></div>
         </td>
         <td lang="ar">
-            <strong>اسم الطرف الثاني: السيد / {{ $rentOut->customer?->name }}</strong><br>
+            <strong>اسم الطرف الثاني: السيد / {{ $rentOut->customer?->name_arabic ?: $rentOut->customer?->name }}</strong><br>
             <strong>التوقيع: / توقيع بخط اليد /</strong>
             <div class="sign-space"></div>
         </td>

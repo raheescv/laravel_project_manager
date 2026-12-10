@@ -144,6 +144,22 @@ it('leaves the CR number, P.O. Box and authorized by off an individual purchaser
         ->toContain('<span class="lbl">QID No.:</span> <b>28800112233</b>');
 });
 
+it('prints the purchaser Arabic name in the Arabic column and disclosure statement', function (): void {
+    $html = renderSaleLease(new Account(['name' => 'Hamad Jaber', 'name_arabic' => 'حمد جابر']));
+
+    expect($html)
+        ->toContain('<td>Mr./Mrs. <b>Hamad Jaber</b></td>')
+        ->toContain('<td lang="ar">السيد/ة <b>حمد جابر</b></td>')
+        ->toContain('اسم الطرف الثاني: السيد / حمد جابر')
+        ->toContain("Second Party's Name: Mr. Hamad Jaber");
+});
+
+it('falls back to the English name in the Arabic column when no Arabic name is set', function (): void {
+    expect(renderSaleLease(new Account(['name' => 'Hamad Jaber'])))
+        ->toContain('<td lang="ar">السيد/ة <b>Hamad Jaber</b></td>')
+        ->toContain('اسم الطرف الثاني: السيد / Hamad Jaber');
+});
+
 it('keeps the P.O. Box and authorized by lines for a company purchaser', function (): void {
     expect(salePurchaserBlock(new Account(['name' => 'Doha Trading LLC', 'entity_type' => 'company', 'po_box' => '4471', 'authorized_by' => 'Hassan Ali'])))
         ->toContain('<span class="lbl">P.O. Box:</span> <b>4471</b>')

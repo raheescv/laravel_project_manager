@@ -218,7 +218,7 @@
                             </tr>
                             <tr class="line">
                                 <td>Mr./Mrs. <b>{{ $customer?->name }}</b></td>
-                                <td lang="ar">السيد/ة <b>{{ $customer?->name }}</b></td>
+                                <td lang="ar">السيد/ة <b>{{ $customer?->name_arabic ?: $customer?->name }}</b></td>
                             </tr>
                             @foreach ($purchaserLines as [$english, $arabic])
                                 <tr class="line"><td>{!! $english !!}</td><td lang="ar">{!! $arabic !!}</td></tr>
