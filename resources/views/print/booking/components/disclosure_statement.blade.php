@@ -32,11 +32,11 @@
     <tr>
         <td>
             <strong>Furniture, Fixtures and Fittings included in the sale:</strong><br>
-            Cupboards, kitchen cabinets, oven, stove, refrigerator/freezer, washing machine, living room set, master bedroom, dining room set, tv, secondary bedroom.
+            Cupboards, kitchen cabinets, oven, stove, refrigerator/freezer, washing machine, living room set, master bedroom, dining room set, tv.
         </td>
         <td lang="ar">
             <strong>الأثاث والتركيبات والتجهيزات المشمولة بالبيع:</strong><br>
-            خزائن، خزائن مطبخ، فرن، موقد، ثلاجة / فريزر، غسالة، غرفة نوم رئيسية، غرفة نوم ثانوية، غرفة جلوس، سفرة، تلفاز.
+            خزائن، خزائن مطبخ، فرن، موقد، ثلاجة / فريزر، غسالة، غرفة نوم رئيسية، غرفة جلوس، سفرة، تلفاز.
         </td>
     </tr>
 

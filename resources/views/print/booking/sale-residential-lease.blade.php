@@ -172,10 +172,10 @@
                                     $purchaserEstId ? '<span class="lbl">' . e($estLabel) . ':</span> <b class="ltr-id">' . e($purchaserEstId) . '</b>' : null,
                                 ]));
                                 $purchaserLines = array_filter([
-                                    [$field('P.O. Box', e($customer?->po_box)), $field('صندوق البريد', e($customer?->po_box))],
+                                    $purchaserIsIndividual ? null : [$field('P.O. Box', e($customer?->po_box)), $field('صندوق البريد', e($customer?->po_box))],
                                     (! $purchaserIsIndividual || $purchaserEstId)
                                         ? [$purchaserRegistration('CR No.', 'Est ID'), $purchaserRegistration('السجل التجاري', 'قيد المنشأة')] : null,
-                                    [$field('Authorized by', e($customer?->authorized_by)), $field('ويمثلها', e($customer?->authorized_by))],
+                                    $purchaserIsIndividual ? null : [$field('Authorized by', e($customer?->authorized_by)), $field('ويمثلها', e($customer?->authorized_by))],
                                     [$field('QID No.', e($customer?->id_no)), $field('بطاقة شخصية رقم', e($customer?->id_no))],
                                     [$field('Nationality', e($customer?->nationality)), $field('الجنسية', e($customer?->nationality))],
                                     [$field('Mobile', e($customer?->mobile)), $field('الجوال', e($customer?->mobile))],

@@ -121,21 +121,33 @@ function salePurchaserBlock(Account $customer): string
         ->toString();
 }
 
-it('leaves the CR number off an individual purchaser but keeps the rest', function (): void {
+it('leaves the CR number, P.O. Box and authorized by off an individual purchaser but keeps the rest', function (): void {
     $purchaserBlock = salePurchaserBlock(new Account([
         'name' => 'Fatima Noor',
         'entity_type' => 'individual',
+        'po_box' => '4471',
         'cr_number' => '128844',
         'eid_number' => '10-3804-00',
         'authorized_by' => 'Hassan Ali',
+        'id_no' => '28800112233',
     ]));
 
     expect($purchaserBlock)
         ->not->toContain('CR No.')
         ->not->toContain('السجل التجاري')
         ->not->toContain('128844')
+        ->not->toContain('P.O. Box')
+        ->not->toContain('صندوق البريد')
+        ->not->toContain('Authorized by')
+        ->not->toContain('ويمثلها')
         ->toContain('<td><span class="lbl">Est ID:</span> <b class="ltr-id">10-3804-00</b></td>')
-        ->toContain('<span class="lbl">Authorized by:</span> <b>Hassan Ali</b>');
+        ->toContain('<span class="lbl">QID No.:</span> <b>28800112233</b>');
+});
+
+it('keeps the P.O. Box and authorized by lines for a company purchaser', function (): void {
+    expect(salePurchaserBlock(new Account(['name' => 'Doha Trading LLC', 'entity_type' => 'company', 'po_box' => '4471', 'authorized_by' => 'Hassan Ali'])))
+        ->toContain('<span class="lbl">P.O. Box:</span> <b>4471</b>')
+        ->toContain('<span class="lbl">ويمثلها:</span> <b>Hassan Ali</b>');
 });
 
 it('prints no registration row for an individual purchaser without an Est ID', function (): void {
@@ -200,7 +212,9 @@ it('prints the draft unit plan heading and disclosure statement', function (): v
     expect(renderSaleLease())
         ->toContain('10th Floor – MARINA TOWER – Unit 1002 – 1 Bedroom Apartment')
         ->toContain('Bin Al Sheikh Marina Tower - Lusail')
-        ->toContain('living room set, master bedroom, dining room set, tv, secondary bedroom.')
+        ->toContain('living room set, master bedroom, dining room set, tv.')
+        ->not->toContain('secondary bedroom')
+        ->not->toContain('غرفة نوم ثانوية')
         ->toContain('<tr><td class="k">التفاف</td><td>لتتناسب</td></tr>')
         ->not->toContain('تجارة بيلت');
 });
