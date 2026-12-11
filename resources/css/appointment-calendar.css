@@ -561,7 +561,7 @@
 }
 .sax-empty i { font-size: 26px; color: var(--acc); opacity: .55; margin-bottom: 4px; }
 .sax-empty b { color: var(--text); font-family: var(--serif); font-weight: 400; font-size: 17px; }
-.sax-empty.slim { padding: 22px 12px; grid-column: 1 / -1; }
+.sax-empty.slim { padding: 14px 12px; gap: 4px; font-size: 12px; grid-column: 1 / -1; }
 .sax-empty.slim i { font-size: 18px; margin: 0; }
 .sax-empty.dashed { border: 1.5px dashed var(--border-2); border-radius: 14px; }
 .sax-quiet {
@@ -879,7 +879,7 @@
 /* booking sheet ---------------------------------------------------------- */
 .sax-sheet {
     width: min(1080px, 100%);
-    height: min(100%, 780px);
+    height: min(100%, 700px);
     display: flex;
     flex-direction: column;
     overflow: hidden;
@@ -890,35 +890,36 @@
     box-shadow: 0 40px 80px -30px rgba(0, 0, 0, .55);
     animation: sax-up .22s cubic-bezier(.2, .8, .2, 1);
 }
-.sax-bk-h { display: flex; align-items: center; gap: 12px; padding: 15px 20px; border-bottom: 1px solid var(--border); }
+.sax-bk-h { display: flex; align-items: center; gap: 11px; padding: 11px 18px; border-bottom: 1px solid var(--border); }
 .sax-bk-title { min-width: 0; }
 .sax-bk-title small { display: block; font-size: 10px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--text-3); }
-.sax-bk-title h3 { margin: 1px 0 0; font-family: var(--serif); font-weight: 400; font-size: 20px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sax-bk-title h3 { margin: 1px 0 0; font-family: var(--serif); font-weight: 400; font-size: 18px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sax-bk-h .sax-ibtn { margin-left: auto; }
-.sax-bk-body { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 390px; }
-.sax-bk-cat { overflow: auto; padding: 18px 20px 26px; }
-.sax-bk-sum { overflow: auto; padding: 18px 18px 26px; background: var(--surface-2); border-left: 1px solid var(--border); }
+.sax-bk-body { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 380px; }
+.sax-bk-h .sax-ic { width: 34px; height: 34px; font-size: 13px; }
+.sax-bk-cat { overflow: auto; padding: 14px 18px 18px; }
+.sax-bk-sum { overflow: auto; padding: 14px 16px 18px; background: var(--surface-2); border-left: 1px solid var(--border); }
 .sax-step {
     display: flex;
     align-items: center;
-    gap: 9px;
-    margin: 0 0 10px;
-    font-size: 11px;
+    gap: 8px;
+    margin: 0 0 8px;
+    font-size: 10.5px;
     font-weight: 700;
     letter-spacing: .08em;
     text-transform: uppercase;
     color: var(--text-2);
 }
-.sax-step > span { width: 20px; height: 20px; flex: none; border-radius: 50%; display: grid; place-items: center; background: var(--acc); color: #fff; font-size: 10px; letter-spacing: 0; }
+.sax-step > span { width: 18px; height: 18px; flex: none; border-radius: 50%; display: grid; place-items: center; background: var(--acc); color: #fff; font-size: 10px; letter-spacing: 0; }
 .sax-step em { margin-left: auto; font-style: normal; text-transform: none; letter-spacing: 0; font-weight: 500; font-size: 11px; color: var(--text-3); white-space: nowrap; }
-.sax-step.gap { margin-top: 24px; }
+.sax-step.gap { margin-top: 16px; }
 .sax-inp {
     display: flex;
     align-items: center;
     gap: 9px;
-    height: 40px;
+    height: 36px;
     margin: 0;
-    padding: 0 13px;
+    padding: 0 12px;
     border-radius: 12px;
     border: 1px solid var(--border-2);
     background: var(--surface);
@@ -926,12 +927,12 @@
 }
 .sax-inp input { flex: 1; min-width: 0; border: 0; outline: 0; background: none; font: inherit; font-size: 13px; color: var(--text); }
 .sax-inp:focus-within { border-color: var(--acc); box-shadow: 0 0 0 3px color-mix(in srgb, var(--acc) 18%, transparent); }
-.sax-hint { margin-top: 8px; color: var(--text-3); font-size: 12px; }
+.sax-hint { margin-top: 6px; color: var(--text-3); font-size: 12px; }
 .sax-cl-sel {
     display: flex;
     align-items: center;
-    gap: 12px;
-    padding: 12px 14px;
+    gap: 11px;
+    padding: 8px 12px;
     border-radius: 14px;
     border: 1px solid var(--acc-line);
     background: color-mix(in srgb, var(--acc) 6%, var(--surface));
@@ -939,13 +940,13 @@
 .sax-cl-sel > div { min-width: 0; }
 .sax-cl-sel b { display: block; font-size: 14px; font-weight: 600; }
 .sax-cl-sel small { color: var(--text-3); font-size: 11px; font-variant-numeric: tabular-nums; }
-.sax-cl-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px; margin-top: 10px; }
+.sax-cl-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 6px; margin-top: 8px; }
 .sax-clc {
     display: flex;
     align-items: center;
     gap: 10px;
     min-width: 0;
-    padding: 9px 11px;
+    padding: 6px 10px;
     border-radius: 12px;
     border: 1px solid var(--border);
     background: var(--surface);
@@ -955,20 +956,21 @@
     cursor: pointer;
 }
 .sax-clc:hover { border-color: var(--acc-line); }
-.sax-clc .sax-av { width: 30px; height: 30px; font-size: 10.5px; }
+.sax-clc .sax-av { width: 28px; height: 28px; font-size: 10px; }
+.sax-cl-sel .sax-av { width: 32px; height: 32px; font-size: 11px; }
 .sax-clc .x { min-width: 0; }
 .sax-clc .x b { display: block; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sax-clc .x small { color: var(--text-3); font-size: 10.5px; font-variant-numeric: tabular-nums; }
-.sax-clc.new { justify-content: center; gap: 8px; border-style: dashed; color: var(--acc); font-weight: 600; }
-.sax-tabs { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; margin-bottom: 10px; padding-bottom: 2px; }
+.sax-clc.new { min-height: 36px; justify-content: center; gap: 8px; border-style: dashed; color: var(--acc); font-weight: 600; }
+.sax-tabs { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; margin-bottom: 8px; padding-bottom: 2px; }
 .sax-tabs::-webkit-scrollbar { display: none; }
 .sax-tab {
     flex: none;
     display: inline-flex;
     align-items: center;
     gap: 7px;
-    height: 34px;
-    padding: 0 13px;
+    height: 30px;
+    padding: 0 12px;
     border-radius: 999px;
     border: 1px solid var(--border-2);
     background: var(--surface);
@@ -980,14 +982,14 @@
 }
 .sax-tab b { font-size: 10px; font-weight: 600; opacity: .55; }
 .sax-tab.on { background: var(--text); color: var(--surface); border-color: var(--text); }
-.sax-svc-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(176px, 1fr)); gap: 10px; margin-top: 12px; }
+.sax-svc-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 8px; margin-top: 10px; }
 .sax-svc {
     position: relative;
     display: flex;
     flex-direction: column;
-    gap: 9px;
-    min-height: 132px;
-    padding: 13px;
+    gap: 6px;
+    min-height: 96px;
+    padding: 10px 11px;
     border-radius: 14px;
     border: 1px solid var(--border);
     background: var(--surface);
@@ -997,16 +999,16 @@
     transition: border-color .15s, transform .15s, box-shadow .15s;
 }
 .sax-svc:hover { border-color: var(--acc-line); transform: translateY(-1px); box-shadow: 0 12px 22px -16px rgba(0, 0, 0, .35); }
-.sax-svc .si { width: 36px; height: 36px; border-radius: 11px; font-size: 14px; }
+.sax-svc .si { width: 28px; height: 28px; border-radius: 9px; font-size: 12px; }
 .sax-svc b { padding-right: 26px; font-weight: 600; font-size: 12.5px; line-height: 1.3; }
 .sax-svc .meta { display: flex; justify-content: space-between; align-items: center; gap: 6px; margin-top: auto; font-size: 11px; color: var(--text-3); font-variant-numeric: tabular-nums; }
 .sax-svc .meta strong { color: var(--text); font-weight: 600; white-space: nowrap; }
 .sax-svc .plus {
     position: absolute;
-    top: 12px;
-    right: 12px;
-    width: 26px;
-    height: 26px;
+    top: 10px;
+    right: 10px;
+    width: 24px;
+    height: 24px;
     border-radius: 50%;
     display: grid;
     place-items: center;
@@ -1017,23 +1019,49 @@
 .sax-svc.on { border-color: var(--acc); box-shadow: 0 0 0 3px color-mix(in srgb, var(--acc) 14%, transparent); }
 .sax-svc.on .plus { background: var(--acc); border-color: var(--acc); color: #fff; }
 .sax-lines { display: grid; gap: 8px; }
-.sax-ln { padding: 11px 12px; border-radius: 14px; background: var(--surface); border: 1px solid var(--border); }
+.sax-step > span i { font-size: 9px; }
+.sax-svc .had {
+    align-self: flex-start;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 2px 7px;
+    border-radius: 999px;
+    font-style: normal;
+    font-size: 9.5px;
+    font-weight: 700;
+    letter-spacing: .05em;
+    text-transform: uppercase;
+    color: color-mix(in srgb, var(--cf), #000 18%);
+    background: color-mix(in srgb, var(--cf) 13%, transparent);
+}
+.sax-svc .had i { font-size: 9px; }
+.sax-have { border-radius: 14px; border: 1px solid var(--border); background: var(--surface); padding: 2px 10px; }
+.sax-have .row-have { display: flex; align-items: center; gap: 10px; padding: 8px 0; }
+.sax-have .row-have + .row-have { border-top: 1px dashed var(--border); }
+.sax-have .sax-av { width: 26px; height: 26px; font-size: 9.5px; box-shadow: none; }
+.sax-have .x { flex: 1; min-width: 0; }
+.sax-have .x b { display: block; font-weight: 600; font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sax-have .x small { color: var(--text-3); font-size: 11px; }
+.sax-have .sp { font-weight: 600; font-size: 12px; white-space: nowrap; font-variant-numeric: tabular-nums; color: var(--text-2); }
+.sax-have .sax-hint { margin: 8px 0; }
+.sax-ln { padding: 9px 10px; border-radius: 14px; background: var(--surface); border: 1px solid var(--border); }
 .sax-ln.bad { border-color: color-mix(in srgb, var(--now) 55%, var(--border)); }
 .sax-ln .ln-h { display: flex; align-items: center; gap: 10px; }
-.sax-ln .si { width: 30px; height: 30px; border-radius: 9px; }
+.sax-ln .si { width: 28px; height: 28px; border-radius: 8px; }
 .sax-ln .x { flex: 1; min-width: 0; }
 .sax-ln .x b { display: block; font-weight: 600; font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sax-ln .x small { color: var(--text-3); font-size: 11px; font-variant-numeric: tabular-nums; }
 .sax-ln .sp { font-weight: 600; font-size: 12px; white-space: nowrap; font-variant-numeric: tabular-nums; }
-.sax-ln .ln-staff { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; padding-top: 10px; border-top: 1px dashed var(--border); }
+.sax-ln .ln-staff { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 8px; padding-top: 8px; border-top: 1px dashed var(--border); }
 .sax-ln .ln-warn { display: flex; align-items: center; gap: 6px; margin-top: 8px; font-size: 11px; font-weight: 500; color: var(--now); }
 .sax-stc {
     position: relative;
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    height: 30px;
-    padding: 0 11px 0 3px;
+    height: 28px;
+    padding: 0 10px 0 2px;
     border-radius: 999px;
     border: 1px solid var(--border-2);
     background: var(--surface);
@@ -1043,7 +1071,7 @@
     white-space: nowrap;
     cursor: pointer;
 }
-.sax-stc .sax-av { width: 24px; height: 24px; font-size: 9px; box-shadow: none; }
+.sax-stc .sax-av { width: 22px; height: 22px; font-size: 9px; box-shadow: none; }
 .sax-stc.on { border-color: var(--c); background: color-mix(in srgb, var(--c) 12%, var(--surface)); color: var(--text); box-shadow: 0 0 0 2px color-mix(in srgb, var(--c) 18%, transparent); }
 .sax-stc .bz { position: absolute; top: -2px; right: -2px; width: 9px; height: 9px; border-radius: 50%; background: var(--now); box-shadow: 0 0 0 2px var(--surface); }
 .sax-stc.lock { cursor: default; }
@@ -1054,7 +1082,7 @@
     position: relative;
     flex: 0 0 52px;
     margin: 0;
-    padding: 7px 0;
+    padding: 4px 0;
     border-radius: 12px;
     border: 1px solid var(--border);
     background: var(--surface);
@@ -1062,19 +1090,19 @@
     cursor: pointer;
 }
 .sax-day small { display: block; font-size: 9.5px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; color: var(--text-3); }
-.sax-day b { display: block; font-size: 16px; font-weight: 700; color: var(--text); }
+.sax-day b { display: block; font-size: 15px; line-height: 1.25; font-weight: 700; color: var(--text); }
 .sax-day.on { background: var(--acc); border-color: var(--acc); }
 .sax-day.on small, .sax-day.on b { color: #fff; }
-.sax-day.pick b { font-size: 14px; line-height: 23px; color: var(--acc); }
-.sax-slots { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 10px; }
+.sax-day.pick b { font-size: 13px; line-height: 19px; color: var(--acc); }
+.sax-slots { display: grid; grid-template-columns: repeat(6, 1fr); gap: 5px; margin-top: 8px; }
 .sax-slot {
-    height: 34px;
+    height: 30px;
     border-radius: 10px;
     border: 1px solid var(--border);
     background: var(--surface);
     color: var(--text);
     font-weight: 600;
-    font-size: 12px;
+    font-size: 11.5px;
     font-variant-numeric: tabular-nums;
     cursor: pointer;
 }
@@ -1082,10 +1110,12 @@
 .sax-slot.on { background: var(--acc); border-color: var(--acc); color: #fff; }
 .sax-slot:disabled { cursor: not-allowed; background: transparent; border-style: dashed; color: var(--text-3); }
 .sax-slot.busy:disabled { text-decoration: line-through; opacity: .75; }
-.sax-slot.past:disabled, .sax-slot.late:disabled { opacity: .35; }
+/* a time already gone today is never offered, so it takes no room */
+.sax-slot.past { display: none; }
+.sax-slot.late:disabled { opacity: .35; }
 .sax-bseg { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .sax-bseg button {
-    height: 40px;
+    height: 34px;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -1103,8 +1133,8 @@
 .sax-notes {
     display: block;
     width: 100%;
-    margin-top: 10px;
-    padding: 10px 12px;
+    margin-top: 8px;
+    padding: 8px 11px;
     border-radius: 12px;
     border: 1px solid var(--border-2);
     background: var(--surface);
@@ -1115,15 +1145,15 @@
     outline: 0;
 }
 .sax-notes:focus { border-color: var(--acc); box-shadow: 0 0 0 3px color-mix(in srgb, var(--acc) 18%, transparent); }
-.sax-fixed { display: flex; align-items: flex-start; gap: 10px; padding: 11px 13px; border-radius: 12px; background: var(--surface); border: 1px solid var(--border); font-size: 12px; color: var(--text-2); }
+.sax-fixed { display: flex; align-items: flex-start; gap: 10px; padding: 9px 12px; border-radius: 12px; background: var(--surface); border: 1px solid var(--border); font-size: 12px; color: var(--text-2); }
 .sax-fixed > i { margin-top: 2px; color: var(--acc); }
 .sax-fixed b { color: var(--text); font-variant-numeric: tabular-nums; }
-.sax-bk-f { display: flex; align-items: center; gap: 14px; padding: 13px 20px; border-top: 1px solid var(--border); background: var(--surface); }
+.sax-bk-f { display: flex; align-items: center; gap: 14px; padding: 10px 18px; border-top: 1px solid var(--border); background: var(--surface); }
 .sax-bk-f .tot { margin-right: auto; min-width: 0; }
-.sax-bk-f .tot b { display: block; font-size: 18px; font-weight: 700; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.sax-bk-f .tot b { display: block; font-size: 17px; font-weight: 700; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
 .sax-bk-f .tot small { display: block; color: var(--text-3); font-size: 11.5px; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sax-bk-hint { display: flex; align-items: center; gap: 6px; font-size: 11.5px; color: var(--text-3); }
-.sax-bk-f .sax-pbtn { height: 42px; padding: 0 20px; }
+.sax-bk-f .sax-pbtn { height: 38px; padding: 0 18px; }
 
 /* animations ------------------------------------------------------------- */
 @keyframes sax-fade { from { opacity: 0; } }
@@ -1187,7 +1217,8 @@
     .sax-legend::-webkit-scrollbar { display: none; }
     .sax-staffbtn { width: 32px; padding: 0; justify-content: center; }
     .sax-staffbtn span { display: none; }
-    .sax-bk-body { grid-template-columns: minmax(0, 1fr) 330px; }
+    .sax-bk-body { grid-template-columns: minmax(0, 1fr) 320px; }
+    .sax-slots { grid-template-columns: repeat(5, 1fr); }
 }
 
 /* phone */
@@ -1257,9 +1288,12 @@
     .sax-bk-body { display: block; overflow: auto; }
     .sax-bk-cat, .sax-bk-sum { overflow: visible; padding: 14px; }
     .sax-bk-sum { border-left: 0; border-top: 1px solid var(--border); }
+    /* adding to an appointment: what it already holds comes first */
+    .sax-sheet.is-add .sax-bk-body { display: flex; flex-direction: column; }
+    .sax-sheet.is-add .sax-bk-sum { order: -1; border-top: 0; border-bottom: 1px solid var(--border); }
     .sax-cl-list { grid-template-columns: 1fr; }
     .sax-svc-grid { grid-template-columns: 1fr 1fr; gap: 8px; }
-    .sax-svc { min-height: 120px; padding: 11px; }
+    .sax-svc { min-height: 92px; padding: 10px; }
     .sax-step em { display: none; }
     .sax-bk-f { gap: 10px; padding: 10px 14px calc(10px + env(safe-area-inset-bottom)); }
     .sax-bk-hint { display: none; }
@@ -1271,8 +1305,8 @@
     .sax-brand h1 { font-size: 16.5px; }
     .sax-tbtn { padding: 0 10px; }
     .sax-actions { gap: 5px; }
-    .sax-slots { grid-template-columns: repeat(3, 1fr); }
-    .sax-svc { min-height: 108px; gap: 7px; }
+    .sax-slots { grid-template-columns: repeat(4, 1fr); }
+    .sax-svc { min-height: 88px; }
     .sax-svc .si { width: 30px; height: 30px; font-size: 12px; }
 }
 

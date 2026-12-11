@@ -9,8 +9,10 @@ use App\Jobs\Product\ImportProductJob;
 use App\Models\Branch;
 use App\Models\Category;
 use App\Models\Department;
+use App\Models\Product;
 use App\Models\Unit;
 use App\Services\ProductImageFolderMatcher;
+use App\Support\VariantSetup;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
@@ -67,6 +69,7 @@ class Import extends Component
         'main_category' => 'Main Category (ID or Name)',
         'sub_category' => 'Sub Category (ID or Name)',
         'brand' => 'Brand (ID or Name)',
+        'design' => 'Design (first variant layer)',
         'size' => 'Size',
         'color' => 'Color',
         'model' => 'Model',
@@ -90,6 +93,9 @@ class Import extends Component
 
     public function mount(): void
     {
+        $setup = VariantSetup::current();
+        $this->availableFields['design'] = $setup['option'].' (first variant layer)';
+        $this->availableFields['size'] = $setup['size_option'] === Product::DEFAULT_SIZE_OPTION ? 'Size' : $setup['size_option'].' (size column)';
         $currentBranchId = (int) session('branch_id');
         $this->stockBranches = Branch::query()
             ->orderByRaw('id = ? desc', [$currentBranchId])
@@ -154,6 +160,8 @@ class Import extends Component
      */
     private function getHeaderAliases(): array
     {
+        $layerColumns = VariantSetup::columns();
+
         return [
             'id' => ['id', 'product_id', 'productid', 'product id'],
             'name' => ['name', 'productname', 'productnameenglish', 'product name', 'product name english'],
@@ -169,8 +177,9 @@ class Import extends Component
             'main_category' => ['main_category', 'maincategoryid', 'main_category', 'maincategory', 'main category'],
             'sub_category' => ['sub_category', 'subcategoryid', 'sub_category', 'subcategory', 'sub category'],
             'brand' => ['brand', 'brandid', 'brand'],
-            'size' => ['size'],
-            'color' => ['color'],
+            'design' => $this->layerAliases(['design', 'variant', 'variant_value'], $layerColumns['design']),
+            'size' => $this->layerAliases(['size'], $layerColumns['size']),
+            'color' => ['color', 'colour'],
             'model' => ['model'],
             'pattern' => ['pattern'],
             'description' => ['description'],
@@ -185,6 +194,20 @@ class Import extends Component
             'status' => ['status', 'active', 'inactive'],
             'image' => ['image', 'images', 'image_url', 'imageurl', 'image url', 'image_urls', 'photo', 'picture', 'thumbnail'],
         ];
+    }
+
+    /**
+     * A layer's header aliases plus the column the variant setup names it ("flavour"),
+     * the same one the template uses.
+     *
+     * @param  array<int, string>  $aliases
+     * @return array<int, string>
+     */
+    private function layerAliases(array $aliases, string $column): array
+    {
+        $aliases[] = $column;
+
+        return array_values(array_unique($aliases));
     }
 
     private function normalizeHeader(string $value): string

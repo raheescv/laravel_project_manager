@@ -1,10 +1,12 @@
 <?php
 
+use App\Exports\Templates\ProductImportTemplate;
 use App\Imports\ProductImport;
 use App\Imports\SaleImport;
 use App\Models\Product;
 use App\Notifications\ImportErrorsNotification;
 use App\Support\TenantCache;
+use App\Support\VariantSetup;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
@@ -84,4 +86,60 @@ it('makes the sale import pick a variant by size and colour, and refuse to guess
     expect($byName('Running Shoe', ['size' => '42', 'color' => 'BLUE']))->toBe($this->blue->id)
         ->and($byName('Running Shoe', ['barcode' => '62910044101']))->toBe($this->shoe->id)
         ->and(fn () => $byName('Running Shoe', []))->toThrow(Exception::class, 'matches 2 variants');
+});
+
+it('builds the sample sheet from the variant setup and imports it back as one family with stock per variant', function (): void {
+    VariantSetup::save(['option' => 'Flavour', 'designs' => ['Vanilla', 'Chocolate', 'Lemon'], 'size_option' => 'Size', 'sizes' => ['S', 'M'], 'colours' => false]);
+
+    $template = new ProductImportTemplate();
+    $headings = $template->headings();
+    $rows = $template->array();
+    $flavour = array_search('flavour', $headings, true);
+    $size = array_search('size', $headings, true);
+
+    expect($flavour)->not->toBeFalse()
+        ->and($headings)->not->toContain('design')
+        ->and(array_map(fn (array $row) => [$row[0], $row[$flavour], $row[$size]], $rows))->toBe([
+            ['Sample Product', '', ''],
+            ['Sample Variant Product', 'Vanilla', 'S'],
+            ['Sample Variant Product', 'Vanilla', 'M'],
+            ['Sample Variant Product', 'Chocolate', 'S'],
+            ['Sample Variant Product', 'Chocolate', 'M'],
+        ]);
+
+    Excel::store($template, 'sample.xlsx', 'public');
+    $mappings = array_combine($headings, $headings);
+    $mappings['design'] = 'flavour';
+    $import = new ProductImport($this->world->user->id, count($rows), $this->world->branch->id, $mappings, 'product', 'Product', $this->world->tenant->id, 'skip');
+    Excel::import($import, Storage::disk('public')->path('sample.xlsx'));
+    $drafts = $import->createOpeningStockDrafts();
+
+    $head = Product::whereNull('parent_id')->where('name', 'Sample Variant Product')->sole();
+    $family = Product::where('id', $head->id)->orWhere('parent_id', $head->id)->orderBy('id')->get();
+
+    expect($family->map(fn (Product $product) => $product->variantName())->all())->toBe(['Vanilla / S', 'Vanilla / M', 'Chocolate / S', 'Chocolate / M'])
+        ->and($family->pluck('variant_option')->unique()->all())->toBe(['Flavour'])
+        ->and(Product::where('name', 'Sample Product')->sole()->parent_id)->toBeNull()
+        ->and($drafts[$this->world->branch->id]->items()->whereIn('product_id', $family->pluck('id'))->pluck('quantity', 'product_id')->map(fn ($quantity) => (float) $quantity)->values()->all())
+        ->toBe([12.0, 8.0, 15.0, 5.0]);
+
+    $again = new ProductImport($this->world->user->id, count($rows), $this->world->branch->id, $mappings, 'product', 'Product', $this->world->tenant->id, 'update');
+    Excel::import($again, Storage::disk('public')->path('sample.xlsx'));
+
+    expect(Product::where('name', 'Sample Variant Product')->count())->toBe(4);
+});
+
+it('adds a new size to an existing family and sizes a plain product instead of duplicating it', function (): void {
+    $plain = Product::factory()->create(array_merge($this->shoe->only(Product::VARIANT_SHARED_FIELDS), ['name' => 'Linen Shirt', 'size' => null, 'color' => null, 'is_selling' => true, 'barcode_number' => '62910099001']));
+
+    importVariantRows($this->world, [
+        ['name', 'size', 'color', 'cost', 'mrp'],
+        ['Running Shoe', '43', 'Black', '85', '150'],
+        ['Linen Shirt', 'M', '', '30', '60'],
+        ['Linen Shirt', 'L', '', '30', '60'],
+    ]);
+
+    expect(Product::where('parent_id', $this->shoe->id)->get()->map(fn (Product $p) => $p->variantName())->sort()->values()->all())->toBe(['42 / Blue', '43 / Black'])
+        ->and($plain->fresh()->size)->toBe('M')
+        ->and(Product::where('parent_id', $plain->id)->pluck('size')->all())->toBe(['L']);
 });

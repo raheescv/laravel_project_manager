@@ -13,6 +13,7 @@ use App\Models\Inventory;
 use App\Models\Product;
 use App\Models\Purchase;
 use App\Services\ProductImageUrlImporter;
+use App\Support\VariantSetup;
 use Exception;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -34,10 +35,14 @@ class ProductImport implements ToCollection, WithBatchInserts, WithChunkReading,
     /**
      * Every live product with the name: a size / colour family shares one name,
      * so a name can point at several products and must then be narrowed down.
+     * Keyed by product id, so a product preloaded again by a later chunk is not counted twice.
      *
      * @var array<string, array<int, Product>>
      */
     private array $existingByName = [];
+
+    /** @var array<int, Product> family heads loaded in full, for the rows that become their variants */
+    private array $heads = [];
 
     /** @var array<string, int> deleted heads / standalone products only — never a deleted variant */
     private array $trashedByName = [];
@@ -110,7 +115,7 @@ class ProductImport implements ToCollection, WithBatchInserts, WithChunkReading,
 
         foreach ($activeRows as $row) {
             $this->existingById[$row->id] = $row;
-            $this->existingByName[$this->nameKey($row->name)][] = $row;
+            $this->existingByName[$this->nameKey($row->name)][$row->id] = $row;
         }
 
         if (! empty($names)) {
@@ -221,12 +226,12 @@ class ProductImport implements ToCollection, WithBatchInserts, WithChunkReading,
         }
 
         $nameKey = $this->nameKey($data['name'] ?? null);
-        $candidates = $nameKey !== '' ? ($this->existingByName[$nameKey] ?? []) : [];
-        if (count($candidates) <= 1) {
-            return $candidates[0] ?? null;
+        $candidates = array_values($nameKey !== '' ? ($this->existingByName[$nameKey] ?? []) : []);
+        if ($candidates === []) {
+            return null;
         }
 
-        // A size / colour family shares the name: the row's barcode, else its size + colour, picks one.
+        // A size / colour family shares the name: the row's barcode, else its design + size + colour, picks one.
         $barcode = trim((string) ($productRow['barcode'] ?? ''));
         if ($barcode !== '') {
             foreach ($candidates as $candidate) {
@@ -236,18 +241,92 @@ class ProductImport implements ToCollection, WithBatchInserts, WithChunkReading,
             }
         }
 
-        $size = Product::normaliseVariantValue($data['size'] ?? null);
-        $color = Product::normaliseVariantValue($data['color'] ?? null);
-        $matches = array_values(array_filter($candidates, fn (Product $candidate) => Product::normaliseVariantValue($candidate->size) === $size
-            && Product::normaliseVariantValue($candidate->color) === $color));
+        if (! $this->hasVariantFields($data)) {
+            if (count($candidates) === 1) {
+                return $candidates[0];
+            }
 
-        if (count($matches) === 1) {
+            throw new Exception('"'.$data['name'].'" matches '.count($candidates).' variants ('
+                .implode(', ', array_map(fn (Product $candidate) => $candidate->variantName(), $candidates))
+                .'). Add the barcode, or the design, size and colour columns, so the row points at one of them.', 1);
+        }
+
+        $matches = array_values(array_filter($candidates, fn (Product $candidate) => $this->variantKey($candidate->toArray()) === $this->variantKey($data)));
+        if ($matches) {
             return $matches[0];
         }
 
-        throw new Exception('"'.$data['name'].'" matches '.count($candidates).' variants ('
-            .implode(', ', array_map(fn (Product $candidate) => $candidate->variantName(), $candidates))
-            .'). Add the barcode, or the size and colour columns, so the row points at one of them.', 1);
+        // A plain product (no design, no size) gets the row's size; anything else is a new variant of the family.
+        if (count($candidates) === 1 && trim((string) $candidates[0]->size) === '' && trim((string) $candidates[0]->variant_value) === '') {
+            return $candidates[0];
+        }
+
+        return null;
+    }
+
+    /** @param  array<string, mixed>  $data */
+    private function hasVariantFields(array $data): bool
+    {
+        return trim((string) ($data['variant_value'] ?? '')) !== ''
+            || trim((string) ($data['size'] ?? '')) !== ''
+            || trim((string) ($data['color'] ?? '')) !== '';
+    }
+
+    /** @param  array<string, mixed>  $data */
+    private function variantKey(array $data): string
+    {
+        return Product::normaliseVariantValue($data['variant_value'] ?? null)
+            .'|'.Product::normaliseVariantValue($data['size'] ?? null)
+            .'|'.Product::normaliseVariantValue($data['color'] ?? null);
+    }
+
+    /**
+     * The family a new row joins: the head of the products that already carry its
+     * name (in the database or earlier in this file), when the row has a design,
+     * size or colour of its own.
+     *
+     * @param  array<string, mixed>  $data
+     */
+    private function familyHeadFor(array $data): ?Product
+    {
+        $candidates = array_values($this->existingByName[$this->nameKey($data['name'] ?? null)] ?? []);
+        if ($candidates === [] || ! $this->hasVariantFields($data)) {
+            return null;
+        }
+        $headId = (int) ($candidates[0]->parent_id ?: $candidates[0]->id);
+        if (! isset($this->heads[$headId])) {
+            $head = Product::find($headId);
+            if (! $head || $head->type !== $this->defaultType) {
+                return null;
+            }
+            $this->heads[$headId] = $this->nameLayersFromSetup($head);
+        }
+
+        return $this->heads[$headId];
+    }
+
+    /** A head starting its family here takes the layer names of Settings → Variant Setup, unless it has its own. */
+    private function nameLayersFromSetup(Product $head): Product
+    {
+        if ($head->variant_option !== null || $head->variant_size_option !== null || Product::where('parent_id', $head->id)->exists()) {
+            return $head;
+        }
+        $setup = VariantSetup::current();
+        $names = array_filter([
+            'variant_option' => $setup['option'] === Product::DEFAULT_VARIANT_OPTION ? null : $setup['option'],
+            'variant_size_option' => $setup['size_option'] === Product::DEFAULT_SIZE_OPTION ? null : $setup['size_option'],
+        ]);
+        if ($names) {
+            $head->update($names + ['updated_by' => $this->userId]);
+        }
+
+        return $head;
+    }
+
+    private function rememberProduct(Product $product): void
+    {
+        $this->existingById[$product->id] = $product;
+        $this->existingByName[$this->nameKey($product->name)][$product->id] = $product;
     }
 
     private function processProductRow($value): void
@@ -267,6 +346,11 @@ class ProductImport implements ToCollection, WithBatchInserts, WithChunkReading,
         $imageUrls = app(ProductImageUrlImporter::class)->parseUrls($productRow['image'] ?? null);
         unset($productRow['image']);
 
+        if (array_key_exists('design', $productRow)) {
+            $productRow['variant_value'] = trim((string) $productRow['design']) ?: null;
+            unset($productRow['design']);
+        }
+
         $data = Product::constructData($productRow, $this->userId);
         $data['type'] = $this->defaultType;
 
@@ -280,13 +364,20 @@ class ProductImport implements ToCollection, WithBatchInserts, WithChunkReading,
             }
 
             $this->updateExistingProduct($existing, $data, $productRow, $quantities);
+            $this->rememberProduct($existing->fresh() ?? $existing);
             $this->queueImageDownloads($existing->id, $imageUrls);
 
             return;
         }
 
+        $head = $this->familyHeadFor($data);
+        if ($head) {
+            $data = array_merge($data, $head->only(Product::VARIANT_SHARED_FIELDS), ['parent_id' => $head->id]);
+        }
+
         validationHelper(Product::rules($data), $data, $this->moduleLabel);
-        $model = $this->createOrRestoreProduct($data);
+        $model = $head ? Product::create($data) : $this->createOrRestoreProduct($data);
+        $this->rememberProduct($model);
         $this->queueImageDownloads($model->id, $imageUrls);
 
         if ($this->defaultType !== 'service') {

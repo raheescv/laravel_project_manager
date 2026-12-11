@@ -1,6 +1,6 @@
 <template>
     <div class="sax-overlay center" @click.self="$emit('close')">
-        <div class="sax-sheet" role="dialog" :aria-label="isNew ? 'New booking' : 'Add services'">
+        <div class="sax-sheet" :class="{ 'is-add': !isNew }" role="dialog" :aria-label="isNew ? 'New booking' : 'Add services'">
             <header class="sax-bk-h">
                 <span class="sax-ic"><i class="fa" :class="isNew ? 'fa-calendar' : 'fa-plus'"></i></span>
                 <div class="sax-bk-title">
@@ -40,7 +40,7 @@
                     </template>
 
                     <div class="sax-step" :class="{ gap: isNew }">
-                        <span>{{ isNew ? 2 : 1 }}</span>Services
+                        <span v-if="isNew">2</span><span v-else><i class="fa fa-scissors"></i></span>Services
                         <em>{{ viewer.staff ? 'Tap to add' : 'Tap to add, tap again to remove' }}</em>
                     </div>
                     <div class="sax-tabs">
@@ -59,6 +59,7 @@
                         <button v-for="service in filteredServices" :key="service.id" type="button" class="sax-svc" :class="{ on: chosen.has(service.id) }" @click="toggleService(service)">
                             <span class="si"><i class="fa fa-scissors"></i></span>
                             <b>{{ service.name }}</b>
+                            <em v-if="existingServiceIds.has(service.id)" class="had"><i class="fa fa-check"></i>Booked</em>
                             <span class="meta">
                                 <span><i class="fa fa-clock-o"></i> {{ service.minutes }} min</span>
                                 <strong v-if="service.price !== null">{{ formatMoney(service.price) }}</strong>
@@ -73,8 +74,21 @@
                 </section>
 
                 <aside class="sax-bk-sum">
-                    <div class="sax-step">
-                        <span>{{ isNew ? 3 : 2 }}</span>{{ viewer.staff ? 'Added services' : 'Staff for each service' }}<em v-if="lines.length">{{ lines.length }} added</em>
+                    <template v-if="!isNew">
+                        <div class="sax-step">
+                            <span><i class="fa fa-check"></i></span>Already booked<em>{{ existing.length }} · {{ span(existingMinutes) }}</em>
+                        </div>
+                        <div class="sax-have">
+                            <div v-for="item in existing" :key="item.id" class="row-have">
+                                <span class="sax-av" :style="{ '--c': staffColour(item.employee_id) }">{{ initials(item.employee || viewer.name) }}</span>
+                                <span class="x"><b>{{ item.name }}</b><small>{{ item.employee || viewer.name }} · {{ item.minutes }} min</small></span>
+                                <span v-if="item.price !== null" class="sp">{{ formatMoney(item.price) }}</span>
+                            </div>
+                            <div v-if="!existing.length" class="sax-hint">No services on this appointment yet.</div>
+                        </div>
+                    </template>
+                    <div class="sax-step" :class="{ gap: !isNew }">
+                        <span v-if="isNew">3</span><span v-else><i class="fa fa-plus"></i></span>{{ !isNew ? 'New services' : viewer.staff ? 'Added services' : 'Staff for each service' }}<em v-if="lines.length">{{ lines.length }} added</em>
                     </div>
                     <div v-if="viewer.staff" class="sax-privacy block"><i class="fa fa-lock"></i>Services you add are assigned to you</div>
                     <div v-if="!lines.length" class="sax-empty slim dashed">
@@ -139,6 +153,7 @@
                                 {{ slot.time }}
                             </button>
                         </div>
+                        <div v-if="slots.every((slot) => slot.state === 'past')" class="sax-hint">No times left today. Pick another day.</div>
                         <div class="sax-step gap"><span>5</span>Status &amp; notes</div>
                         <div class="sax-bseg">
                             <button type="button" class="bk" :class="{ on: status === 'pending' }" @click="status = 'pending'"><span class="d"></span>Booked</button>
@@ -147,7 +162,7 @@
                         <textarea v-model="notes" class="sax-notes" rows="2" maxlength="1000" placeholder="Notes for the team (optional)"></textarea>
                     </template>
                     <template v-else>
-                        <div class="sax-step gap"><span>3</span>Timing</div>
+                        <div class="sax-step gap"><span><i class="fa fa-clock-o"></i></span>Timing</div>
                         <div class="sax-fixed">
                             <i class="fa fa-clock-o"></i>
                             <div>
@@ -159,9 +174,13 @@
             </div>
 
             <footer class="sax-bk-f">
-                <div class="tot">
+                <div v-if="isNew" class="tot">
                     <b>{{ viewer.staff ? span(totalMinutes || 0) : formatMoney(totalPrice) }}</b>
                     <small>{{ lines.length }} {{ lines.length === 1 ? 'service' : 'services' }} · {{ span(totalMinutes || 0) }}<template v-if="lines.length"> · {{ hm(slotWindow.from) }} – {{ hm(slotWindow.to % 1440) }}</template></small>
+                </div>
+                <div v-else class="tot">
+                    <b>{{ viewer.staff ? span(existingMinutes + totalMinutes) : formatMoney(existingPrice + totalPrice) }}</b>
+                    <small>{{ existing.length }} booked + {{ lines.length }} new · ends {{ hm(slotWindow.to % 1440) }}</small>
                 </div>
                 <span v-if="hint" class="sax-bk-hint"><i class="fa fa-info-circle"></i>{{ hint }}</span>
                 <button type="button" class="sax-pbtn" :disabled="!ready || saving" @click="save">
@@ -235,6 +254,11 @@ const filteredServices = computed(() => {
 })
 
 const chosen = computed(() => new Set(lines.value.map((line) => line.service_id)))
+/** What the appointment already holds (add-services mode): shown beside the new lines and tagged on the service cards. */
+const existing = computed(() => (isNew.value ? [] : (props.appointment.items ?? [])))
+const existingServiceIds = computed(() => new Set(existing.value.map((item) => item.service_id)))
+const existingMinutes = computed(() => existing.value.reduce((sum, item) => sum + (item.minutes ?? 0), 0))
+const existingPrice = computed(() => existing.value.reduce((sum, item) => sum + (item.price ?? 0), 0))
 const totalMinutes = computed(() => lines.value.reduce((sum, line) => sum + line.minutes, 0))
 const totalPrice = computed(() => lines.value.reduce((sum, line) => sum + (line.price ?? 0), 0))
 

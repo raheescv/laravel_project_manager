@@ -68,6 +68,33 @@ final class VariantSetup
         ];
     }
 
+    /**
+     * The spreadsheet column for a layer: its own name ("flavour") unless that name
+     * already belongs to another import column ("Model", "Colour"…), then [$fallback].
+     */
+    public static function columnName(string $layerName, string $fallback): string
+    {
+        $column = Str::snake(Str::lower(self::cleanValue($layerName)));
+        $taken = ['name', 'code', 'barcode', 'cost', 'mrp', 'price', 'tax', 'unit', 'department', 'brand', 'model', 'pattern', 'description', 'location', 'status', 'color', 'colour', 'image', 'stock', 'id'];
+
+        return $column === '' || in_array($column, $taken, true) || ! preg_match('/^[a-z0-9_]+$/', $column) ? $fallback : $column;
+    }
+
+    /**
+     * The template / import columns of both layers, e.g. ['design' => 'flavour', 'size' => 'size'].
+     *
+     * @return array{design: string, size: string}
+     */
+    public static function columns(?array $setup = null): array
+    {
+        $setup ??= self::current();
+        $design = self::columnName($setup['option'], 'design');
+        $design = $design === 'size' ? 'design' : $design;
+        $size = self::columnName($setup['size_option'], 'size');
+
+        return ['design' => $design, 'size' => $size === $design ? 'size' : $size];
+    }
+
     public static function cleanValue(mixed $value): string
     {
         return Str::limit(trim(preg_replace('/[<>"&|]/', '', (string) $value)), 100, '');

@@ -294,6 +294,15 @@
                                         </div>
                                     </div>
                                 </div>
+                                <div class="col-12">
+                                    <div class="hiw-card d-flex gap-3 h-100">
+                                        <span class="hiw-icon text-primary bg-primary bg-opacity-10"><i class="fa fa-th"></i></span>
+                                        <div>
+                                            <div class="fw-bold small mb-1">Sizes &amp; Variants</div>
+                                            <p class="text-muted small mb-0">One row per variant with the <strong>same Name</strong>: each row has its own {{ mb_strtolower(\Illuminate\Support\Str::before($availableFields['design'], ' (')) }}, size, colour, barcode, price and stock. The first row becomes the main product. The template's <strong>Sample Variant Product</strong> uses your Variant Setup values.</p>
+                                        </div>
+                                    </div>
+                                </div>
                             </div>
                         </div>
                     </div>
