@@ -302,7 +302,12 @@
 
             window.addEventListener('success', event => {
                 var data = event.detail[0] || event.detail;
-                if (data && data.title && data.message) {
+                if (data && data.message && data.link) {
+                    var link = $('<a class="fw-semibold text-decoration-underline text-white d-inline-block mt-1"></a>')
+                        .attr('href', data.link)
+                        .text((data.linkText || 'Open') + ' →');
+                    toastr.info($('<div></div>').append($('<div></div>').text(data.message), link).html(), data.title || undefined, { timeOut: 8000 });
+                } else if (data && data.title && data.message) {
                     toastr.info(data.message, data.title);
                 } else if (data && data.title) {
                     toastr.info(data.title);

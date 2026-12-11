@@ -7,6 +7,7 @@ use App\Actions\Product\Inventory\ResetStockAction;
 use App\Actions\Product\InventoryProductWiseAction;
 use App\Exports\InventoryExport;
 use App\Exports\InventoryProductWiseExport;
+use App\Http\Controllers\InventoryStockAdjustmentController;
 use App\Jobs\Export\ExportInventoryJob;
 use App\Jobs\Export\ExportInventoryProductWiseJob;
 use App\Models\Configuration;
@@ -15,9 +16,6 @@ use App\Support\TenantCache;
 use Exception;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\Cache;
-use Illuminate\Support\Facades\Route;
-use Illuminate\Support\Str;
 use Livewire\Component;
 use Livewire\WithPagination;
 use Maatwebsite\Excel\Facades\Excel;
@@ -231,6 +229,12 @@ class Table extends Component
         $this->selected = [];
     }
 
+    public function clearSelection(): void
+    {
+        $this->selected = [];
+        $this->selectAll = false;
+    }
+
     public function openResetStockModal()
     {
         $this->resetReason = '';
@@ -292,17 +296,20 @@ class Table extends Component
             return;
         }
 
-        $this->dispatch('success', ['message' => "{$addedCount} selected inventory item(s) added to the barcode cart."]);
+        $this->clearSelection();
+        $this->dispatch('success', [
+            'message' => "{$addedCount} item(s) added to the barcode cart.",
+            'link' => route('inventory::barcode::cart::index'),
+            'linkText' => 'Open barcode cart',
+        ]);
     }
 
+    /**
+     * Collects the selected rows into the session-held stock adjustment list,
+     * so items can be gathered across searches and pages before adjusting.
+     */
     public function addSelectedToStockAdjustment()
     {
-        if (empty($this->selected)) {
-            $this->dispatch('error', ['message' => 'Please select at least one inventory item.']);
-
-            return;
-        }
-
         $selectedIds = collect($this->selected)
             ->map(fn ($id) => (int) $id)
             ->filter(fn (int $id) => $id > 0)
@@ -310,32 +317,35 @@ class Table extends Component
             ->values();
 
         if ($selectedIds->isEmpty()) {
-            $this->dispatch('error', ['message' => 'Please select at least one valid inventory item.']);
+            $this->dispatch('error', ['message' => 'Please select at least one inventory item.']);
 
             return;
         }
 
-        if (! Route::has('inventory::stock-adjustment')) {
-            $this->dispatch('error', ['message' => 'Stock adjustment route is not available.']);
+        $eligibleIds = Inventory::query()
+            ->whereNull('employee_id')
+            ->whereIn('id', $selectedIds)
+            ->pluck('id')
+            ->map(fn ($id) => (int) $id);
+
+        if ($eligibleIds->isEmpty()) {
+            $this->dispatch('error', ['message' => 'No selected inventory items can be adjusted.']);
 
             return;
         }
 
-        $cacheToken = (string) Str::uuid();
-        $cacheKey = $this->getStockAdjustmentSelectionCacheKey($cacheToken);
+        $existingIds = collect(session(InventoryStockAdjustmentController::SESSION_KEY, []))->map(fn ($id) => (int) $id);
+        $newIds = $eligibleIds->diff($existingIds);
+        $listIds = $existingIds->merge($newIds)->unique()->values()->all();
 
-        Cache::put($cacheKey, $selectedIds->all(), now()->addMinutes(10));
+        session([InventoryStockAdjustmentController::SESSION_KEY => $listIds]);
 
-        $this->redirect(route('inventory::stock-adjustment', [
-            'selection_token' => $cacheToken,
-        ]));
-    }
-
-    protected function getStockAdjustmentSelectionCacheKey(string $token): string
-    {
-        $userId = Auth::id() ?? 'guest';
-
-        return "stock-adjustment-selection:{$userId}:{$token}";
+        $this->clearSelection();
+        $this->dispatch('success', [
+            'message' => "{$newIds->count()} item(s) added to stock adjustment (".count($listIds).' in list).',
+            'link' => route('inventory::stock-adjustment'),
+            'linkText' => 'Open stock adjustment',
+        ]);
     }
 
     /**

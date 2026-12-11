@@ -12,7 +12,26 @@
             width: 250px;
         }
 
+        .inventory-bulk-bar {
+            position: fixed;
+            bottom: 1.5rem;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 1060;
+            max-width: calc(100vw - 2rem);
+        }
+
         @media (max-width: 767.98px) {
+            .inventory-bulk-bar {
+                left: 1rem;
+                right: 1rem;
+                transform: none;
+            }
+
+            .inventory-bulk-bar > div {
+                justify-content: center;
+            }
+
             .inventory-table-component {
                 min-width: 0;
                 max-width: 100%;
@@ -75,6 +94,32 @@
             }
         }
     </style>
+    @if (count($selected))
+        <div class="inventory-bulk-bar" role="toolbar" aria-label="Bulk actions for selected inventory items">
+            <div class="d-flex align-items-center gap-2 bg-dark text-white rounded-pill shadow-lg px-3 py-2">
+                <span class="badge bg-primary rounded-pill">{{ count($selected) }}</span>
+                <span class="small fw-semibold text-nowrap me-1 d-none d-sm-inline">selected</span>
+                <span class="vr opacity-25"></span>
+                @can('inventory.barcode cart')
+                    <button type="button" class="btn btn-sm btn-light rounded-pill d-flex align-items-center text-nowrap" wire:click="addSelectedToBarcodeCart"
+                        wire:loading.attr="disabled" title="Add selected items to barcode cart">
+                        <i class="fa fa-barcode me-1"></i>
+                        <span class="d-none d-sm-inline">Add to&nbsp;</span>Barcode Cart
+                    </button>
+                @endcan
+                @can('inventory.stock adjustment')
+                    <button type="button" class="btn btn-sm btn-light rounded-pill d-flex align-items-center text-nowrap" wire:click="addSelectedToStockAdjustment"
+                        wire:loading.attr="disabled" title="Add selected items to stock adjustment">
+                        <i class="fa fa-sliders me-1"></i>
+                        <span class="d-none d-sm-inline">Add to&nbsp;</span>Stock Adjustment
+                    </button>
+                @endcan
+                <button type="button" class="btn btn-sm btn-link text-white-50 p-1 ms-1" title="Clear selection" aria-label="Clear selection" wire:click="clearSelection()">
+                    <i class="fa fa-times"></i>
+                </button>
+            </div>
+        </div>
+    @endif
     <div class="card-header bg-white p-2">
         <!-- Header Section -->
         <div class="inventory-toolbar d-flex justify-content-between align-items-center mb-2 flex-wrap gap-2">
@@ -95,28 +140,6 @@
                             <i class="demo-pli-download-from-cloud me-md-1 fs-5"></i>
                             <span class="d-none d-md-inline">Import</span>
                         </a>
-                    @endcan
-                </div>
-                <div class="btn-group inventory-action-group">
-                    @can('inventory.barcode cart')
-                        <button class="btn btn-sm btn-outline-dark" type="button" wire:click="addSelectedToBarcodeCart"
-                            title="Add selected items to barcode cart">
-                            <i class="demo-pli-add-cart me-1"></i>
-                            <span>Add to Barcode Cart</span>
-                            @if (count($selected))
-                                <span class="badge bg-dark ms-1">{{ count($selected) }}</span>
-                            @endif
-                        </button>
-                    @endcan
-                    @can('inventory.stock adjustment')
-                        <button class="btn btn-sm btn-outline-dark" type="button" wire:click="addSelectedToStockAdjustment"
-                            title="Add selected items to stock adjustment">
-                            <i class="demo-pli-reload-3 me-1"></i>
-                            <span>Add to Stock Adjustment</span>
-                            @if (count($selected))
-                                <span class="badge bg-dark ms-1">{{ count($selected) }}</span>
-                            @endif
-                        </button>
                     @endcan
                 </div>
             </div>

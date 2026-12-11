@@ -19,7 +19,7 @@
 </template>
 
 <script setup>
-import { ref, onMounted } from 'vue'
+import { ref, onMounted, watch } from 'vue'
 import { useToast } from 'vue-toastification'
 import axios from 'axios'
 import ProductSearchBar from '../../ProductSearchBar.vue'
@@ -43,6 +43,7 @@ const selectedItems = ref([])
 const loading = ref(false)
 const loadingText = ref(LOADING_TEXTS.DEFAULT)
 const branchId = ref(null)
+const listLoaded = ref(false)
 
 // Initialize branch ID
 onMounted(() => {
@@ -51,6 +52,23 @@ onMounted(() => {
 
     loadSelectedInventoryItemsFromSession()
 })
+
+// Keep the session-held list (filled from the inventory page) in step with this page
+const syncListToSession = async (inventoryIds) => {
+    try {
+        await axios.post('/inventory/stock-adjustment/items', { inventory_ids: inventoryIds })
+    } catch (error) {
+        console.error('Error syncing stock adjustment list:', error)
+    }
+}
+
+watch(
+    () => selectedItems.value.map(item => item.inventory_id).join(','),
+    () => {
+        if (!listLoaded.value) return
+        syncListToSession(selectedItems.value.map(item => item.inventory_id))
+    }
+)
 
 // Helper: Get item identifier
 const getItemId = (item) => item.inventory_id
@@ -197,6 +215,7 @@ const loadSelectedInventoryItemsFromSession = async () => {
     const selectedInventoryIds = getSelectedInventoryIdsFromMeta()
 
     if (selectedInventoryIds.length === 0) {
+        listLoaded.value = true
         return
     }
 
@@ -231,9 +250,9 @@ const loadSelectedInventoryItemsFromSession = async () => {
         })
 
         if (addedCount > 0) {
-            toast.success(`${addedCount} selected inventory item(s) added to stock adjustment.`)
+            toast.success(`${addedCount} item(s) loaded from your stock adjustment list.`)
         } else {
-            toast.warning('No selected inventory items were available for stock adjustment.')
+            toast.warning('No items in your stock adjustment list are available in this branch.')
         }
     } catch (error) {
         console.error('Error loading selected inventory items:', error)
@@ -241,6 +260,7 @@ const loadSelectedInventoryItemsFromSession = async () => {
     } finally {
         loading.value = false
         loadingText.value = LOADING_TEXTS.DEFAULT
+        listLoaded.value = true
     }
 }
 
