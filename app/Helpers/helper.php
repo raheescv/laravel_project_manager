@@ -758,6 +758,7 @@ if (! function_exists('appointmentStatuses')) {
     {
         return [
             'pending' => 'Pending',
+            'confirmed' => 'Confirmed',
             'completed' => 'Completed',
             'cancelled' => 'Cancelled',
             'no response' => 'No Response',

@@ -46,7 +46,7 @@ class Page extends Component
             'employee_id' => null,
         ];
         if ($table_id) {
-            $appointment = Appointment::with(['items', 'account:id,name', 'items.service:id,name', 'items.employee:id,name'])->find($table_id);
+            $appointment = Appointment::visibleTo(Auth::user())->with(['items', 'account:id,name', 'items.service:id,name', 'items.employee:id,name'])->findOrFail($table_id);
             $this->appointments = $appointment->toArray();
             $this->appointments['account_name'] = $appointment->account?->name;
             $this->appointments['start_time'] = date('Y-m-d H:i', strtotime($appointment->start_time));

@@ -1,0 +1,434 @@
+<template>
+    <div class="sax-overlay center" @click.self="$emit('close')">
+        <div class="sax-sheet" role="dialog" :aria-label="isNew ? 'New booking' : 'Add services'">
+            <header class="sax-bk-h">
+                <span class="sax-ic"><i class="fa" :class="isNew ? 'fa-calendar' : 'fa-plus'"></i></span>
+                <div class="sax-bk-title">
+                    <small>{{ isNew ? 'New booking' : 'Add services' }}</small>
+                    <h3>{{ title }}</h3>
+                </div>
+                <button type="button" class="sax-ibtn" title="Close" @click="$emit('close')"><i class="fa fa-times"></i></button>
+            </header>
+
+            <div class="sax-bk-body">
+                <section class="sax-bk-cat">
+                    <template v-if="isNew">
+                        <div class="sax-step"><span>1</span>Client</div>
+                        <div v-if="client" class="sax-cl-sel">
+                            <span class="sax-av" :style="{ '--c': 'var(--acc)' }">{{ initials(client.name) }}</span>
+                            <div>
+                                <b>{{ client.name }}</b>
+                                <small v-if="client.mobile">{{ client.mobile }}</small>
+                            </div>
+                            <button type="button" class="sax-link" @click="client = null">Change</button>
+                        </div>
+                        <template v-else>
+                            <label class="sax-inp">
+                                <i class="fa fa-search"></i>
+                                <input ref="clientInput" v-model="clientQuery" type="search" placeholder="Search client by name or phone" autocomplete="off" />
+                                <i v-if="searching" class="fa fa-refresh fa-spin"></i>
+                            </label>
+                            <div class="sax-cl-list">
+                                <button v-for="row in clientResults" :key="row.id" type="button" class="sax-clc" @click="client = row">
+                                    <span class="sax-av muted">{{ initials(row.name) }}</span>
+                                    <span class="x"><b>{{ row.name }}</b><small>{{ row.mobile || 'No phone' }}</small></span>
+                                </button>
+                                <button v-if="canCreateClient" type="button" class="sax-clc new" @click="newClient"><i class="fa fa-user-plus"></i>New client</button>
+                            </div>
+                            <div v-if="!searching && clientQuery && !clientResults.length" class="sax-hint">No client matches “{{ clientQuery }}”.</div>
+                        </template>
+                    </template>
+
+                    <div class="sax-step" :class="{ gap: isNew }">
+                        <span>{{ isNew ? 2 : 1 }}</span>Services
+                        <em>{{ viewer.staff ? 'Tap to add' : 'Tap to add, tap again to remove' }}</em>
+                    </div>
+                    <div class="sax-tabs">
+                        <button v-for="category in categories" :key="category.name" type="button" class="sax-tab" :class="{ on: activeCategory === category.name }" @click="activeCategory = category.name">
+                            {{ category.label }}<b>{{ category.count }}</b>
+                        </button>
+                    </div>
+                    <label class="sax-inp">
+                        <i class="fa fa-search"></i>
+                        <input v-model="serviceQuery" type="search" placeholder="Search services" autocomplete="off" />
+                    </label>
+                    <div v-if="loadingServices" class="sax-svc-grid">
+                        <div v-for="n in 6" :key="n" class="sax-skel tall"></div>
+                    </div>
+                    <div v-else class="sax-svc-grid">
+                        <button v-for="service in filteredServices" :key="service.id" type="button" class="sax-svc" :class="{ on: chosen.has(service.id) }" @click="toggleService(service)">
+                            <span class="si"><i class="fa fa-scissors"></i></span>
+                            <b>{{ service.name }}</b>
+                            <span class="meta">
+                                <span><i class="fa fa-clock-o"></i> {{ service.minutes }} min</span>
+                                <strong v-if="service.price !== null">{{ formatMoney(service.price) }}</strong>
+                            </span>
+                            <span class="plus"><i class="fa" :class="chosen.has(service.id) ? 'fa-check' : 'fa-plus'"></i></span>
+                        </button>
+                        <div v-if="!filteredServices.length" class="sax-empty slim">
+                            <i class="fa fa-search"></i>
+                            <span>{{ services.length ? 'No services match your search.' : 'No services yet. Add products of type “Service” first.' }}</span>
+                        </div>
+                    </div>
+                </section>
+
+                <aside class="sax-bk-sum">
+                    <div class="sax-step">
+                        <span>{{ isNew ? 3 : 2 }}</span>{{ viewer.staff ? 'Added services' : 'Staff for each service' }}<em v-if="lines.length">{{ lines.length }} added</em>
+                    </div>
+                    <div v-if="viewer.staff" class="sax-privacy block"><i class="fa fa-lock"></i>Services you add are assigned to you</div>
+                    <div v-if="!lines.length" class="sax-empty slim dashed">
+                        <i class="fa fa-plus-circle"></i>
+                        <span>Tap a service to add it.<template v-if="!viewer.staff"> Each one can go to a different staff member.</template></span>
+                    </div>
+                    <div v-else class="sax-lines">
+                        <div v-for="(line, index) in lines" :key="line.service_id" class="sax-ln" :class="{ bad: lineProblems[index] }">
+                            <div class="ln-h">
+                                <span class="si"><i class="fa fa-scissors"></i></span>
+                                <span class="x"><b>{{ line.name }}</b><small>{{ line.minutes }} min</small></span>
+                                <span v-if="line.price !== null" class="sp">{{ formatMoney(line.price) }}</span>
+                                <button type="button" class="sax-xbtn" title="Remove" @click="lines.splice(index, 1)"><i class="fa fa-times"></i></button>
+                            </div>
+                            <div class="ln-staff">
+                                <template v-if="viewer.staff">
+                                    <span class="sax-stc on lock" :style="{ '--c': staffColour(viewer.id) }"><span class="sax-av" :style="{ '--c': staffColour(viewer.id) }">{{ initials(viewer.name) }}</span>You <i class="fa fa-lock"></i></span>
+                                </template>
+                                <template v-else>
+                                    <button
+                                        v-for="member in staff"
+                                        :key="member.id"
+                                        type="button"
+                                        class="sax-stc"
+                                        :class="{ on: line.employee_id === member.id }"
+                                        :style="{ '--c': staffColour(member.id) }"
+                                        :title="busyFor(member.id, clashWindow.from, clashWindow.to) ? `${member.name} is busy then` : member.name"
+                                        @click="line.employee_id = member.id"
+                                    >
+                                        <span class="sax-av" :style="{ '--c': staffColour(member.id) }">{{ initials(member.name) }}</span>{{ member.name.split(' ')[0] }}
+                                        <span v-if="busyFor(member.id, clashWindow.from, clashWindow.to)" class="bz"></span>
+                                    </button>
+                                </template>
+                            </div>
+                            <div v-if="lineProblems[index]" class="ln-warn"><i class="fa fa-exclamation-triangle"></i>{{ lineProblems[index] }}</div>
+                        </div>
+                    </div>
+
+                    <template v-if="isNew">
+                        <div class="sax-step gap"><span>4</span>Day &amp; start time</div>
+                        <div class="sax-days">
+                            <button v-for="day in dayChoices" :key="day" type="button" class="sax-day" :class="{ on: day === bookingDate }" @click="bookingDate = day">
+                                <small>{{ day === today ? 'Today' : dayLabel(day, { weekday: 'short' }) }}</small>
+                                <b>{{ Number(day.slice(8, 10)) }}</b>
+                            </button>
+                            <label class="sax-day pick" title="Another date">
+                                <small>Other</small><b><i class="fa fa-calendar"></i></b>
+                                <input type="date" :min="today" :value="bookingDate" @change="bookingDate = $event.target.value || bookingDate" />
+                            </label>
+                        </div>
+                        <div class="sax-slots">
+                            <button
+                                v-for="slot in slots"
+                                :key="slot.time"
+                                type="button"
+                                class="sax-slot"
+                                :class="[slot.state, { on: slot.time === startTime }]"
+                                :disabled="!!slot.state"
+                                :title="slotTitle(slot.state)"
+                                @click="pickStart(slot.time)"
+                            >
+                                {{ slot.time }}
+                            </button>
+                        </div>
+                        <div class="sax-step gap"><span>5</span>Status &amp; notes</div>
+                        <div class="sax-bseg">
+                            <button type="button" class="bk" :class="{ on: status === 'pending' }" @click="status = 'pending'"><span class="d"></span>Booked</button>
+                            <button type="button" class="cf" :class="{ on: status === 'confirmed' }" @click="status = 'confirmed'"><span class="d"></span>Confirmed</button>
+                        </div>
+                        <textarea v-model="notes" class="sax-notes" rows="2" maxlength="1000" placeholder="Notes for the team (optional)"></textarea>
+                    </template>
+                    <template v-else>
+                        <div class="sax-step gap"><span>3</span>Timing</div>
+                        <div class="sax-fixed">
+                            <i class="fa fa-clock-o"></i>
+                            <div>
+                                Starts right after the current services at <b>{{ hm(slotWindow.from) }}</b><template v-if="lines.length">, the appointment now ends at <b>{{ hm(slotWindow.to % 1440) }}</b></template>.
+                            </div>
+                        </div>
+                    </template>
+                </aside>
+            </div>
+
+            <footer class="sax-bk-f">
+                <div class="tot">
+                    <b>{{ viewer.staff ? span(totalMinutes || 0) : formatMoney(totalPrice) }}</b>
+                    <small>{{ lines.length }} {{ lines.length === 1 ? 'service' : 'services' }} · {{ span(totalMinutes || 0) }}<template v-if="lines.length"> · {{ hm(slotWindow.from) }} – {{ hm(slotWindow.to % 1440) }}</template></small>
+                </div>
+                <span v-if="hint" class="sax-bk-hint"><i class="fa fa-info-circle"></i>{{ hint }}</span>
+                <button type="button" class="sax-pbtn" :disabled="!ready || saving" @click="save">
+                    <i class="fa" :class="saving ? 'fa-refresh fa-spin' : 'fa-check'"></i><span>{{ isNew ? 'Save booking' : 'Add to appointment' }}</span>
+                </button>
+            </footer>
+        </div>
+    </div>
+</template>
+
+<script setup>
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { useToast } from 'vue-toastification'
+import { calendarApi, errorMessage, formatMoney } from './api.js'
+import { addDays, appointmentDate, dayLabel, hm, initials, lengthOf, minutesOf, RELEASED, span, staffColour } from './calendar.js'
+
+const props = defineProps({
+    mode: { type: String, required: true },
+    appointment: { type: Object, default: null },
+    staff: { type: Array, required: true },
+    initialDate: { type: String, required: true },
+    today: { type: String, required: true },
+    viewer: { type: Object, required: true },
+})
+const emit = defineEmits(['close', 'saved'])
+
+const toast = useToast()
+const isNew = computed(() => props.mode === 'new')
+const canCreateClient = !!document.getElementById('CustomerModal') && !!window.Livewire
+
+const services = ref([])
+const loadingServices = ref(true)
+const activeCategory = ref('')
+const serviceQuery = ref('')
+
+const client = ref(props.appointment ? { ...props.appointment.customer } : null)
+const clientQuery = ref('')
+const clientResults = ref([])
+const clientInput = ref(null)
+const searching = ref(false)
+
+const lines = ref([])
+const bookingDate = ref(isNew.value ? (props.initialDate < props.today ? props.today : props.initialDate) : appointmentDate(props.appointment))
+const startTime = ref('')
+const autoStart = ref(true)
+const status = ref('pending')
+const notes = ref('')
+const dayAppointments = ref([])
+const saving = ref(false)
+
+const title = computed(() => {
+    if (!isNew.value) {
+        const a = props.appointment
+        return `${a.customer.name || 'Walk-in'} · ${a.start.slice(11, 16)} – ${hm((minutesOf(a.start) + lengthOf(a)) % 1440)}`
+    }
+    return client.value ? client.value.name : 'Who is it for, and what are they having?'
+})
+
+const categories = computed(() => {
+    const counts = new Map()
+    services.value.forEach((service) => counts.set(service.category || 'Other', (counts.get(service.category || 'Other') ?? 0) + 1))
+    const list = [...counts.entries()].sort((a, b) => a[0].localeCompare(b[0])).map(([name, count]) => ({ name, label: name, count }))
+    return [{ name: '', label: 'All', count: services.value.length }, ...(list.length > 1 ? list : [])]
+})
+
+const filteredServices = computed(() => {
+    const query = serviceQuery.value.trim().toLowerCase()
+    return services.value.filter(
+        (service) => (!activeCategory.value || (service.category || 'Other') === activeCategory.value) && (!query || service.name.toLowerCase().includes(query))
+    )
+})
+
+const chosen = computed(() => new Set(lines.value.map((line) => line.service_id)))
+const totalMinutes = computed(() => lines.value.reduce((sum, line) => sum + line.minutes, 0))
+const totalPrice = computed(() => lines.value.reduce((sum, line) => sum + (line.price ?? 0), 0))
+
+/** The minutes the services occupy: from the chosen start, or added after the appointment's end. */
+const slotWindow = computed(() => {
+    if (!isNew.value) {
+        const end = minutesOf(props.appointment.start) + lengthOf(props.appointment)
+        return { from: end, to: end + totalMinutes.value }
+    }
+    const from = startTime.value ? minutesOf(startTime.value) : 0
+    return { from, to: from + totalMinutes.value }
+})
+
+/** Staff must be free for this: a new booking's minutes, or the whole stretched appointment (as the server checks). */
+const clashWindow = computed(() =>
+    isNew.value ? slotWindow.value : { from: minutesOf(props.appointment.start), to: slotWindow.value.to }
+)
+
+/** Another booking that keeps this staff member busy inside the minutes, or null. */
+function busyFor(employeeId, from, to) {
+    if (to <= from) return null
+    return (
+        dayAppointments.value.find((a) => {
+            if (RELEASED.includes(a.status) || a.id === props.appointment?.id) return false
+            if (!a.items.some((item) => item.employee_id === employeeId)) return false
+            const start = minutesOf(a.start)
+            return start < to && start + lengthOf(a) > from
+        }) ?? null
+    )
+}
+
+const lineProblems = computed(() =>
+    lines.value.map((line) => {
+        if (!isNew.value && props.appointment.items.some((item) => item.service_id === line.service_id && item.employee_id === line.employee_id)) {
+            return 'This staff member already has this service in the appointment.'
+        }
+        const clash = busyFor(line.employee_id, clashWindow.value.from, clashWindow.value.to)
+        if (!clash) return ''
+        const who = props.staff.find((member) => member.id === line.employee_id)?.name.split(' ')[0] ?? 'They'
+        return `${who} is busy ${clash.start.slice(11, 16)} – ${hm((minutesOf(clash.start) + lengthOf(clash)) % 1440)} with ${clash.customer.name || 'another client'}`
+    })
+)
+
+const nowMinutes = () => {
+    const now = new Date()
+    return now.getHours() * 60 + now.getMinutes()
+}
+
+const slots = computed(() => {
+    const list = []
+    for (let t = 8 * 60; t <= 21 * 60 + 30; t += 30) {
+        let state = ''
+        if (bookingDate.value === props.today && t < nowMinutes()) state = 'past'
+        else if (t + totalMinutes.value > 24 * 60) state = 'late'
+        else if (lines.value.some((line) => busyFor(line.employee_id, t, t + totalMinutes.value))) state = 'busy'
+        list.push({ time: hm(t), state })
+    }
+    return list
+})
+
+const dayChoices = computed(() => Array.from({ length: 14 }, (_, i) => addDays(props.today, i)))
+
+const hint = computed(() => {
+    if (isNew.value && !client.value) return 'Pick a client'
+    if (!lines.value.length) return 'Add at least one service'
+    if (isNew.value && !startTime.value) return 'Pick a start time'
+    if (lineProblems.value.some(Boolean)) return 'Resolve the clash'
+    return ''
+})
+const ready = computed(() => !hint.value)
+
+const slotTitle = (state) => ({ past: 'Already passed', late: 'Runs past midnight', busy: 'Staff busy then' })[state] ?? ''
+
+function pickStart(time) {
+    startTime.value = time
+    autoStart.value = false
+}
+
+/** Until the user picks a time, move the start to the first slot that works for the chosen staff. */
+function settleStart() {
+    if (!isNew.value || !autoStart.value) return
+    const current = slots.value.find((slot) => slot.time === startTime.value)
+    if (current && !current.state) return
+    const free = slots.value.find((slot) => !slot.state)
+    if (free) startTime.value = free.time
+}
+
+function defaultEmployee() {
+    if (props.viewer.staff) return props.viewer.id
+    const previous = lines.value.at(-1)?.employee_id ?? props.appointment?.items[0]?.employee_id ?? null
+    const from = clashWindow.value.from
+    const to = clashWindow.value.to + 30
+    if (previous && !busyFor(previous, from, to)) return previous
+    return (props.staff.find((member) => !busyFor(member.id, from, to)) ?? props.staff[0])?.id ?? props.viewer.id
+}
+
+function toggleService(service) {
+    const index = lines.value.findIndex((line) => line.service_id === service.id)
+    if (index !== -1) {
+        lines.value.splice(index, 1)
+        return
+    }
+    lines.value.push({ service_id: service.id, name: service.name, minutes: service.minutes, price: service.price, employee_id: defaultEmployee() })
+}
+
+let clientTimer = null
+let clientAbort = null
+function searchClients() {
+    clearTimeout(clientTimer)
+    clientTimer = setTimeout(async () => {
+        clientAbort?.abort()
+        clientAbort = new AbortController()
+        searching.value = true
+        try {
+            clientResults.value = (await calendarApi.customers(clientQuery.value.trim(), clientAbort.signal)).slice(0, 6)
+        } catch (error) {
+            if (error?.name !== 'CanceledError') clientResults.value = []
+        } finally {
+            searching.value = false
+        }
+    }, 250)
+}
+
+function newClient() {
+    const query = clientQuery.value.trim()
+    const params = /^[+\d\s-]{5,}$/.test(query) ? { mobile: query } : query ? { name: query } : {}
+    window.Livewire.dispatch('Customer-Page-Create-Component', params)
+}
+
+function onClientCreated(event) {
+    const data = Array.isArray(event.detail) ? event.detail[0] : event.detail
+    if (data?.id) client.value = { id: data.id, name: data.name, mobile: data.mobile ?? null }
+}
+
+async function loadDay() {
+    try {
+        const data = await calendarApi.data(bookingDate.value, bookingDate.value)
+        dayAppointments.value = data.appointments
+        settleStart()
+    } catch {
+        dayAppointments.value = []
+    }
+}
+
+async function save() {
+    if (!ready.value || saving.value) return
+    saving.value = true
+    const items = lines.value.map((line) => ({ service_id: line.service_id, employee_id: line.employee_id }))
+    try {
+        const response = isNew.value
+            ? await calendarApi.book({ account_id: client.value.id, date: bookingDate.value, start_time: startTime.value, status: status.value, notes: notes.value || null, items })
+            : await calendarApi.addServices(props.appointment.id, items)
+        emit('saved', { appointment: response.data, message: response.message })
+    } catch (error) {
+        toast.error(errorMessage(error, 'Could not save. Please try again.'))
+        loadDay()
+    } finally {
+        saving.value = false
+    }
+}
+
+const onKey = (event) => event.key === 'Escape' && !document.querySelector('.modal.show') && emit('close')
+
+watch(clientQuery, searchClients)
+watch(bookingDate, loadDay)
+watch(
+    () => lines.value.map((line) => `${line.service_id}:${line.employee_id}`).join(','),
+    () => settleStart()
+)
+
+onMounted(async () => {
+    document.addEventListener('keydown', onKey)
+    window.addEventListener('AddToCustomerSelectBox', onClientCreated)
+    if (isNew.value) {
+        const now = nowMinutes()
+        startTime.value = bookingDate.value === props.today ? hm(Math.min(21 * 60 + 30, Math.max(8 * 60, Math.ceil((now + 1) / 30) * 30))) : '10:00'
+        searchClients()
+        nextTick(() => clientInput.value?.focus())
+    }
+    loadDay()
+    try {
+        services.value = await calendarApi.services()
+    } catch (error) {
+        toast.error(errorMessage(error, 'Could not load the services.'))
+    } finally {
+        loadingServices.value = false
+    }
+})
+
+onBeforeUnmount(() => {
+    document.removeEventListener('keydown', onKey)
+    window.removeEventListener('AddToCustomerSelectBox', onClientCreated)
+    clearTimeout(clientTimer)
+    clientAbort?.abort()
+})
+
+</script>

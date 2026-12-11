@@ -6,6 +6,7 @@ use App\Actions\Product\UpdateAction;
 use App\Actions\Product\Variant\CreateVariantsAction;
 use App\Models\Product;
 use App\Support\ProductColours;
+use App\Support\VariantSetup;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -101,6 +102,15 @@ class Variants extends Component
 
     public string $baseSize = '';
 
+    /** A family with no variants yet that takes its layer names and values from Settings → Variant Setup. */
+    public bool $fromSetup = false;
+
+    /** @var array<int, string> the setup's designs, offered as chips when the original is asked for its own */
+    public array $setupDesigns = [];
+
+    /** @var array<int, string> the setup's sizes, offered as chips when the original is asked for its own */
+    public array $setupSizes = [];
+
     /** @var array{cost: string, mrp: string, opening_stock: string} */
     public array $bulk = ['cost' => '', 'mrp' => '', 'opening_stock' => ''];
 
@@ -111,8 +121,9 @@ class Variants extends Component
     {
         $this->product_id = $product_id;
         $this->load();
-        // A family that already has variants opens on its grid; a new one starts by naming its layers.
-        $this->step = count($this->existing) > 1 ? 2 : 1;
+        // A family that already has variants opens on its grid, and so does a new one the
+        // variant setup has filled in; any other new one starts by naming its layers.
+        $this->step = count($this->existing) > 1 || $this->setupHasValues() ? 2 : 1;
     }
 
     public function load(): void
@@ -134,6 +145,14 @@ class Variants extends Component
             'design' => trim((string) $head->variant_value),
         ];
         $family = $this->family(['id', 'parent_id', 'name', 'variant_value', 'size', 'color', 'barcode', 'barcode_number', 'cost', 'mrp']);
+        $setup = ! $this->isVariant && $family->count() === 1 ? VariantSetup::current() : null;
+        $this->fromSetup = $setup !== null && VariantSetup::isConfigured($setup);
+        $this->setupDesigns = $this->fromSetup ? $setup['designs'] : [];
+        $this->setupSizes = $this->fromSetup ? $setup['sizes'] : [];
+        if ($this->fromSetup) {
+            $this->option = trim((string) $head->variant_option) ?: $setup['option'];
+            $this->sizeOption = trim((string) $head->variant_size_option) ?: $setup['size_option'];
+        }
 
         if ($this->isVariant) {
             $this->siblings = $family->map(fn (Product $member) => [
@@ -187,12 +206,96 @@ class Variants extends Component
                 $this->hex[$colour] = ProductColours::hexFor($colour, $this->hex);
             }
         }
+        if ($this->fromSetup) {
+            $this->applySetup($setup);
+        }
         if ($this->indexOf($this->colours, $this->activeColour) === null) {
             $this->activeColour = $this->colours[0];
         }
         $this->coloursOn = $this->coloursOn || $this->colours !== [''];
         $this->twoLayers = $this->twoLayers || ($this->designs !== [''] && $this->sizes !== ['']);
         $this->registerAll();
+    }
+
+    /**
+     * A new family gets the setup's values as unmade rows and columns, and
+     * colours on when the setup says products come in colours.
+     *
+     * @param  array{designs: array<int, string>, sizes: array<int, string>, colours: bool}  $setup
+     */
+    private function applySetup(array $setup): void
+    {
+        foreach ($setup['designs'] as $design) {
+            $this->dropUnusedBlank($this->designs, 'design');
+            $this->remember($this->designs, $design);
+        }
+        foreach ($setup['sizes'] as $size) {
+            $this->dropUnusedBlank($this->sizes, 'size');
+            $this->remember($this->sizes, $size);
+        }
+        $this->coloursOn = $this->coloursOn || $setup['colours'];
+        $this->registerAll();
+    }
+
+    private function setupHasValues(): bool
+    {
+        return $this->fromSetup && ($this->setupDesigns !== [] || $this->setupSizes !== []);
+    }
+
+    /**
+     * Which layers the original is asked for: only the setup's layer when the
+     * setup lists values for just one of them, else both.
+     *
+     * @return array<int, string> 'design' and / or 'size'
+     */
+    public function baseLayers(): array
+    {
+        if ($this->setupDesigns !== [] && $this->setupSizes === []) {
+            return ['design'];
+        }
+        if ($this->setupSizes !== [] && $this->setupDesigns === []) {
+            return ['size'];
+        }
+
+        return ['design', 'size'];
+    }
+
+    /** Tap a setup value for the original; once every asked layer has one, it is saved. */
+    public function pickBase(string $field, string $value): void
+    {
+        if ($field === 'design') {
+            $this->baseDesign = $this->baseDesign === $value ? '' : $value;
+        } elseif ($field === 'size') {
+            $this->baseSize = $this->baseSize === $value ? '' : $value;
+        }
+        $filled = array_filter($this->baseLayers(), fn (string $layer) => trim($layer === 'design' ? $this->baseDesign : $this->baseSize) !== '');
+        if (count($filled) === count($this->baseLayers())) {
+            $this->saveBaseSize();
+        }
+    }
+
+    /**
+     * The layer names as stored on every family member: NULL for the built-in "Design" / "Size".
+     *
+     * @return array{variant_option: ?string, variant_size_option: ?string}
+     */
+    private function layerNames(): array
+    {
+        $stored = fn (string $name, string $default) => Product::normaliseVariantValue($name) === mb_strtolower($default) ? null : $name;
+
+        return [
+            'variant_option' => $stored($this->option, Product::DEFAULT_VARIANT_OPTION),
+            'variant_size_option' => $stored($this->sizeOption, Product::DEFAULT_SIZE_OPTION),
+        ];
+    }
+
+    /** Store the layer names shown (perhaps the setup's) on the members that still carry others. */
+    private function storeLayerNames(): void
+    {
+        $names = $this->layerNames();
+        $this->family()
+            ->reject(fn (Product $member) => $member->variant_option === $names['variant_option'] && $member->variant_size_option === $names['variant_size_option'])
+            ->each(fn (Product $member) => $member->update($names + ['updated_by' => Auth::id()]));
     }
 
     /**
@@ -324,10 +427,13 @@ class Variants extends Component
             'variant_value' => $design === '' ? null : $design,
             'size' => $size === '' ? null : $size,
             'updated_by' => Auth::id(),
-        ]);
+        ] + $this->layerNames());
         $this->baseDesign = '';
         $this->baseSize = '';
         $this->load();
+        if ($this->setupHasValues()) {
+            $this->step = 2;
+        }
         $this->dispatch('success', ['message' => 'Saved. Now add the other '.Str::plural(mb_strtolower($this->option)).', '.Str::plural(mb_strtolower($this->sizeOption)).' and colours.']);
     }
 
@@ -656,6 +762,7 @@ class Variants extends Component
                     $this->updateMadeVariant($key);
                 }
                 if ($rows) {
+                    $this->storeLayerNames();
                     $response = (new CreateVariantsAction())->execute($this->head['id'], $rows, (int) Auth::id());
                     if (! $response['success']) {
                         throw new \Exception($response['message']);
@@ -781,8 +888,9 @@ class Variants extends Component
             'sizeLower' => mb_strtolower($this->sizeOption),
             'sizePlural' => Str::plural(mb_strtolower($this->sizeOption)),
             'sizeChoices' => Product::SUGGESTED_SIZE_OPTIONS,
-            'designExample' => ['Flavour' => 'Mango', 'Base' => 'Red Bull', 'Model' => 'Pro', 'Style' => 'Slim'][$this->option] ?? 'Floral',
-            'sizeExample' => ['Flavour' => 'Mango', 'Weight' => '250g', 'Volume' => '500ml', 'Pack' => '6 pack'][$this->sizeOption] ?? 'M',
+            'designExample' => $this->setupDesigns[0] ?? ['Flavour' => 'Mango', 'Base' => 'Red Bull', 'Model' => 'Pro', 'Style' => 'Slim'][$this->option] ?? 'Floral',
+            'sizeExample' => $this->setupSizes[0] ?? ['Flavour' => 'Mango', 'Weight' => '250g', 'Volume' => '500ml', 'Pack' => '6 pack'][$this->sizeOption] ?? 'M',
+            'baseLayers' => $this->baseLayers(),
             'groupField' => $this->groupField(),
             'canMoveSizes' => $this->twoLayers && $this->designs === [''] && $this->sizes !== [''] && $this->existing,
         ]);

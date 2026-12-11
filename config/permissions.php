@@ -57,7 +57,9 @@ return [
     'ticket' => ['create', 'view', 'edit', 'delete', 'comment', 'import', 'manage board'],
     'day session' => ['create', 'view', 'list', 'print', 'moq sync'],
     'category' => ['create', 'view', 'edit', 'delete', 'import', 'export'],
-    'appointment' => ['create', 'view', 'edit', 'delete', 'export', 'checkout', 'dashboard'],
+    // Without 'view all' a non-admin employee sees only the appointments they
+    // work on, with the customer's contact details hidden.
+    'appointment' => ['create', 'view', 'view all', 'edit', 'delete', 'export', 'checkout', 'dashboard'],
     'sale' => [
         'create',
         'view',

@@ -23,6 +23,7 @@ export default defineConfig({
                 'resources/js/coupon.js',
                 'resources/js/project-contract.js',
                 'resources/js/kitchen-production.js',
+                'resources/js/appointment-calendar.js',
                 'resources/js/login-page.js'
             ],
             refresh: true,

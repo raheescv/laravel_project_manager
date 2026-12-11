@@ -4,6 +4,7 @@ use App\Livewire\Product\Page;
 use App\Livewire\Product\Variants;
 use App\Models\Product;
 use App\Support\ProductColours;
+use App\Support\VariantSetup;
 use Illuminate\Support\Facades\Queue;
 use Livewire\Livewire;
 use Spatie\Permission\Models\Permission;
@@ -529,4 +530,51 @@ it('gives a service its own variants: price only, no cost, barcode or stock', fu
     Livewire::test(\App\Livewire\Service\Table::class)
         ->assertSee('Face Mask - Floral')
         ->assertSee('Face Mask - Gold');
+});
+
+it('starts a new family from the variant setup in settings', function (): void {
+    VariantSetup::save(['option' => 'Flavour', 'designs' => [], 'size_option' => 'Size', 'sizes' => ['S', 'M', 'L'], 'colours' => false]);
+    $this->shoe->update(['name' => 'Mini Cupcakes', 'size' => null, 'color' => null]);
+
+    $tab = Livewire::test(Variants::class, ['product_id' => $this->shoe->id])
+        ->assertSee('Which size is Mini Cupcakes?')
+        ->assertDontSee('Which flavour and size')
+        ->call('pickBase', 'size', 'M')
+        ->assertDispatched('success')
+        ->assertSet('step', 2)
+        ->assertSet('sizes', ['M', 'S', 'L'])
+        ->assertSet('option', 'Flavour');
+
+    $tab->call('toggle', $tab->instance()->cellKey('S', ''))
+        ->call('save')
+        ->assertDispatched('success');
+
+    expect($this->shoe->fresh()->size)->toBe('M')
+        ->and($this->shoe->fresh()->variant_option)->toBe('Flavour')
+        ->and(Product::where('parent_id', $this->shoe->id)->sole()->only(['size', 'variant_option']))->toBe(['size' => 'S', 'variant_option' => 'Flavour']);
+});
+
+it('asks for both layers of a two-layer setup and leaves families with variants alone', function (): void {
+    VariantSetup::save(['option' => 'Design', 'designs' => ['Floral', 'Plain'], 'size_option' => 'Size', 'sizes' => ['S', 'M'], 'colours' => true]);
+    $this->shoe->update(['name' => 'Summer Dress', 'size' => null, 'color' => null]);
+
+    Livewire::test(Variants::class, ['product_id' => $this->shoe->id])
+        ->assertSee('Which design and size is Summer Dress?')
+        ->call('pickBase', 'design', 'Floral')
+        ->assertSet('baseDesign', 'Floral')
+        ->assertNotDispatched('success')
+        ->call('pickBase', 'size', 'S')
+        ->assertDispatched('success')
+        ->assertSet('designs', ['Floral', 'Plain'])
+        ->assertSet('sizes', ['S', 'M'])
+        ->assertSet('coloursOn', true)
+        ->assertSet('twoLayers', true);
+
+    $other = Product::factory()->create(array_merge($this->shoe->fresh()->only(Product::VARIANT_SHARED_FIELDS), ['name' => 'Old Shoe', 'size' => '41', 'variant_value' => null, 'color' => null]));
+    Product::factory()->variantOf($other, '42')->create();
+
+    Livewire::test(Variants::class, ['product_id' => $other->id])
+        ->assertSet('fromSetup', false)
+        ->assertSet('sizes', ['41', '42'])
+        ->assertSet('designs', ['']);
 });

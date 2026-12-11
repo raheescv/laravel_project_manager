@@ -181,7 +181,7 @@
                 </div>
 
                 <div class="header-actions">
-                    @if (isset($appointments['id']) && $appointments['status'] == 'pending')
+                    @if (isset($appointments['id']) && in_array($appointments['status'], ['pending', 'confirmed']))
                         <button type="button" class="edit-btn" wire:click="toggleEditMode">
                             @if (!$editMode)
                                 <i class="demo-psi-pen-5 fs-6"></i>

@@ -125,14 +125,15 @@ class Table extends Component
             ->join('accounts', 'accounts.id', '=', 'appointments.account_id')
             ->join('products', 'products.id', '=', 'appointment_items.service_id')
             ->join('users', 'users.id', '=', 'appointment_items.employee_id')
-            ->join('users as creator', 'creator.id', '=', 'appointment_items.created_by');
+            ->join('users as creator', 'creator.id', '=', 'appointment_items.created_by')
+            ->when(Appointment::isStaffScoped(Auth::user()), fn ($query) => $query->where('appointment_items.employee_id', Auth::id()));
     }
 
     protected function getCounts()
     {
         $filter = $this->filter;
         unset($filter['status']);
-        $query = Appointment::filter($filter);
+        $query = Appointment::filter($filter)->visibleTo(Auth::user());
 
         $total = (clone $query)->count();
         $completed = (clone $query)->completed()->count();

@@ -82,6 +82,24 @@ class Appointment extends Model implements AuditableContracts
         return $this->belongsTo(User::class, 'updated_by');
     }
 
+    /**
+     * A non-admin employee without `appointment.view all` sees only the
+     * appointments they work on, and never the customer's contact details.
+     */
+    public static function isStaffScoped(?User $user): bool
+    {
+        return $user !== null && $user->seesOnlyOwnRecords() && $user->cannot('appointment.view all');
+    }
+
+    /** Every appointment, or for a staff-scoped user only those with one of their services. */
+    public function scopeVisibleTo(Builder $query, ?User $user): Builder
+    {
+        return $query->when(
+            self::isStaffScoped($user),
+            fn (Builder $q) => $q->whereHas('items', fn (Builder $items) => $items->where('employee_id', $user->id))
+        );
+    }
+
     public function scopeCompleted($query)
     {
         return $query->where('status', 'completed');

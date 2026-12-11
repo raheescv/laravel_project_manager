@@ -529,6 +529,7 @@
                                     </div>
                                     <div id="tabsProductSettings" class="tab-pane" role="tabpanel">
                                         @livewire('settings.product-configuration')
+                                        @livewire('settings.variant-configuration')
                                     </div>
                                 @endcan
                                 @can('sale.view')

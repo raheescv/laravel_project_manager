@@ -183,15 +183,39 @@
         </div>
     @elseif (($head['size'] ?? '') === '' && ($head['design'] ?? '') === '')
         {{-- The original needs a design or a size before it can anchor a family. --}}
+        @php
+            $asked = collect($baseLayers)->map(fn ($layer) => $layer === 'design' ? $optionLower : $sizeLower);
+            $baseRows = array_values(array_filter([
+                ['field' => 'design', 'name' => $option, 'model' => 'baseDesign', 'current' => $baseDesign, 'choices' => $setupDesigns, 'example' => $designExample],
+                ['field' => 'size', 'name' => $sizeOption, 'model' => 'baseSize', 'current' => $baseSize, 'choices' => $setupSizes, 'example' => $sizeExample],
+            ], fn (array $row) => in_array($row['field'], $baseLayers, true)));
+        @endphp
         <div class="pvd-card p-4">
-            <h4 class="pvd-h">Which {{ $optionLower }} and {{ $sizeLower }} is {{ $head['name'] }}?</h4>
-            <p class="pvd-muted mb-3">This product becomes the first variant of the family. Fill in its {{ $optionLower }}, its {{ $sizeLower }}, or both. You can add its colour in Attributes.</p>
+            <h4 class="pvd-h">Which {{ $asked->implode(' and ') }} is {{ $head['name'] }}?</h4>
+            <p class="pvd-muted mb-3">This product becomes the first variant of the family. {{ $asked->count() > 1 ? 'Fill in its ' . $optionLower . ', its ' . $sizeLower . ', or both.' : 'Pick or type its ' . $asked->first() . '.' }} You can add its colour in Attributes.</p>
+            @if ($fromSetup && ($setupDesigns || $setupSizes))
+                {{-- Values from Settings → Variant Setup: a tap picks; with one layer asked it saves at once. --}}
+                @foreach ($baseRows as $row)
+                    @continue(! $row['choices'])
+                    <div class="mb-3" wire:key="base-{{ $row['field'] }}">
+                        <span class="pvd-eyebrow d-block mb-2">{{ $row['name'] }}</span>
+                        <div class="pvd-chips">
+                            @foreach ($row['choices'] as $choice)
+                                <button type="button" @class(['pvd-chip', 'on' => $row['current'] === $choice]) style="padding-right: 13px" wire:click="pickBase(@js($row['field']), @js($choice))" wire:key="base-{{ $row['field'] }}-{{ md5($choice) }}">{{ $choice }}</button>
+                            @endforeach
+                        </div>
+                    </div>
+                @endforeach
+            @endif
             <div class="pvd-chips">
-                <span class="pvd-adder"><input wire:model="baseDesign" wire:keydown.enter="saveBaseSize" placeholder="{{ $option }}, e.g. {{ $designExample }}" /></span>
-                <span class="pvd-adder">
-                    <input wire:model="baseSize" wire:keydown.enter="saveBaseSize" placeholder="{{ $sizeOption }}, e.g. {{ $sizeExample }}" />
-                    <button type="button" wire:click="saveBaseSize"><i class="fa fa-check"></i> Save</button>
-                </span>
+                @foreach ($baseRows as $row)
+                    <span class="pvd-adder" wire:key="base-input-{{ $row['field'] }}">
+                        <input wire:model="{{ $row['model'] }}" wire:keydown.enter="saveBaseSize" placeholder="{{ $row['choices'] ? 'Other ' . mb_strtolower($row['name']) : $row['name'] . ', e.g. ' . $row['example'] }}" />
+                        @if ($loop->last)
+                            <button type="button" wire:click="saveBaseSize"><i class="fa fa-check"></i> Save</button>
+                        @endif
+                    </span>
+                @endforeach
             </div>
         </div>
     @else
