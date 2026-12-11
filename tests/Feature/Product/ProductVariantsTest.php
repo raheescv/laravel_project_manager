@@ -5,13 +5,17 @@ use App\Actions\Product\DeleteAction;
 use App\Actions\Product\UpdateAction;
 use App\Actions\Product\Variant\CreateVariantsAction;
 use App\Models\Branch;
+use App\Models\Configuration;
+use App\Models\Country;
 use App\Models\Inventory;
 use App\Models\InventoryLog;
 use App\Models\Product;
 use App\Models\Tenant;
+use App\Models\UniqueNoCounter;
 use App\Services\TenantService;
 use App\Support\ProductColours;
 use App\Support\TenantCache;
+use App\Support\UniqueNoCounters;
 use Illuminate\Support\Facades\Queue;
 use Tests\Support\PosWorld;
 
@@ -212,4 +216,35 @@ it('never sees another tenant\'s family', function (): void {
 
     expect(Product::where('parent_id', $this->shoe->id)->count())->toBe(0)
         ->and(Product::familyCombinationTaken($this->shoe->id, '42', 'Blue'))->toBeFalse();
+});
+
+function indiaBarcodeCounter(object $test, string $year, int $number): void
+{
+    Configuration::updateOrCreate(['tenant_id' => $test->world->tenant->id, 'key' => 'country_id'], ['value' => (string) Country::INDIA]);
+    TenantCache::forget('country_id');
+    UniqueNoCounter::query()->create(['tenant_id' => $test->world->tenant->id, 'segment' => UniqueNoCounters::BARCODE, 'year' => $year, 'branch_code' => currentBranchCode(), 'number' => $number]);
+}
+
+function serviceVariantBarcodes(object $test): array
+{
+    $test->shoe->update(['type' => 'service', 'name' => 'Hair Wash', 'size' => 'S', 'color' => null]);
+    $response = (new CreateVariantsAction())->execute($test->shoe->id, [['size' => 'M', 'mrp' => 50]], $test->world->user->id);
+    expect($response['success'])->toBeTrue($response['message']);
+
+    return Product::where('parent_id', $test->shoe->id)->pluck('barcode_number')->all();
+}
+
+it('keeps an India tenant on its year-1 barcode series instead of restarting at 1 each financial year', function (): void {
+    indiaBarcodeCounter($this, '1', 600);
+
+    expect(UniqueNoCounters::year(UniqueNoCounters::BARCODE))->toBe('1')
+        ->and(UniqueNoCounters::year(UniqueNoCounters::SALE))->toContain('/')
+        ->and(serviceVariantBarcodes($this))->toBe(['601']);
+});
+
+it('carries on a barcode series an India branch kept under a financial-year row', function (): void {
+    indiaBarcodeCounter($this, '26/27', 700);
+
+    expect(serviceVariantBarcodes($this))->toBe(['701'])
+        ->and(UniqueNoCounter::query()->where('segment', UniqueNoCounters::BARCODE)->where('year', '1')->value('number'))->toBeGreaterThanOrEqual(701);
 });

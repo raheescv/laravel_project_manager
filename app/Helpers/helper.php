@@ -659,6 +659,7 @@ if (! function_exists('fileUpload')) {
 if (! function_exists('generateBarcode')) {
     function generateBarcode()
     {
+        UniqueNoCounters::seedBarcodeCounter(currentBranchCode());
         // Get next unique number from UniqueNoCounter
         $uniqueNumber = getNextUniqueNumber('Barcode');
         // Ensure minimum of 8000 for numeric barcode

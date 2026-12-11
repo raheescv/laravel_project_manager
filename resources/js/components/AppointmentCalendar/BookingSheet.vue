@@ -108,6 +108,13 @@
                                 <template v-if="viewer.staff">
                                     <span class="sax-stc on lock" :style="{ '--c': staffColour(viewer.id) }"><span class="sax-av" :style="{ '--c': staffColour(viewer.id) }">{{ initials(viewer.name) }}</span>You <i class="fa fa-lock"></i></span>
                                 </template>
+                                <!-- Picked: just them, and Change opens the list again -->
+                                <div v-else-if="line.employee_id && !line.picking" class="sax-chosen" :style="{ '--c': staffColour(line.employee_id) }">
+                                    <span class="sax-av" :style="{ '--c': staffColour(line.employee_id) }">{{ initials(staffName(line.employee_id)) }}</span>
+                                    <b>{{ staffName(line.employee_id) }}</b>
+                                    <em v-if="busyFor(line.employee_id, clashWindow.from, clashWindow.to)"><i class="fa fa-clock-o"></i>Busy then</em>
+                                    <button type="button" class="chg" @click="line.picking = true"><i class="fa fa-pencil"></i>Change</button>
+                                </div>
                                 <template v-else>
                                     <button
                                         v-for="member in staff"
@@ -117,7 +124,7 @@
                                         :class="{ on: line.employee_id === member.id }"
                                         :style="{ '--c': staffColour(member.id) }"
                                         :title="busyFor(member.id, clashWindow.from, clashWindow.to) ? `${member.name} is busy then` : member.name"
-                                        @click="line.employee_id = member.id"
+                                        @click="pickStaff(line, member.id)"
                                     >
                                         <span class="sax-av" :style="{ '--c': staffColour(member.id) }">{{ initials(member.name) }}</span>{{ member.name.split(' ')[0] }}
                                         <span v-if="busyFor(member.id, clashWindow.from, clashWindow.to)" class="bz"></span>
@@ -304,8 +311,10 @@ const serviceCards = computed(() => {
 
 const pickerFamily = ref(null)
 
+/** A family's service always asks which one, even with a single size left; a plain service adds straight away. */
 function tapCard(card) {
-    if (card.variants.length === 1) {
+    const only = card.variants.length === 1 ? card.variants[0] : null
+    if (only && (only.family_id ?? only.id) === only.id && !variantLabel(only)) {
         toggleService(card.variants[0])
         return
     }
@@ -426,6 +435,13 @@ function defaultEmployee() {
     const to = clashWindow.value.to + 30
     if (previous && !busyFor(previous, from, to)) return previous
     return (props.staff.find((member) => !busyFor(member.id, from, to)) ?? props.staff[0])?.id ?? props.viewer.id
+}
+
+const staffName = (id) => props.staff.find((member) => member.id === id)?.name ?? props.viewer.name
+
+function pickStaff(line, id) {
+    line.employee_id = id
+    line.picking = false
 }
 
 function toggleService(service) {

@@ -1,6 +1,7 @@
 <?php
 
 use App\Livewire\Product\Table;
+use App\Models\Brand;
 use App\Models\Product;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
@@ -192,4 +193,14 @@ it('still lets a product already used in sales be updated', function (): void {
         ->assertDispatched('success');
 
     expect((bool) $used->fresh()->is_selling)->toBeFalse();
+});
+
+it('shows the linked brand even when the legacy brand text column is filled', function (): void {
+    $brand = Brand::query()->create(['tenant_id' => $this->world->tenant->id, 'name' => 'Linked Brand']);
+    $this->world->product->update(['brand_id' => $brand->id]);
+    Product::retrieved(fn (Product $product) => $product->setRawAttributes([...$product->getAttributes(), 'brand' => 'Legacy Text'], true));
+
+    Livewire::test(Table::class)
+        ->assertOk()
+        ->assertSee('Linked Brand');
 });

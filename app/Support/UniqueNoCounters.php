@@ -77,6 +77,10 @@ final class UniqueNoCounters
     /** The `year` a segment's counter is keyed by right now. */
     public static function year(string $segment): string
     {
+        if ($segment === self::BARCODE) {
+            return '1';
+        }
+
         if (tenant_cache('country_id', Country::QATAR) == Country::INDIA) {
             if (now()->lt(now()->copy()->month(3)->day(31))) {
                 return now()->subYear()->format('y').'/'.now()->format('y');
@@ -85,7 +89,32 @@ final class UniqueNoCounters
             return now()->format('y').'/'.now()->addYear()->format('y');
         }
 
-        return $segment === self::BARCODE ? '1' : now()->format('y');
+        return now()->format('y');
+    }
+
+    /**
+     * Barcodes were once keyed by the Indian financial year, so an India branch can
+     * hold its barcode series in a "25/26"-style row with no year-1 row. Start the
+     * year-1 row from the highest of those so the series carries on, never from 1.
+     */
+    public static function seedBarcodeCounter(string $branchCode): void
+    {
+        $counters = UniqueNoCounter::query()->where('segment', self::BARCODE)->where('branch_code', $branchCode);
+
+        if ((clone $counters)->where('year', self::year(self::BARCODE))->exists()) {
+            return;
+        }
+
+        $highest = (int) (clone $counters)->max('number');
+        if ($highest > 0) {
+            UniqueNoCounter::query()->create([
+                'tenant_id' => session('tenant_id') ?? app(TenantService::class)->getCurrentTenantId(),
+                'year' => self::year(self::BARCODE),
+                'branch_code' => $branchCode,
+                'segment' => self::BARCODE,
+                'number' => $highest,
+            ]);
+        }
     }
 
     public static function label(string $segment): string

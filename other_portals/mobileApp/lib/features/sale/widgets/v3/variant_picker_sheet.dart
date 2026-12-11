@@ -102,6 +102,10 @@ class _VariantSheetState extends State<_VariantSheet> {
 
   List<Product> get _variants => widget.family.variants;
 
+  /// Services hold no stock: the keys show minutes and price, nothing is ever
+  /// "out", and there is no barcode to scan — as the web picker does.
+  bool get _service => widget.family.isService;
+
   @override
   void initState() {
     super.initState();
@@ -230,6 +234,15 @@ class _VariantSheetState extends State<_VariantSheet> {
 
   String get _stockLine {
     final inColour = _inColour;
+    if (_service) {
+      final sizes = {for (final v in inColour) if (v.size.trim().isNotEmpty) v.size.trim()}.length;
+      final designs = {for (final v in inColour) if (v.design.isNotEmpty) v.design}.length;
+      final count = sizes > 0 ? sizes : (designs > 0 ? designs : inColour.length);
+      final word = sizes > 0
+          ? widget.family.sizeName.toLowerCase()
+          : (designs > 0 ? widget.family.optionName.toLowerCase() : 'option');
+      return '$count ${count == 1 ? word : _plural(word)}';
+    }
     final stock = inColour.fold<num>(0, (sum, v) => sum + v.totalStock);
     final sizes = {for (final v in inColour) if (v.size.trim().isNotEmpty) v.size.trim()}.length;
     final size = widget.family.sizeName.toLowerCase();
@@ -418,7 +431,7 @@ class _VariantSheetState extends State<_VariantSheet> {
 
   Widget _thumb(AstraPalette p, _ColourOption option, double width, {bool compact = false}) {
     final on = option.value == _colour;
-    final out = option.stock <= 0;
+    final out = !_service && option.stock <= 0;
     final radius = BorderRadius.circular(compact ? 12 : 16);
     return _Press(
       child: SizedBox(
@@ -480,8 +493,12 @@ class _VariantSheetState extends State<_VariantSheet> {
               Text.rich(TextSpan(children: [
                 if (price.range)
                   TextSpan(text: 'FROM  ', style: ui(size: 11, weight: FontWeight.w700, color: p.textSecondary, letterSpacing: 0.6)),
-                TextSpan(text: Money.plain(price.min), style: ui(size: 16, weight: FontWeight.w800, color: p.ink)),
-                TextSpan(text: '  ·  ${_variants.length} items', style: ui(size: 13.5, weight: FontWeight.w600, color: p.textSecondary)),
+                // A service shown without prices (a staff-scoped booking) has none to quote.
+                if (!(_service && price.min <= 0))
+                  TextSpan(text: Money.plain(price.min), style: ui(size: 16, weight: FontWeight.w800, color: p.ink)),
+                TextSpan(
+                    text: '${_service && price.min <= 0 ? '' : '  ·  '}${_variants.length} ${_service ? 'options' : 'items'}',
+                    style: ui(size: 13.5, weight: FontWeight.w600, color: p.textSecondary)),
               ])),
             ],
           ),
@@ -556,6 +573,7 @@ class _VariantSheetState extends State<_VariantSheet> {
           for (final key in keys) _keyTile(p, m, key, w, wide: wideKeys, lines: lines),
         ]);
       }),
+      if (!_service) ...[
       const SizedBox(height: 16),
       Divider(height: 1, color: p.hairline),
       const SizedBox(height: 12),
@@ -569,13 +587,14 @@ class _VariantSheetState extends State<_VariantSheet> {
           ),
         ],
       ),
+      ],
     ];
   }
 
   /// One design / flavour in the row above the size keypad; tapping it narrows the keys.
   Widget _designChip(AstraPalette p, _DesignOption design) {
     final on = design.value == _design;
-    final fg = on ? Colors.white : (design.stock <= 0 ? p.textMuted : p.ink);
+    final fg = on ? Colors.white : (!_service && design.stock <= 0 ? p.textMuted : p.ink);
     return Material(
       color: Colors.transparent,
       child: InkWell(
@@ -627,11 +646,16 @@ class _VariantSheetState extends State<_VariantSheet> {
   Widget _keyTile(AstraPalette p, _Metrics m, _Key key, double width, {required bool wide, int lines = 1}) {
     final variant = key.variant;
     final available = variant != null;
-    final out = available && variant.totalStock <= 0;
+    final out = !_service && available && variant.totalStock <= 0;
     final current = _current;
     final String note;
     if (!available) {
       note = current == null ? '—' : 'Not in ${current.name}';
+    } else if (_service) {
+      note = [
+        if (variant.duration.isNotEmpty && variant.duration != '0') '${variant.duration} min',
+        if (variant.mrp > 0) Money.plain(variant.mrp),
+      ].join(' · ');
     } else if (out) {
       note = 'Out of stock';
     } else {

@@ -383,8 +383,8 @@
                             @endif
                             @if ($show('brand'))
                                 <td class="c-brand hide-md">
-                                    @if ($item->brand)
-                                        <span class="badge bg-info-subtle text-info-emphasis border border-info-subtle">{{ $item->brand->name }}</span>
+                                    @if ($item->getRelationValue('brand'))
+                                        <span class="badge bg-info-subtle text-info-emphasis border border-info-subtle">{{ $item->getRelationValue('brand')->name }}</span>
                                     @else
                                         <span class="bc">—</span>
                                     @endif

@@ -1076,6 +1076,13 @@
 .sax-stc .bz { position: absolute; top: -2px; right: -2px; width: 9px; height: 9px; border-radius: 50%; background: var(--now); box-shadow: 0 0 0 2px var(--surface); }
 .sax-stc.lock { cursor: default; }
 .sax-stc.lock i { font-size: 10px; color: var(--text-3); }
+.sax-chosen { display: flex; align-items: center; gap: 8px; width: 100%; padding: 3px 4px 3px 3px; border-radius: 999px; border: 1px solid color-mix(in srgb, var(--c) 45%, var(--border)); background: color-mix(in srgb, var(--c) 8%, var(--surface)); }
+.sax-chosen .sax-av { width: 26px; height: 26px; font-size: 10px; box-shadow: none; }
+.sax-chosen b { flex: 1; min-width: 0; font-weight: 600; font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sax-chosen em { display: inline-flex; align-items: center; gap: 4px; font-style: normal; font-size: 11px; font-weight: 500; color: var(--now); white-space: nowrap; }
+.sax-chosen .chg { display: inline-flex; align-items: center; gap: 5px; height: 26px; padding: 0 11px; border-radius: 999px; border: 1px solid var(--border-2); background: var(--surface); color: var(--acc); font-weight: 600; font-size: 11.5px; cursor: pointer; }
+.sax-chosen .chg i { font-size: 11px; }
+.sax-chosen .chg:hover { border-color: var(--c); }
 .sax-days { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; }
 .sax-days::-webkit-scrollbar { display: none; }
 .sax-day {

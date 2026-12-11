@@ -166,7 +166,10 @@ class CalendarService
         return Product::query()
             ->service()
             ->active()
-            ->whereDoesntHave('variants')
+            ->where(function (Builder $query): void {
+                $query->whereDoesntHave('variants')
+                    ->orWhere(fn (Builder $own): Builder => $own->where('size', '<>', '')->orWhere('variant_value', '<>', '')->orWhere('color', '<>', ''));
+            })
             ->with(['mainCategory:id,name', 'parent:id,name'])
             ->orderBy('name')
             ->get(['id', 'parent_id', 'name', 'time', 'mrp', 'main_category_id', 'size', 'color', 'variant_value', 'variant_option', 'variant_size_option'])

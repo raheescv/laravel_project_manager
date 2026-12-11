@@ -123,6 +123,19 @@ it('sends a service family\'s sizes with their family so the calendar can group 
         ->and($services->firstWhere('id', $this->cut->id)['family_id'])->toBe($this->cut->id);
 });
 
+it('keeps a family head that is a size of its own, as the till offers it', function (): void {
+    $wash = SalonCalendar::service($this->world, 'Hair Wash', 30, 50);
+    $wash->update(['size' => 'Regular']);
+    $wash->replicate()->fill(['parent_id' => $wash->id, 'size' => 'XL', 'code' => 'HWXL'])->save();
+
+    $family = collect(calendarAs($this->admin)
+        ->getJson($this->world->url('/appointment/calendar/services'))
+        ->assertSuccessful()
+        ->json('data'))->where('family_id', $wash->id);
+
+    expect($family->pluck('size')->sort()->values()->all())->toBe(['Regular', 'XL']);
+});
+
 it('books a slot and ends it after the services', function (): void {
     $response = calendarAs($this->admin)
         ->postJson($this->world->url('/appointment/calendar'), [
