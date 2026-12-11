@@ -12,11 +12,18 @@ use Illuminate\Support\Str;
  * colours. Every product that has no variants yet starts its Variants tab from
  * it; each family can still rename a layer or add its own values.
  *
- * Stored as JSON in the `variant_setup` configuration.
+ * A category can have its own setup (a salon's "Hair Coloring" in Short /
+ * Medium / Long / Extra Long): a product takes its sub category's, else its
+ * main category's, else the one for all products.
+ *
+ * Stored as JSON in the `variant_setup` configuration; the category ones in
+ * `variant_setup_categories`, keyed by category id.
  */
 final class VariantSetup
 {
     public const KEY = 'variant_setup';
+
+    public const CATEGORY_KEY = 'variant_setup_categories';
 
     /** The most values one layer keeps. */
     public const MAX_VALUES = 60;
@@ -41,6 +48,67 @@ final class VariantSetup
         Configuration::updateOrCreate(['key' => self::KEY], ['value' => json_encode($setup)]);
 
         return $setup;
+    }
+
+    /**
+     * The setup a family starts from: its sub category's, else its main category's, else the one for all products.
+     *
+     * @return array{option: string, designs: array<int, string>, size_option: string, sizes: array<int, string>, colours: bool}
+     */
+    public static function forProduct(Product $product): array
+    {
+        $categories = self::categories();
+        foreach ([$product->sub_category_id, $product->main_category_id] as $categoryId) {
+            if ($categoryId && isset($categories[(int) $categoryId])) {
+                return $categories[(int) $categoryId];
+            }
+        }
+
+        return self::current();
+    }
+
+    /**
+     * Every category's own setup.
+     *
+     * @return array<int, array{option: string, designs: array<int, string>, size_option: string, sizes: array<int, string>, colours: bool}> category id => setup
+     */
+    public static function categories(): array
+    {
+        $decoded = json_decode((string) Configuration::query()->where('key', self::CATEGORY_KEY)->value('value'), true);
+        $setups = [];
+        foreach (is_array($decoded) ? $decoded : [] as $categoryId => $setup) {
+            if ((int) $categoryId > 0 && is_array($setup)) {
+                $setups[(int) $categoryId] = self::clean($setup);
+            }
+        }
+
+        return $setups;
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     * @return array{option: string, designs: array<int, string>, size_option: string, sizes: array<int, string>, colours: bool}
+     */
+    public static function saveForCategory(int $categoryId, array $data): array
+    {
+        $setups = self::categories();
+        $setups[$categoryId] = self::clean($data);
+        self::storeCategories($setups);
+
+        return $setups[$categoryId];
+    }
+
+    public static function removeCategory(int $categoryId): void
+    {
+        $setups = self::categories();
+        unset($setups[$categoryId]);
+        self::storeCategories($setups);
+    }
+
+    /** @param  array<int, array<string, mixed>>  $setups */
+    private static function storeCategories(array $setups): void
+    {
+        Configuration::updateOrCreate(['key' => self::CATEGORY_KEY], ['value' => json_encode((object) $setups)]);
     }
 
     /** Whether the setup gives a new family anything beyond the built-in defaults. */

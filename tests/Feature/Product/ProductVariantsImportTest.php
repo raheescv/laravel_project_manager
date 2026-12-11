@@ -143,3 +143,33 @@ it('adds a new size to an existing family and sizes a plain product instead of d
         ->and($plain->fresh()->size)->toBe('M')
         ->and(Product::where('parent_id', $plain->id)->pluck('size')->all())->toBe(['L']);
 });
+
+it('adds a sample family for a category setup to the template, filed under that category', function (): void {
+    VariantSetup::save(['sizes' => ['S', 'M']]);
+    $coloring = \App\Models\Category::create(['name' => 'Hair Coloring']);
+    VariantSetup::saveForCategory($coloring->id, ['size_option' => 'Hair Length', 'sizes' => ['Short', 'Medium', 'Long', 'Extra Long']]);
+
+    $template = new ProductImportTemplate();
+    $headings = $template->headings();
+    $length = array_search('hair_length', $headings, true);
+    $size = array_search('size', $headings, true);
+    $category = array_search('main_category', $headings, true);
+    $hairRows = array_values(array_filter($template->array(), fn (array $row) => $row[0] === 'Sample Hair Coloring'));
+
+    expect($length)->not->toBeFalse()
+        ->and(array_map(fn (array $row) => [$row[$category], $row[$length], $row[$size]], $hairRows))->toBe([
+            ['Hair Coloring', 'Short', ''], ['Hair Coloring', 'Medium', ''], ['Hair Coloring', 'Long', ''], ['Hair Coloring', 'Extra Long', ''],
+        ])
+        ->and(count(array_filter($template->array(), fn (array $row) => $row[0] === 'Sample Variant Product')))->toBe(2);
+
+    Excel::store($template, 'sample.xlsx', 'public');
+    $mappings = array_combine($headings, $headings);
+    $mappings['size'] = 'hair_length';
+    $import = new ProductImport($this->world->user->id, count($template->array()), $this->world->branch->id, $mappings, 'product', 'Product', $this->world->tenant->id, 'skip');
+    Excel::import($import, Storage::disk('public')->path('sample.xlsx'));
+
+    $head = Product::whereNull('parent_id')->where('name', 'Sample Hair Coloring')->sole();
+    expect($head->variant_size_option)->toBe('Hair Length')
+        ->and($head->main_category_id)->toBe($coloring->id)
+        ->and(Product::where('parent_id', $head->id)->pluck('size')->all())->toBe(['Medium', 'Long', 'Extra Long']);
+});

@@ -305,13 +305,13 @@ class ProductImport implements ToCollection, WithBatchInserts, WithChunkReading,
         return $this->heads[$headId];
     }
 
-    /** A head starting its family here takes the layer names of Settings → Variant Setup, unless it has its own. */
+    /** A head starting its family here takes the layer names of its category's variant setup (else the one for all products), unless it has its own. */
     private function nameLayersFromSetup(Product $head): Product
     {
         if ($head->variant_option !== null || $head->variant_size_option !== null || Product::where('parent_id', $head->id)->exists()) {
             return $head;
         }
-        $setup = VariantSetup::current();
+        $setup = VariantSetup::forProduct($head);
         $names = array_filter([
             'variant_option' => $setup['option'] === Product::DEFAULT_VARIANT_OPTION ? null : $setup['option'],
             'variant_size_option' => $setup['size_option'] === Product::DEFAULT_SIZE_OPTION ? null : $setup['size_option'],

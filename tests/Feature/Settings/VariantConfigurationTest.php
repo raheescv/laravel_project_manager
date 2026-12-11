@@ -1,6 +1,7 @@
 <?php
 
 use App\Livewire\Settings\VariantConfiguration;
+use App\Models\Category;
 use App\Support\VariantSetup;
 use Livewire\Livewire;
 use Spatie\Permission\Models\Permission;
@@ -51,4 +52,43 @@ it('refuses users without the settings permission', function (): void {
         ->assertForbidden();
 
     expect(VariantSetup::isConfigured())->toBeFalse();
+});
+
+it('gives a category its own setup that its products use before the one for all products', function (): void {
+    $this->world->user->givePermissionTo(Permission::firstOrCreate(['name' => 'configuration.settings', 'guard_name' => 'web']));
+    VariantSetup::save(['sizes' => ['S', 'M', 'L']]);
+    $coloring = Category::create(['name' => 'Hair Coloring']);
+    $highlights = Category::create(['name' => 'Highlights', 'parent_id' => $coloring->id]);
+
+    Livewire::test(VariantConfiguration::class)
+        ->set('newCategory', (string) $coloring->id)->call('addCategory')
+        ->assertSet('scope', (string) $coloring->id)
+        ->assertSet('sizes', [])
+        ->assertSee('not saved')
+        ->set('sizeOption', 'Hair Length')
+        ->set('newSize', 'Short, Medium, Long, Extra Long')
+        ->call('save')
+        ->assertDispatched('success')
+        ->assertSee('Hair Coloring')
+        ->call('selectScope', '')
+        ->assertSet('sizes', ['S', 'M', 'L'])
+        ->call('selectScope', (string) $coloring->id)
+        ->assertSet('sizeOption', 'Hair Length');
+
+    $product = $this->world->product;
+    expect(VariantSetup::forProduct($product)['sizes'])->toBe(['S', 'M', 'L']);
+
+    $product->main_category_id = $coloring->id;
+    expect(VariantSetup::forProduct($product))->toMatchArray(['size_option' => 'Hair Length', 'sizes' => ['Short', 'Medium', 'Long', 'Extra Long']]);
+
+    VariantSetup::saveForCategory($highlights->id, ['sizes' => ['Half', 'Full']]);
+    $product->sub_category_id = $highlights->id;
+    expect(VariantSetup::forProduct($product)['sizes'])->toBe(['Half', 'Full']);
+
+    Livewire::test(VariantConfiguration::class)
+        ->call('selectScope', (string) $coloring->id)
+        ->call('removeCategory')
+        ->assertSet('scope', '');
+
+    expect(array_keys(VariantSetup::categories()))->toBe([$highlights->id]);
 });

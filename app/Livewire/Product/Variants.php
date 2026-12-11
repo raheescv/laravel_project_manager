@@ -145,7 +145,7 @@ class Variants extends Component
             'design' => trim((string) $head->variant_value),
         ];
         $family = $this->family(['id', 'parent_id', 'name', 'variant_value', 'size', 'color', 'barcode', 'barcode_number', 'cost', 'mrp']);
-        $setup = ! $this->isVariant && $family->count() === 1 ? VariantSetup::current() : null;
+        $setup = ! $this->isVariant && $family->count() === 1 ? VariantSetup::forProduct($head) : null;
         $this->fromSetup = $setup !== null && VariantSetup::isConfigured($setup);
         $this->setupDesigns = $this->fromSetup ? $setup['designs'] : [];
         $this->setupSizes = $this->fromSetup ? $setup['sizes'] : [];

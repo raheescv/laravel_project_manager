@@ -160,7 +160,7 @@ class Import extends Component
      */
     private function getHeaderAliases(): array
     {
-        $layerColumns = VariantSetup::columns();
+        $layerColumns = $this->layerColumns();
 
         return [
             'id' => ['id', 'product_id', 'productid', 'product id'],
@@ -177,8 +177,8 @@ class Import extends Component
             'main_category' => ['main_category', 'maincategoryid', 'main_category', 'maincategory', 'main category'],
             'sub_category' => ['sub_category', 'subcategoryid', 'sub_category', 'subcategory', 'sub category'],
             'brand' => ['brand', 'brandid', 'brand'],
-            'design' => $this->layerAliases(['design', 'variant', 'variant_value'], $layerColumns['design']),
-            'size' => $this->layerAliases(['size'], $layerColumns['size']),
+            'design' => array_values(array_unique(['design', 'variant', 'variant_value', ...$layerColumns['design']])),
+            'size' => array_values(array_unique(['size', ...$layerColumns['size']])),
             'color' => ['color', 'colour'],
             'model' => ['model'],
             'pattern' => ['pattern'],
@@ -197,17 +197,21 @@ class Import extends Component
     }
 
     /**
-     * A layer's header aliases plus the column the variant setup names it ("flavour"),
-     * the same one the template uses.
+     * The columns the variant setups name their layers ("flavour", "hair_length"…),
+     * the same ones the template uses: the setup for all products and every
+     * category's. A name that is a first layer anywhere is never read as a size.
      *
-     * @param  array<int, string>  $aliases
-     * @return array<int, string>
+     * @return array{design: array<int, string>, size: array<int, string>}
      */
-    private function layerAliases(array $aliases, string $column): array
+    private function layerColumns(): array
     {
-        $aliases[] = $column;
+        $columns = array_map(fn (array $setup) => VariantSetup::columns($setup), [VariantSetup::current(), ...array_values(VariantSetup::categories())]);
+        $design = array_values(array_unique(array_column($columns, 'design')));
 
-        return array_values(array_unique($aliases));
+        return [
+            'design' => $design,
+            'size' => array_values(array_diff(array_unique(array_column($columns, 'size')), $design)),
+        ];
     }
 
     private function normalizeHeader(string $value): string

@@ -2,6 +2,7 @@
 
 namespace App\Exports\Templates;
 
+use App\Models\Category;
 use App\Support\ProductColours;
 use App\Support\VariantSetup;
 use Illuminate\Support\Str;
@@ -10,10 +11,11 @@ use Maatwebsite\Excel\Concerns\ShouldAutoSize;
 use Maatwebsite\Excel\Concerns\WithHeadings;
 
 /**
- * The product import's sample sheet: one plain product, then one product with
- * variants built from Settings → Variant Setup (its designs × sizes, in colours
- * when the setup says so). Every variant is its own row with the family's
- * name, its own barcode, prices and opening stock.
+ * The product import's sample sheet: one plain product, then products with
+ * variants built from Settings → Variant Setup — one from the setup for all
+ * products, and one from the first category with its own setup (filed under
+ * that category). Every variant is its own row with the family's name, its own
+ * barcode, prices and opening stock.
  */
 class ProductImportTemplate implements FromArray, ShouldAutoSize, WithHeadings
 {
@@ -24,20 +26,62 @@ class ProductImportTemplate implements FromArray, ShouldAutoSize, WithHeadings
 
     private const SAMPLE_COLOURS = 2;
 
-    /** @var array{option: string, designs: array<int, string>, size_option: string, sizes: array<int, string>, colours: bool} */
-    private array $setup;
-
-    /** @var array{design: string, size: string} */
-    private array $columns;
+    /** @var array<int, array{name: string, main_category: string, sub_category: string, setup: array{option: string, designs: array<int, string>, size_option: string, sizes: array<int, string>, colours: bool}, columns: array{design: string, size: string}}> */
+    private array $families = [];
 
     /**
      * @param  array<int, string>  $branchNames  one stock column per branch; empty keeps the single `stock` column
-     * @param  array<string, mixed>|null  $setup  the variant setup to sample; null reads the tenant's
+     * @param  array<string, mixed>|null  $setup  the setup for all products; null reads the tenant's
+     * @param  array<int, array<string, mixed>>|null  $categorySetups  category id => setup; null reads the tenant's
      */
-    public function __construct(private array $branchNames = [], ?array $setup = null)
+    public function __construct(private array $branchNames = [], ?array $setup = null, ?array $categorySetups = null)
     {
-        $this->setup = $setup === null ? VariantSetup::current() : VariantSetup::clean($setup);
-        $this->columns = VariantSetup::columns($this->setup);
+        $global = $setup === null ? VariantSetup::current() : VariantSetup::clean($setup);
+        $category = $this->sampleCategory($categorySetups ?? VariantSetup::categories());
+
+        if (! $category || $this->hasValues($global)) {
+            $this->addFamily('Sample Variant Product', 'Sample Category', '', $global);
+        }
+        if ($category) {
+            [$model, $categorySetup] = $category;
+            $parent = $model->parent_id ? Category::find($model->parent_id) : null;
+            $this->addFamily('Sample '.$model->name, $parent->name ?? $model->name, $parent ? $model->name : '', $categorySetup);
+        }
+    }
+
+    /**
+     * The first category whose own setup lists values, with that setup.
+     *
+     * @param  array<int, array<string, mixed>>  $setups
+     * @return array{0: Category, 1: array<string, mixed>}|null
+     */
+    private function sampleCategory(array $setups): ?array
+    {
+        foreach ($setups as $categoryId => $setup) {
+            $setup = VariantSetup::clean($setup);
+            $model = $this->hasValues($setup) ? Category::find($categoryId) : null;
+            if ($model) {
+                return [$model, $setup];
+            }
+        }
+
+        return null;
+    }
+
+    private function hasValues(array $setup): bool
+    {
+        return $setup['designs'] !== [] || $setup['sizes'] !== [];
+    }
+
+    private function addFamily(string $name, string $mainCategory, string $subCategory, array $setup): void
+    {
+        $this->families[] = [
+            'name' => $name,
+            'main_category' => $mainCategory,
+            'sub_category' => $subCategory,
+            'setup' => $setup,
+            'columns' => VariantSetup::columns($setup),
+        ];
     }
 
     public function array(): array
@@ -89,22 +133,26 @@ class ProductImportTemplate implements FromArray, ShouldAutoSize, WithHeadings
             'image' => 'https://example.com/images/prd001-front.jpg, https://example.com/images/prd001-back.jpg',
         ])];
 
-        foreach ($this->variantCombinations() as $index => [$design, $size, $colour]) {
-            $number = str_pad((string) ($index + 1), 2, '0', STR_PAD_LEFT);
-            $rows[] = $this->row([
-                'name' => 'Sample Variant Product',
-                'code' => 'PRD002-'.$number,
-                'name_arabic' => 'منتج بمقاسات',
-                'description' => 'Same name on every row = one product with variants',
-                'cost' => '40',
-                'mrp' => '65',
-                'barcode' => '89000000011'.$number,
-                $this->columns['design'] => $design,
-                $this->columns['size'] => $size,
-                'color' => $colour,
-                'stock' => (string) [12, 8, 15, 5, 10, 6, 9, 4][$index % 8],
-                'image' => '',
-            ]);
+        foreach ($this->families as $familyIndex => $family) {
+            foreach ($this->variantCombinations($family['setup']) as $index => [$design, $size, $colour]) {
+                $number = str_pad((string) ($index + 1), 2, '0', STR_PAD_LEFT);
+                $rows[] = $this->row([
+                    'name' => $family['name'],
+                    'code' => 'PRD00'.($familyIndex + 2).'-'.$number,
+                    'name_arabic' => '',
+                    'main_category' => $family['main_category'],
+                    'sub_category' => $family['sub_category'],
+                    'description' => 'Same name on every row = one product with variants',
+                    'cost' => '40',
+                    'mrp' => '65',
+                    'barcode' => '8900000'.($familyIndex + 1).'011'.$number,
+                    $family['columns']['design'] => $design,
+                    $family['columns']['size'] => $size,
+                    'color' => $colour,
+                    'stock' => (string) [12, 8, 15, 5, 10, 6, 9, 4][$index % 8],
+                    'image' => '',
+                ]);
+            }
         }
 
         return $rows;
@@ -116,14 +164,14 @@ class ProductImportTemplate implements FromArray, ShouldAutoSize, WithHeadings
      *
      * @return array<int, array{0: string, 1: string, 2: string}>
      */
-    private function variantCombinations(): array
+    private function variantCombinations(array $setup): array
     {
-        $designs = array_slice($this->setup['designs'], 0, self::SAMPLE_DESIGNS) ?: [''];
-        $sizes = array_slice($this->setup['sizes'], 0, self::SAMPLE_SIZES) ?: [''];
+        $designs = array_slice($setup['designs'], 0, self::SAMPLE_DESIGNS) ?: [''];
+        $sizes = array_slice($setup['sizes'], 0, self::SAMPLE_SIZES) ?: [''];
         if ($designs === [''] && $sizes === ['']) {
             $sizes = ['S', 'M', 'L'];
         }
-        $colours = $this->setup['colours'] ? array_slice(array_values(array_unique([...array_column(ProductColours::all(), 'name'), 'Black', 'White'])), 0, self::SAMPLE_COLOURS) : [''];
+        $colours = $setup['colours'] ? array_slice(array_values(array_unique([...array_column(ProductColours::all(), 'name'), 'Black', 'White'])), 0, self::SAMPLE_COLOURS) : [''];
 
         $combinations = [];
         foreach ($designs as $design) {
@@ -171,6 +219,18 @@ class ProductImportTemplate implements FromArray, ShouldAutoSize, WithHeadings
         return $row;
     }
 
+    /**
+     * Every family's layer columns, first layers before sizes, each once.
+     *
+     * @return array<int, string>
+     */
+    private function layerColumns(): array
+    {
+        $columns = array_column($this->families, 'columns');
+
+        return array_values(array_unique([...array_column($columns, 'design'), ...array_column($columns, 'size')]));
+    }
+
     private function baseHeadings(): array
     {
         return [
@@ -189,8 +249,7 @@ class ProductImportTemplate implements FromArray, ShouldAutoSize, WithHeadings
             'cost',
             'mrp',
             'barcode',
-            $this->columns['design'],
-            $this->columns['size'],
+            ...$this->layerColumns(),
             'color',
             'pattern',
             'model',

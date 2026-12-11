@@ -578,3 +578,19 @@ it('asks for both layers of a two-layer setup and leaves families with variants 
         ->assertSet('sizes', ['41', '42'])
         ->assertSet('designs', ['']);
 });
+
+it('starts a family from its category setup before the one for all products', function (): void {
+    VariantSetup::save(['sizes' => ['S', 'M']]);
+    $coloring = \App\Models\Category::create(['name' => 'Hair Coloring']);
+    VariantSetup::saveForCategory($coloring->id, ['size_option' => 'Hair Length', 'sizes' => ['Short', 'Medium', 'Long', 'Extra Long']]);
+    $this->shoe->update(['name' => 'Full Hair Color', 'size' => null, 'color' => null, 'main_category_id' => $coloring->id]);
+
+    Livewire::test(Variants::class, ['product_id' => $this->shoe->id])
+        ->assertSee('Which hair length is Full Hair Color?')
+        ->assertSee('Extra Long')
+        ->call('pickBase', 'size', 'Short')
+        ->assertSet('sizes', ['Short', 'Medium', 'Long', 'Extra Long'])
+        ->assertSet('sizeOption', 'Hair Length');
+
+    expect($this->shoe->fresh()->variant_size_option)->toBe('Hair Length');
+});

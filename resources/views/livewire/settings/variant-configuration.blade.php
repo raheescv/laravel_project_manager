@@ -5,7 +5,41 @@
     </div>
     <form wire:submit="save">
         <div class="card-body p-3">
-            <p class="text-body-secondary small mb-3">Set up variants once for every product. A product with no variants starts its Variants tab from this setup: the layer names, these values ready on the grid, and colours on or off. Each product can still rename a layer or add its own values.</p>
+            <p class="text-body-secondary small mb-3">Set up variants once. A product with no variants starts its Variants tab from its category's setup, else from the one for all products: the layer names, these values ready on the grid, and colours on or off. Each product can still rename a layer or add its own values.</p>
+
+            {{-- Which setup is being edited: all products, or one category's own --}}
+            <div class="d-flex flex-wrap align-items-center gap-2 mb-3 pb-3 border-bottom">
+                <span class="small fw-medium text-body-secondary me-1">Setup for</span>
+                <button type="button" @class(['btn btn-sm rounded-pill', 'btn-primary' => $scope === '', 'btn-outline-secondary' => $scope !== '']) wire:click="selectScope('')">
+                    <i class="fa fa-cubes me-1"></i>All products
+                </button>
+                @foreach ($scopes as $categoryId => $categoryLabel)
+                    <button type="button" @class(['btn btn-sm rounded-pill', 'btn-primary' => $scope === (string) $categoryId, 'btn-outline-secondary' => $scope !== (string) $categoryId]) wire:click="selectScope('{{ $categoryId }}')" wire:key="variant-scope-{{ $categoryId }}">
+                        <i class="fa fa-folder-o me-1"></i>{{ $categoryLabel }}
+                    </button>
+                @endforeach
+                @if ($isNewScope)
+                    <span class="btn btn-sm rounded-pill btn-primary disabled"><i class="fa fa-folder-o me-1"></i>{{ $scopeLabel }} <em class="fw-normal">· not saved</em></span>
+                @endif
+                @if ($addable)
+                    <select class="form-select form-select-sm w-auto ms-auto" wire:model="newCategory" wire:change="addCategory" aria-label="Add a category setup">
+                        <option value="">+ Setup for a category…</option>
+                        @foreach ($addable as $categoryId => $categoryLabel)
+                            <option value="{{ $categoryId }}">{{ $categoryLabel }}</option>
+                        @endforeach
+                    </select>
+                @endif
+            </div>
+            @if ($scope !== '')
+                <div class="alert alert-info py-2 px-3 small d-flex flex-wrap align-items-center gap-2">
+                    <span class="flex-grow-1"><i class="fa fa-info-circle me-1"></i> New families in <strong>{{ $scopeLabel }}</strong> start from this setup instead of the one for all products.</span>
+                    @unless ($isNewScope)
+                        <button type="button" class="btn btn-sm btn-outline-danger" wire:click="removeCategory" wire:confirm="Remove the variant setup of {{ $scopeLabel }}? Its products go back to the setup for all products.">
+                            <i class="fa fa-trash-o me-1"></i>Remove
+                        </button>
+                    @endunless
+                </div>
+            @endif
             <div class="row g-3">
                 @foreach ([
                     ['n' => 1, 'name' => 'option', 'choices' => $optionChoices, 'values' => $designs, 'model' => 'newDesign', 'add' => 'addDesign', 'remove' => 'removeDesign', 'hint' => 'asked first', 'example' => 'e.g. Floral, Plain'],
@@ -51,7 +85,7 @@
         </div>
         <div class="card-footer bg-light text-end py-2 px-3">
             <button type="submit" class="btn btn-primary btn-sm px-3">
-                <i class="fa fa-save me-1"></i>Save Variant Setup
+                <i class="fa fa-save me-1"></i>Save {{ $scope === '' ? 'Variant Setup' : $scopeLabel . ' Setup' }}
             </button>
         </div>
     </form>
