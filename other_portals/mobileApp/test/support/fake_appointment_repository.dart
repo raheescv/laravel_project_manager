@@ -1,0 +1,128 @@
+import 'package:invo/features/appointment/domain/models/appointment_models.dart';
+import 'package:invo/features/appointment/domain/repository/appointment_repository.dart';
+
+/// A salon day in memory: five staff, a spread of bookings in every status,
+/// and the clock at 16:05 on 11 Dec 2026. [staffScoped] plays an employee
+/// without `appointment.view all` — own column, no phones, no prices.
+class FakeAppointmentRepository implements AppointmentRepository {
+  FakeAppointmentRepository({this.staffScoped = false});
+
+  final bool staffScoped;
+  final List<({String status, List<BookingLine> items})> booked = [];
+  final List<(int, String)> statusChanges = [];
+
+  static final today = DateTime(2026, 12, 11);
+  static final now = DateTime(2026, 12, 11, 16, 5);
+
+  static const staff = [
+    CalendarStaff(id: 1, name: 'Amira Haddad', role: 'Senior Stylist'),
+    CalendarStaff(id: 2, name: 'Hana Yusuf', role: 'Colourist'),
+    CalendarStaff(id: 3, name: 'Layla Karim', role: 'Nail Artist'),
+    CalendarStaff(id: 4, name: 'Noor Saleh', role: 'Stylist'),
+    CalendarStaff(id: 5, name: 'Sara Mansour', role: 'Makeup'),
+  ];
+
+  static const catalog = [
+    SalonService(id: 11, name: 'Haircut & Blow-dry', minutes: 45, price: 120, category: 'Hair'),
+    SalonService(id: 12, name: 'Root Colour', minutes: 90, price: 260, category: 'Hair'),
+    SalonService(id: 13, name: 'Gel Manicure', minutes: 30, price: 90, category: 'Nails'),
+    SalonService(id: 14, name: 'Keratin Treatment', minutes: 120, price: 650, category: 'Hair'),
+    SalonService(id: 15, name: 'Bridal Makeup', minutes: 60, price: 900, category: 'Makeup'),
+    // A family: the head is a size of its own, as the till offers it.
+    SalonService(id: 16, name: 'Hair Wash', minutes: 30, price: 50, category: 'Hair', size: 'Short'),
+    SalonService(id: 17, name: 'Hair Wash', minutes: 45, price: 70, category: 'Hair', familyId: 16, familyName: 'Hair Wash', size: 'Long'),
+  ];
+
+  SalonAppointment _a(int id, String status, String start, String end, String client, List<(int, int)> lines) {
+    DateTime at(String hm) => DateTime(2026, 12, 11, int.parse(hm.split(':')[0]), int.parse(hm.split(':')[1]));
+    return SalonAppointment(
+      id: id,
+      status: status,
+      start: at(start),
+      end: at(end),
+      customerName: client,
+      customerMobile: staffScoped ? null : '5550 00$id',
+      items: [
+        for (final (serviceId, staffId) in lines)
+          AppointmentLine(
+            id: id * 10 + serviceId,
+            serviceId: serviceId,
+            employeeId: staffId,
+            employee: staff.firstWhere((s) => s.id == staffId).name,
+            name: catalog.firstWhere((s) => s.id == serviceId).name,
+            minutes: catalog.firstWhere((s) => s.id == serviceId).minutes,
+            price: staffScoped ? null : catalog.firstWhere((s) => s.id == serviceId).price,
+          ),
+      ],
+    );
+  }
+
+  List<SalonAppointment> get _all => [
+        _a(1, AppointmentStatus.completed, '09:00', '09:45', 'Fatima Al-Sayed', [(11, 1)]),
+        _a(2, AppointmentStatus.completed, '10:00', '12:00', 'Mariam Nasser', [(12, 1)]),
+        _a(3, AppointmentStatus.confirmed, '12:00', '14:00', 'Reem Khalil', [(14, 1), (13, 3)]),
+        _a(4, AppointmentStatus.cancelled, '14:00', '14:45', 'Aisha Rahman', [(11, 2)]),
+        _a(5, AppointmentStatus.pending, '15:00', '15:45', 'Dana Haddad', [(11, 1)]),
+        _a(6, AppointmentStatus.confirmed, '16:00', '16:45', 'Salma Idris', [(13, 3), (11, 4)]),
+        _a(7, AppointmentStatus.confirmed, '16:30', '17:30', 'Maha Jaber', [(15, 5)]),
+        _a(8, AppointmentStatus.pending, '18:00', '19:30', 'Nadia Aziz', [(12, 2)]),
+      ];
+
+  @override
+  Future<CalendarDay> calendar({required DateTime from, required DateTime to, DateTime? month}) async {
+    final list = staffScoped ? _all.where((a) => a.employeeIds.contains(1)).toList() : _all;
+    return CalendarDay(
+      today: today,
+      now: now,
+      branchName: 'Main Branch',
+      viewerId: 1,
+      viewerName: 'Amira Haddad',
+      staffScoped: staffScoped,
+      canCreate: true,
+      canEdit: true,
+      staff: staffScoped ? [staff.first] : staff,
+      appointments: from.day == 11 ? list : const [],
+      busyDays: const {'2026-12-09', '2026-12-11', '2026-12-12', '2026-12-14'},
+    );
+  }
+
+  @override
+  Future<List<SalonService>> services() async =>
+      staffScoped ? [for (final s in catalog) SalonService(id: s.id, name: s.name, minutes: s.minutes, category: s.category)] : catalog;
+
+  @override
+  Future<SalonAppointment> book({
+    int? accountId,
+    String? customerName,
+    String? customerMobile,
+    required DateTime date,
+    required String startTime,
+    required String status,
+    String? notes,
+    required List<BookingLine> items,
+  }) async {
+    booked.add((status: status, items: items));
+    final start = DateTime(date.year, date.month, date.day, int.parse(startTime.split(':')[0]), int.parse(startTime.split(':')[1]));
+    final minutes = items.fold<int>(0, (s, l) => s + l.service.minutes);
+    return SalonAppointment(
+      id: 99,
+      status: status,
+      start: start,
+      end: start.add(Duration(minutes: minutes)),
+      customerName: customerName ?? 'Client',
+      items: [
+        for (final l in items)
+          AppointmentLine(id: 990 + l.service.id, serviceId: l.service.id, employeeId: l.employeeId ?? 1, employee: 'Amira Haddad', name: l.service.name, minutes: l.service.minutes, price: l.service.price),
+      ],
+    );
+  }
+
+  @override
+  Future<SalonAppointment> addServices(int id, List<BookingLine> items) async => _all.firstWhere((a) => a.id == id);
+
+  @override
+  Future<SalonAppointment> updateStatus(int id, String status) async {
+    statusChanges.add((id, status));
+    return _all.firstWhere((a) => a.id == id).copyWithStatus(status);
+  }
+}

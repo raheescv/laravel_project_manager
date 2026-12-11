@@ -236,6 +236,27 @@ class FakeAdminRepository implements AdminRepository {
         'pagination': {'current_page': 1, 'last_page': 1, 'total': 2},
       };
     }
+    if (type == 'wallet') {
+      return {
+        'rows': [
+          {
+            'id': '31', 'student_name': 'Adheem', 'admission_no': 'nr123', 'grade': '', 'section': '', 'status': 'active',
+            'card_uid': '12345', 'card_status': 'active', 'opening': 377, 'added': 1, 'spent': 24,
+            'order_placed_till': null, 'order_placed_amount': 0, 'closing': 354,
+          },
+          {
+            'id': '32', 'student_name': 'Nadjoua Amir', 'admission_no': '121', 'grade': '12', 'section': 'A',
+            'status': 'active', 'card_uid': '', 'card_status': '', 'opening': 0, 'added': 53, 'spent': 15,
+            'order_placed_till': '2026-12-12', 'order_placed_amount': 30, 'closing': 8,
+          },
+        ],
+        'summary': {
+          'students': 2, 'total_opening': 377, 'total_added': 54, 'total_spent': 39,
+          'total_order_placed': 30, 'total_amount': 362, 'overdrawn_students': 0,
+        },
+        'pagination': {'current_page': 1, 'last_page': 1, 'total': 2},
+      };
+    }
     if (type == 'employeewise') {
       return {
         'rows': [
@@ -297,4 +318,8 @@ class FakeAdminRepository implements AdminRepository {
 
   @override
   Future<Uint8List> daySessionReportPdf(String id) async => Uint8List(0);
+
+  @override
+  Future<Uint8List> walletExcel({required String startDate, required String endDate, String? sort, String? direction}) async =>
+      Uint8List(0);
 }

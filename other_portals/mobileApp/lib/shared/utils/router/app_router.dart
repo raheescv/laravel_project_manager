@@ -27,6 +27,7 @@ import 'package:invo/features/stock_check/screens/v3/new_stock_check_screen.dart
 import 'package:invo/features/stock_check/screens/v3/stock_check_count_screen.dart';
 import 'package:invo/features/stock_check/screens/v3/stock_check_list_screen.dart';
 import 'package:invo/features/stock_transfer/domain/models/stock_transfer_models.dart';
+import 'package:invo/features/appointment/screens/v3/appointments_screen.dart';
 import 'package:invo/features/stock_transfer/screens/v3/new_stock_transfer_screen.dart';
 import 'package:invo/features/stock_transfer/screens/v3/stock_transfer_detail_screen.dart';
 import 'package:invo/features/stock_transfer/screens/v3/stock_transfer_list_screen.dart';
@@ -118,6 +119,10 @@ GoRouter createRouter(AuthCubit auth) {
         if (loc.startsWith(Routes.stockTransferNew) && !auth.hasPermission(PermissionSlug.transferCreate)) {
           return Routes.stockTransfer;
         }
+      }
+      // Salon appointments — the calendar's own gate, as on the web.
+      if (loc.startsWith(Routes.appointments) && !auth.hasPermission(PermissionSlug.appointmentView)) {
+        return Routes.sale;
       }
       // Queue tokens — the screen and its settings share one gate.
       if (loc.startsWith(Routes.token) && !auth.hasPermission(PermissionSlug.tokenIssue)) {
@@ -211,6 +216,12 @@ GoRouter createRouter(AuthCubit auth) {
           builder: (_, state) => TabletRailScaffold(
               activeTab: kStockCheckTab,
               child: StockCheckCountScreen(detail: state.extra as StockCheckDetail))),
+      // On tablet Appointments is a shell destination (`/home?tab=19`); this
+      // route serves phones and deep links.
+      GoRoute(
+          path: Routes.appointments,
+          builder: (_, __) => const TabletRailScaffold(
+              activeTab: kAppointmentsTab, child: AppointmentsScreen())),
       // On tablet Stock Transfer is a shell destination (`/home?tab=16`) with
       // the transfer beside the list; these routes serve phones and deep links.
       GoRoute(

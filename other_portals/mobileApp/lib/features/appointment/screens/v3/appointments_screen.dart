@@ -1,0 +1,467 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
+import 'package:intl/intl.dart';
+import 'package:provider/provider.dart';
+
+import 'package:invo/shared/domain/helpers/responsive.dart';
+import 'package:invo/shared/logic/branch_cubit/branch_cubit.dart';
+import 'package:invo/shared/utils/components/theme/index.dart';
+import 'package:invo/shared/widgets/astra_snack.dart';
+import 'package:invo/shared/widgets/astra_widgets.dart';
+import 'package:invo/shared/widgets/tablet_widgets.dart';
+
+import '../../domain/models/appointment_models.dart';
+import '../../logic/appointment_cubit/appointment_cubit.dart';
+import '../../widgets/v3/appointment_sheet.dart';
+import '../../widgets/v3/appointment_widgets.dart';
+import '../../widgets/v3/day_grid.dart';
+import '../../widgets/v3/staff_agenda.dart';
+import 'booking_screen.dart';
+
+/// The salon appointment calendar — direction A, "Atelier Grid".
+///
+/// An admin (or anyone with `appointment.view all`) gets one column per staff
+/// member with every booking colour-coded: blue Booked, green Confirmed, orange
+/// Finished. A plain employee gets "My appointments" instead: their own day,
+/// no phone numbers, no prices — the server sends nothing more.
+///
+/// Phone: the week strip rides in the header, the grid scrolls sideways, and
+/// the Summary (month, up next, service totals) opens as a sheet. Tablet: every
+/// column fits, and the Summary stays docked on the right until folded away.
+class AppointmentsScreen extends StatefulWidget {
+  const AppointmentsScreen({super.key});
+
+  @override
+  State<AppointmentsScreen> createState() => _AppointmentsScreenState();
+}
+
+class _AppointmentsScreenState extends State<AppointmentsScreen> {
+  final _cubit = AppointmentCubit();
+
+  CalendarDay? _day;
+  DateTime? _date;
+  DateTime? _month;
+  bool _loading = true;
+  String? _error;
+  int _req = 0;
+  int? _advancing;
+  bool _summaryOpen = true;
+  final Set<String> _hidden = {...AppointmentStatus.released};
+  StreamSubscription<int>? _branchSub;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _load());
+    _branchSub = context.read<BranchCubit>().onBranchChanged.listen((_) {
+      if (mounted) _load();
+    });
+  }
+
+  @override
+  void dispose() {
+    unawaited(_cubit.close());
+    _branchSub?.cancel();
+    super.dispose();
+  }
+
+  /// Loads [_date] (today, the server's, on the first call).
+  Future<void> _load() async {
+    final req = ++_req;
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    final date = _date ?? DateUtils.dateOnly(DateTime.now());
+    final day = await _cubit.calendar(from: date, to: date, month: _month ?? date);
+    if (!mounted || req != _req) return;
+    // The first load opens on the branch's today, not the device's.
+    if (day != null && _date == null && !DateUtils.isSameDay(day.today, date)) {
+      _date = day.today;
+      _month = day.today;
+      return _load();
+    }
+    setState(() {
+      _loading = false;
+      if (day == null) {
+        _error = _cubit.state.errorMessage ?? 'Could not load the appointments.';
+        return;
+      }
+      _date = date;
+      _day = day;
+    });
+  }
+
+  void _select(DateTime d) {
+    setState(() {
+      _date = DateUtils.dateOnly(d);
+      _month = _date;
+    });
+    _load();
+  }
+
+  void _showMonth(DateTime m) {
+    setState(() => _month = DateTime(m.year, m.month));
+    _load();
+  }
+
+  void _toggleStatus(String s) => setState(() {
+        final keys = s == AppointmentStatus.cancelled ? AppointmentStatus.released : {s};
+        if (_hidden.contains(s)) {
+          _hidden.removeAll(keys);
+        } else {
+          _hidden.addAll(keys);
+        }
+      });
+
+  void _replace(SalonAppointment a) {
+    final day = _day;
+    if (day == null) return;
+    setState(() => _day = day.withAppointment(a));
+  }
+
+  Future<void> _open(SalonAppointment a) async {
+    final day = _day;
+    if (day == null) return;
+    await showAppointmentSheet(
+      context,
+      appointment: a,
+      day: day,
+      cubit: _cubit,
+      onChanged: _replace,
+      onAddServices: _addServices,
+    );
+  }
+
+  Future<void> _addServices(SalonAppointment a) async {
+    final day = _day;
+    if (day == null) return;
+    final saved = await BookingScreen.open(context, day: day, date: _date!, appointment: a);
+    if (!mounted || saved == null) return;
+    _replace(saved);
+    unawaited(_load());
+  }
+
+  Future<void> _book({CalendarStaff? staff, DateTime? start}) async {
+    final day = _day;
+    if (day == null || !day.canCreate) return;
+    final saved = await BookingScreen.open(context, day: day, date: _date!, staffId: staff?.id, start: start);
+    if (!mounted || saved == null) return;
+    if (!DateUtils.isSameDay(saved.start, _date)) {
+      _select(saved.start);
+    } else {
+      _replace(saved);
+      unawaited(_load());
+    }
+  }
+
+  Future<void> _advance(SalonAppointment a) async {
+    final next = AppointmentStatus.next(a.status);
+    if (next == null || _advancing != null) return;
+    final snack = AstraSnack.capture(context);
+    setState(() => _advancing = a.id);
+    final updated = await _cubit.updateStatus(a.id, next);
+    if (!mounted) return;
+    setState(() => _advancing = null);
+    if (updated == null) {
+      snack.error(_cubit.state.errorMessage ?? 'Could not change the status.');
+      return;
+    }
+    _replace(updated);
+    snack.success('Marked as ${AppointmentStatus.label(next).toLowerCase()}.');
+  }
+
+  List<SalonAppointment> get _shown =>
+      (_day?.appointments ?? const <SalonAppointment>[]).where((a) => !_hidden.contains(a.status)).toList();
+
+  Map<String, int> get _counts {
+    final out = <String, int>{};
+    for (final a in _day?.appointments ?? const <SalonAppointment>[]) {
+      out[a.status] = (out[a.status] ?? 0) + 1;
+    }
+    return out;
+  }
+
+  String get _subtitle {
+    final date = _date;
+    final branch = _day?.branchName ?? '';
+    if (date == null) return 'Loading…';
+    return [DateFormat('EEEE, d MMMM').format(date), if (branch.isNotEmpty) branch].join(' · ');
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        backgroundColor: Colors.transparent,
+        body: AstraBackground(child: context.isTablet ? _tablet() : _phone()),
+        floatingActionButton: !context.isTablet && (_day?.canCreate ?? false)
+            ? FloatingActionButton.extended(
+                onPressed: () => _book(),
+                backgroundColor: context.astra.primary,
+                foregroundColor: Colors.white,
+                icon: const Icon(Icons.add_rounded),
+                label: Text('New booking', style: ui(size: 13.5, weight: FontWeight.w800, color: Colors.white)),
+              )
+            : null,
+      );
+
+  // ── Phone ────────────────────────────────────────────────────────────────
+
+  Widget _phone() {
+    final day = _day;
+    final staff = day?.staffScoped ?? false;
+    return Column(children: [
+      EmeraldHeader(
+        title: staff ? 'My appointments' : 'Appointments',
+        subtitle: _subtitle,
+        leading: context.canPop() ? HeaderIconButton(icon: Icons.arrow_back_ios_new, onTap: () => context.pop()) : null,
+        trailing: day == null ? null : _summaryButton(onTap: _openSummarySheet),
+        bottom: _date == null
+            ? null
+            : WeekStrip(
+                selected: _date!,
+                today: day?.today ?? DateUtils.dateOnly(DateTime.now()),
+                busyDays: day?.busyDays ?? const {},
+                onSelect: _select,
+                onDark: true,
+              ),
+      ),
+      if (!staff && day != null)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+          child: StatusLegend(counts: _counts, hidden: _hidden, onToggle: _toggleStatus),
+        ),
+      Expanded(
+        child: _body(
+          grid: (day) => Padding(
+            padding: const EdgeInsets.fromLTRB(12, 10, 12, 0),
+            child: DayGrid(
+              date: _date!,
+              staff: day.staff,
+              appointments: _shown,
+              now: day.now,
+              onOpen: _open,
+              onSlot: day.canCreate ? (s, t) => _book(staff: s, start: t) : null,
+            ),
+          ),
+          agenda: (day) => RefreshIndicator(
+            onRefresh: _load,
+            child: StaffAgenda(day: day, date: _date!, busyId: _advancing, onOpen: _open, onAdvance: _advance),
+          ),
+        ),
+      ),
+    ]);
+  }
+
+  Widget _summaryButton({required VoidCallback onTap, bool tablet = false}) {
+    final p = context.astra;
+    final button = tablet
+        ? TabletIconButton(icon: Icons.insights_rounded, tooltip: _summaryOpen ? 'Fold the summary away' : 'Show the summary', onTap: onTap)
+        : HeaderIconButton(icon: Icons.insights_rounded, gold: true, onTap: onTap);
+    return Stack(clipBehavior: Clip.none, children: [
+      button,
+      if (!tablet || !_summaryOpen)
+        Positioned(
+          right: -1,
+          top: -1,
+          child: Container(width: 9, height: 9, decoration: BoxDecoration(color: p.accent, shape: BoxShape.circle, border: Border.all(color: Colors.white, width: 1.5))),
+        ),
+    ]);
+  }
+
+  Future<void> _openSummarySheet() async {
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => Container(
+        constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(ctx).height * 0.85),
+        decoration: appointmentSheetDecoration(ctx),
+        child: SafeArea(
+          top: false,
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              const SheetGrab(),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(2, 0, 2, 10),
+                child: Text('Summary', style: serif(size: 20, color: ctx.astra.ink)),
+              ),
+              ..._summaryCards(onPick: (d) {
+                Navigator.pop(ctx);
+                _select(d);
+              }, onOpen: (a) {
+                Navigator.pop(ctx);
+                _open(a);
+              }),
+            ]),
+          ),
+        ),
+      ),
+    );
+  }
+
+  List<Widget> _summaryCards({required ValueChanged<DateTime> onPick, required ValueChanged<SalonAppointment> onOpen}) {
+    final day = _day;
+    if (day == null || _date == null) return const [];
+    return [
+      MiniMonth(
+        month: _month ?? _date!,
+        selected: _date!,
+        today: day.today,
+        busyDays: day.busyDays,
+        onSelect: onPick,
+        onMonth: _showMonth,
+      ),
+      const SizedBox(height: 10),
+      UpNextCard(day: day, date: _date!, onOpen: onOpen),
+      const SizedBox(height: 10),
+      ServicesTodayCard(appointments: day.appointments, title: day.staffScoped ? 'My services' : 'Services today'),
+    ];
+  }
+
+  // ── Tablet ───────────────────────────────────────────────────────────────
+
+  Widget _tablet() {
+    final p = context.astra;
+    final day = _day;
+    final staff = day?.staffScoped ?? false;
+    return SafeArea(
+      bottom: false,
+      child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(22, 14, 18, 8),
+              // The week strip shares the title's line when the pane is wide
+              // (landscape) and drops to its own below it when it isn't, where
+              // the line overflowed (portrait, beside the summary).
+              child: LayoutBuilder(builder: (context, box) {
+                final inline = box.maxWidth >= 900;
+                final week = _date == null
+                    ? null
+                    : WeekStrip(
+                        selected: _date!,
+                        today: day?.today ?? DateUtils.dateOnly(DateTime.now()),
+                        busyDays: day?.busyDays ?? const {},
+                        onSelect: _select,
+                      );
+                final head = Row(children: [
+                  if (context.canPop()) ...[
+                    TabletIconButton(icon: Icons.chevron_left, tooltip: 'Back', onTap: () => context.pop()),
+                    const SizedBox(width: 10),
+                  ],
+                  Expanded(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text(staff ? 'My appointments' : 'Appointments',
+                          maxLines: 1, overflow: TextOverflow.ellipsis, style: serif(size: 26, color: p.ink)),
+                      Text(_subtitle, maxLines: 1, overflow: TextOverflow.ellipsis,
+                          style: ui(size: 11.5, weight: FontWeight.w600, color: p.textMuted)),
+                    ]),
+                  ),
+                  if (inline && week != null) SizedBox(width: 380, child: week),
+                  const SizedBox(width: 12),
+                  if (day != null) _summaryButton(tablet: true, onTap: () => setState(() => _summaryOpen = !_summaryOpen)),
+                  if (day?.canCreate ?? false) ...[
+                    const SizedBox(width: 8),
+                    TabletActionButton(label: 'New booking', icon: Icons.add, primary: true, onTap: () => _book()),
+                  ],
+                ]);
+                if (inline || week == null) return head;
+                return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [head, const SizedBox(height: 10), week]);
+              }),
+            ),
+            if (!staff && day != null)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(22, 0, 18, 10),
+                child: StatusLegend(
+                  counts: _counts,
+                  hidden: _hidden,
+                  onToggle: _toggleStatus,
+                  trailing: Text(
+                    day.canCreate ? 'Tap an empty slot to book it' : '',
+                    style: ui(size: 11, weight: FontWeight.w600, color: p.textMuted),
+                  ),
+                ),
+              ),
+            Expanded(
+              child: _body(
+                grid: (day) => Padding(
+                  padding: const EdgeInsets.fromLTRB(18, 0, 18, 18),
+                  child: DayGrid(
+                    date: _date!,
+                    staff: day.staff,
+                    appointments: _shown,
+                    now: day.now,
+                    onOpen: _open,
+                    onSlot: day.canCreate ? (s, t) => _book(staff: s, start: t) : null,
+                    minColumn: 120,
+                    hourHeight: 60,
+                  ),
+                ),
+                agenda: (day) => RefreshIndicator(
+                  onRefresh: _load,
+                  child: Align(
+                    alignment: Alignment.topLeft,
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 760),
+                      child: StaffAgenda(
+                        day: day,
+                        date: _date!,
+                        busyId: _advancing,
+                        onOpen: _open,
+                        onAdvance: _advance,
+                        padding: const EdgeInsets.fromLTRB(22, 6, 22, 40),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ]),
+        ),
+        if (day != null && _summaryOpen)
+          TabletPane(
+            width: 300,
+            edge: PaneEdge.left,
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(14, 16, 14, 24),
+              children: _summaryCards(onPick: _select, onOpen: _open),
+            ),
+          ),
+      ]),
+    );
+  }
+
+  // ── Shared ───────────────────────────────────────────────────────────────
+
+  Widget _body({required Widget Function(CalendarDay) grid, required Widget Function(CalendarDay) agenda}) {
+    final day = _day;
+    if (day == null) {
+      if (_loading) return const Center(child: CircularProgressIndicator());
+      return Center(
+        child: EmptyState(
+          icon: Icons.wifi_off,
+          title: 'Unavailable',
+          message: _error,
+          action: AstraButton(label: 'Retry', icon: Icons.refresh, expand: false, onTap: _load),
+        ),
+      );
+    }
+    if (!day.staffScoped && day.staff.isEmpty) {
+      return const Center(
+        child: EmptyState(
+          icon: Icons.people_outline,
+          title: 'No staff in this branch',
+          message: 'Active employees assigned to the branch show here as columns.',
+        ),
+      );
+    }
+    return Stack(children: [
+      Positioned.fill(child: day.staffScoped ? agenda(day) : grid(day)),
+      if (_loading)
+        const Positioned(top: 0, left: 0, right: 0, child: LinearProgressIndicator(minHeight: 2)),
+    ]);
+  }
+}

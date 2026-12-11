@@ -117,6 +117,19 @@ class AstraDrawer extends StatelessWidget {
                             onTap: () => context.isTablet
                                 ? _toTab(context, kReturnsTab)
                                 : _toRoute(context, Routes.salesReturns)),
+                      if (auth.hasPermission(PermissionSlug.appointmentView)) ...[
+                        _section(p, 'SALON'),
+                        _item(context, p,
+                            icon: Icons.calendar_month_outlined,
+                            label: 'Appointments',
+                            subtitle: auth.hasPermission(PermissionSlug.appointmentViewAll)
+                                ? 'Staff calendar · book & confirm'
+                                : 'Bookings · confirm & finish',
+                            active: context.isTablet && activeTab == kAppointmentsTab,
+                            onTap: () => context.isTablet
+                                ? _toTab(context, kAppointmentsTab)
+                                : _toRoute(context, Routes.appointments)),
+                      ],
                       if (auth.hasPermission(PermissionSlug.stockCheck) ||
                           auth.hasPermission(PermissionSlug.transferView))
                         _section(p, 'INVENTORY'),

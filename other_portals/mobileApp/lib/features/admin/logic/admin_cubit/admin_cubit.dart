@@ -68,70 +68,6 @@ class ReportRow extends Equatable {
   List<Object?> get props => [id, title, subtitle, value, amount, quantity, bills, staff, net, rate, date, time, wallet];
 }
 
-/// One student's card on Reports ▸ Wallet (App\Actions\V1\Report\WalletAction),
-/// or — with the student fields empty — the whole report's totals.
-class WalletFigures extends Equatable {
-  const WalletFigures({
-    this.admissionNo = '',
-    this.grade = '',
-    this.section = '',
-    this.cardUid = '',
-    this.cardStatus = '',
-    this.opening = 0,
-    this.added = 0,
-    this.spent = 0,
-    this.orderTill = '',
-    this.ordered = 0,
-    this.closing = 0,
-  });
-
-  factory WalletFigures.fromRow(Map<String, dynamic> m) => WalletFigures(
-        admissionNo: asStr(m['admission_no']),
-        grade: asStr(m['grade']),
-        section: asStr(m['section']),
-        cardUid: asStr(m['card_uid']),
-        cardStatus: asStr(m['card_status']),
-        opening: asNum(m['opening']).toDouble(),
-        added: asNum(m['added']).toDouble(),
-        spent: asNum(m['spent']).toDouble(),
-        orderTill: asStr(m['order_placed_till']),
-        ordered: asNum(m['order_placed_amount']).toDouble(),
-        closing: asNum(m['closing']).toDouble(),
-      );
-
-  factory WalletFigures.totals(Map<String, dynamic> m) => WalletFigures(
-        opening: asNum(m['total_opening']).toDouble(),
-        added: asNum(m['total_added']).toDouble(),
-        spent: asNum(m['total_spent']).toDouble(),
-        ordered: asNum(m['total_order_placed']).toDouble(),
-        closing: asNum(m['total_amount']).toDouble(),
-      );
-
-  final String admissionNo;
-  final String grade;
-  final String section;
-  final String cardUid;
-
-  /// `active` / `blocked`; '' when the student has no card.
-  final String cardStatus;
-  final double opening;
-  final double added;
-  final double spent;
-
-  /// The last day a paid pre-order is served after the period (`yyyy-MM-dd`),
-  /// '' when there is none; [ordered] is what those orders cost.
-  final String orderTill;
-  final double ordered;
-  final double closing;
-
-  /// `12 · A`, or whichever of the two is set.
-  String get classLabel => [grade, section].where((e) => e.isNotEmpty).join(' · ');
-
-  @override
-  List<Object?> get props =>
-      [admissionNo, grade, section, cardUid, cardStatus, opening, added, spent, orderTill, ordered, closing];
-}
-
 /// The loaded breakdown for one report type, held so the By Item / By Category /
 /// By Staff toggle can restore it without another round-trip. Carries the
 /// pagination cursor too, so a list you had already scrolled comes back as you
@@ -725,6 +661,23 @@ class AdminCubit extends Cubit<AdminState> {
           totalRefunds: asNum(data.summary['total_refunds']).toDouble(),
           staffCount: asNum(data.summary['students']).toInt(),
           ownOnly: asStr(data.summary['scope']) == 'mine',
+        );
+      case ReportExportKind.wallet:
+        // In the order on screen when the Wallet tab is open, else A → Z.
+        final onScreen = isWallet(state.reportType);
+        final data = await _allReportRows('wallet', start, end,
+            sort: onScreen ? state.sortKey : 'name',
+            direction: !onScreen || state.sortAscending ? 'asc' : 'desc');
+        return ReportExport(
+          kind: kind,
+          startDate: from,
+          endDate: to,
+          generatedAt: now,
+          lines: data.rows.map(ReportExportLine.wallet).toList(),
+          lineCount: data.total,
+          totalAmount: asNum(data.summary['total_amount']).toDouble(),
+          staffCount: asNum(data.summary['students']).toInt(),
+          walletTotals: WalletFigures.totals(data.summary),
         );
     }
   }

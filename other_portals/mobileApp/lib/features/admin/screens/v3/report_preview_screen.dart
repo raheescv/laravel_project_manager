@@ -37,6 +37,7 @@ enum ExportReport {
   staff('Staff Sales', 'Revenue per person', Icons.people_alt_outlined),
   commission('Staff Commission', 'Commission per person and product', Icons.percent_rounded),
   recharges('Card Recharges', 'Student card top-ups and refunds', Icons.account_balance_wallet_outlined),
+  wallet('Student Wallet', 'Every card balance · A4 landscape', Icons.savings_outlined),
   daySession('Sale Bill Report', 'The day session in the date filter', Icons.receipt_long_outlined);
 
   const ExportReport(this.title, this.hint, this.icon);
@@ -53,12 +54,13 @@ enum ExportReport {
         ExportReport.staff => ReportExportKind.stylists,
         ExportReport.commission => ReportExportKind.commission,
         ExportReport.recharges => ReportExportKind.recharges,
+        ExportReport.wallet => ReportExportKind.wallet,
         ExportReport.daySession => null,
       };
 
   /// Every report is also laid out on the thermal roll, so the preview offers
   /// A4 or the roll width.
-  bool get hasRoll => true;
+  bool get hasRoll => this != ExportReport.wallet;
 }
 
 /// The paper a report is laid out on.
@@ -77,7 +79,8 @@ List<ExportReport> printableReports(BuildContext context, [List<ExportReport> re
   return [
     for (final r in reports)
       if (auth.hasPermission(r == ExportReport.daySession ? PermissionSlug.daySessionPrint : PermissionSlug.report) &&
-          (r != ExportReport.recharges || canSeeRecharges(context)))
+          (r != ExportReport.recharges || canSeeRecharges(context)) &&
+          (r != ExportReport.wallet || canSeeWallet(context)))
         r,
   ];
 }
@@ -318,7 +321,8 @@ class _ReportPreviewScreenState extends State<ReportPreviewScreen> {
   /// none); A4 always goes through the dialog, where the printer is picked.
   Future<void> _print(_Doc doc) async {
     if (!_roll) {
-      await PdfExport.printDialog(doc.bytes, doc.fileName);
+      await PdfExport.printDialog(doc.bytes, doc.fileName,
+          format: _report == ExportReport.wallet ? PdfPageFormat.a4.landscape : PdfPageFormat.a4);
       return;
     }
     final printer = context.read<PrintSettingsCubit>();
@@ -371,6 +375,7 @@ class _ReportPreviewScreenState extends State<ReportPreviewScreen> {
         ? 'Sale Bill Report #${widget.sessionId}'
         : _report.title;
     if (_roll) return '$what · ${context.read<PrintSettingsCubit>().width.label} roll';
+    if (_report == ExportReport.wallet) return '$what · A4 landscape, every student';
     return _report == ExportReport.daySession ? '$what · A4' : '$what · A4, every line in the range';
   }
 

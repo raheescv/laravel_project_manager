@@ -8,6 +8,7 @@ import 'package:invo/shared/widgets/astra_drawer.dart';
 import 'package:invo/shared/widgets/nav_hide.dart';
 import 'package:invo/shared/widgets/astra_side_rail.dart';
 import 'package:invo/features/token/screens/v3/token_screen.dart';
+import 'package:invo/features/appointment/screens/v3/appointments_screen.dart';
 import 'package:invo/features/admin/screens/v3/dashboard_screen.dart';
 import 'package:invo/features/admin/screens/v3/reports_screen.dart';
 import 'package:invo/features/sales/screens/v3/sales_list_screen.dart';
@@ -191,6 +192,8 @@ class _HomeShellState extends State<HomeShell> {
             () => NewStockTransferScreen(
                 type: tab == kRequestStockTab ? TransferType.request : TransferType.send,
                 onClose: (created) => _closeTransferForm(tab, created))),
+      // [kAppointmentsTab].
+      extra(kAppointmentsTab, PermissionSlug.appointmentView, () => const AppointmentsScreen()),
     ];
   }
 

@@ -81,7 +81,9 @@ Future<Uint8List> buildReportPdf(ReportExport data, ReportPdfBrand brand) async 
   doc.addPage(
     pw.MultiPage(
       pageTheme: pw.PageTheme(
-        pageFormat: PdfPageFormat.a4,
+        // The wallet's thirteen columns need the long edge — the school's
+        // sheet is landscape too.
+        pageFormat: data.kind == ReportExportKind.wallet ? PdfPageFormat.a4.landscape : PdfPageFormat.a4,
         margin: const pw.EdgeInsets.fromLTRB(36, 32, 36, 28),
         theme: theme,
       ),
@@ -97,6 +99,7 @@ Future<Uint8List> buildReportPdf(ReportExport data, ReportPdfBrand brand) async 
             _breakdown(data, tone, brand),
           ReportExportKind.commission => _commission(data, tone, brand),
           ReportExportKind.recharges => _recharges(data, tone, brand),
+          ReportExportKind.wallet => _wallet(data, tone),
         },
       ],
     ),
@@ -173,6 +176,9 @@ pw.Widget _masthead(ReportExport d, ReportPdfBrand b, _Tone tone, String range) 
 String _filterLine(ReportExport d, ReportPdfBrand b) {
   if (d.kind == ReportExportKind.commission) {
     return d.staffName.isEmpty ? 'All staff' : 'Staff: ${d.staffName}';
+  }
+  if (d.kind == ReportExportKind.wallet) {
+    return 'Active students  ·  Ordered = paid pre-orders served after the period, already off the closing balance';
   }
   if (d.kind == ReportExportKind.recharges) {
     final by = b.preparedBy.trim();
@@ -649,6 +655,85 @@ List<pw.Widget> _recharges(ReportExport d, _Tone tone, ReportPdfBrand b) {
     if (d.truncated)
       _note('The list stops at ${lines.length} of ${d.lineCount} entries; the totals cover all of them. '
           'Export a shorter range to list every entry.'),
+  ];
+}
+
+// ---- Student Wallet ----------------------------------------------------------
+
+/// Every active student's card for the range, laid out like the school's
+/// Excel sheet: admission number, class, card, opening, added, spent, the paid
+/// pre-orders served after the range (to which day, and for how much) and the
+/// closing balance. Landscape, so every column keeps its figures whole.
+List<pw.Widget> _wallet(ReportExport d, _Tone tone) {
+  const heading = 'Students';
+  final lines = d.lines;
+  if (lines.isEmpty) return [_section(heading, tone), _note('No active students.')];
+  final totals = d.walletTotals ?? const WalletFigures();
+
+  /// A figure cell — a dash for nothing, as on the sheet.
+  String fig(double v) => _same(v, 0) ? '-' : _amt(v);
+
+  return [
+    _section('Summary', tone),
+    _kpiRow(
+      [
+        _Kpi('Students', '${d.staffCount}'),
+        _Kpi('Opening', Money.of(totals.opening)),
+        _Kpi('Added', Money.of(totals.added), color: _good),
+        _Kpi('Spent', Money.of(totals.spent)),
+        _Kpi('Pre-ordered', Money.of(totals.ordered), color: totals.ordered > 0 ? _warn : null),
+        _Kpi('On cards', Money.of(totals.closing), color: totals.closing < 0 ? _bad : tone.accent),
+      ],
+      tone,
+    ),
+    _section(heading, tone,
+        note: d.truncated ? 'First ${lines.length} of ${d.lineCount}' : _count(lines.length, 'student')),
+    _table(
+      tone,
+      [
+        const _Col('#', 0.55),
+        const _Col('Admission No', 1.5),
+        const _Col('Student', 2.55),
+        const _Col('Grade', 0.8),
+        const _Col('Section', 1.1),
+        const _Col('Card', 1.65),
+        const _Col('Card Status', 1.1),
+        _Col(_withCurrency('Opening'), 1.35, right: true),
+        const _Col('Added', 1.1, right: true),
+        const _Col('Spent', 1.1, right: true),
+        const _Col('Order Till', 1.55, right: true),
+        const _Col('Ordered', 1.1, right: true),
+        const _Col('Closing', 1.3, right: true),
+      ],
+      [
+        for (var i = 0; i < lines.length; i++)
+          () {
+            final w = lines[i].wallet ?? const WalletFigures();
+            return [
+              '${i + 1}',
+              w.admissionNo,
+              lines[i].name,
+              w.grade,
+              w.section,
+              w.cardUid,
+              w.cardUid.isEmpty ? '' : _titleCase(w.cardStatus),
+              fig(w.opening),
+              fig(w.added),
+              fig(w.spent),
+              w.orderTill.isEmpty ? '' : DateFormat('dd-MMM-yyyy').format(DateTime.parse(w.orderTill)),
+              fig(w.ordered),
+              _amt(w.closing),
+            ];
+          }(),
+      ],
+      total: [
+        '', 'Total', '', '', '', '', '',
+        fig(totals.opening), fig(totals.added), fig(totals.spent), '', fig(totals.ordered), _amt(totals.closing),
+      ],
+    ),
+    if (d.truncated)
+      _note('The list stops at ${lines.length} of ${d.lineCount} students; the totals cover all of them. '
+          'Export the Excel sheet to list every student.'),
   ];
 }
 

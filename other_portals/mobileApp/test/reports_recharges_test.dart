@@ -73,7 +73,8 @@ void main() {
     expect(d.admin.lastSort, 'date', reason: 'a history opens in date order, not ranked by amount');
 
     // Leaving the history puts the next breakdown back on its own default.
-    await tester.tap(find.text('By Item'));
+    // A school with both card reports drops the "By" to fit six segments.
+    await tester.tap(find.text('Item'));
     await settle(tester);
     expect(d.admin.lastSort, 'amount');
     expect(tester.takeException(), isNull);

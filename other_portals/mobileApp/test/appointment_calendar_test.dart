@@ -1,0 +1,153 @@
+import 'dart:io';
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:google_fonts/google_fonts.dart';
+
+import 'package:invo/features/appointment/domain/repository/appointment_repository.dart';
+import 'package:invo/features/appointment/screens/v3/appointments_screen.dart';
+import 'package:invo/features/appointment/screens/v3/booking_screen.dart';
+import 'package:invo/shared/domain/constants/global_variables.dart';
+
+import 'support/fake_appointment_repository.dart';
+import 'support/test_harness.dart';
+
+/// The salon calendar, direction A: an admin gets a staff-column grid with the
+/// summary (docked on a tablet); a staff-scoped employee gets "My appointments"
+/// with no phone numbers; a booking can be written and saved.
+void main() {
+  setUpAll(() async {
+    GoogleFonts.config.allowRuntimeFetching = false;
+    for (final weight in ['regular', '500', '600', '700', '800', '900']) {
+      final file = weight == 'regular' || weight == '500' ? 'Regular' : 'Bold';
+      final bytes = File('assets/fonts/IBMPlexSansArabic-$file.ttf').readAsBytesSync();
+      await (FontLoader('Inter_$weight')..addFont(Future.value(ByteData.view(bytes.buffer)))).load();
+    }
+  });
+
+  Future<FakeAppointmentRepository> pumpAt(WidgetTester tester, Size size, {bool staff = false}) async {
+    final d = TestHarness();
+    await d.init(admin: true);
+    addTearDown(d.dispose);
+    final repo = FakeAppointmentRepository(staffScoped: staff);
+    serviceLocator.registerLazySingleton<AppointmentRepository>(() => repo);
+    tester.view.physicalSize = size;
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(d.wrap(const AppointmentsScreen()));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(tester.takeException(), isNull);
+    return repo;
+  }
+
+  const phone = Size(402, 874);
+  const tablet = Size(1194, 834);
+
+  testWidgets('an admin phone shows every staff column and the status chips', (tester) async {
+    await pumpAt(tester, phone);
+
+    expect(find.text('Appointments'), findsOneWidget);
+    expect(find.text('Amira Haddad'), findsOneWidget);
+    expect(find.text('Booked'), findsOneWidget);
+    expect(find.text('Confirmed'), findsOneWidget);
+    expect(find.text('Finished'), findsOneWidget);
+    expect(find.text('New booking'), findsOneWidget);
+    // Cancelled bookings are hidden until their chip is turned on.
+    expect(find.text('Aisha Rahman'), findsNothing);
+    await tester.tap(find.text('Cancelled'));
+    await tester.pump();
+    expect(find.text('Aisha Rahman'), findsOneWidget);
+  });
+
+  testWidgets('a booking opens with its client, services and the next step', (tester) async {
+    final repo = await pumpAt(tester, tablet);
+
+    await tester.tap(find.text('Dana Haddad').first);
+    await tester.pumpAndSettle();
+    expect(find.text('5550 005'), findsOneWidget);
+    expect(find.text('Confirm'), findsOneWidget);
+
+    await tester.tap(find.text('Confirm'));
+    await tester.pumpAndSettle();
+    expect(repo.statusChanges, [(5, 'confirmed')]);
+    expect(find.text('Mark as finished'), findsOneWidget);
+  });
+
+  testWidgets('the tablet keeps the summary docked and can fold it away', (tester) async {
+    await pumpAt(tester, tablet);
+
+    expect(find.text('UP NEXT'), findsOneWidget);
+    expect(find.text('SERVICES TODAY'), findsOneWidget);
+    await tester.tap(find.byIcon(Icons.insights_rounded));
+    await tester.pump();
+    expect(find.text('UP NEXT'), findsNothing);
+  });
+
+  testWidgets('a staff member sees only their day, without phone numbers', (tester) async {
+    await pumpAt(tester, phone, staff: true);
+
+    expect(find.text('My appointments'), findsOneWidget);
+    expect(find.text('Client phone numbers are hidden in your view'), findsOneWidget);
+    expect(find.text('Salma Idris'), findsNothing);
+    expect(find.text('Dana Haddad'), findsOneWidget);
+    expect(find.textContaining('5550'), findsNothing);
+  });
+
+  testWidgets('a new booking is saved with its services and staff', (tester) async {
+    final repo = await pumpAt(tester, tablet);
+
+    await tester.tap(find.text('New booking'));
+    await tester.pumpAndSettle();
+    Finder inForm(String text) => find.descendant(of: find.byType(BookingScreen), matching: find.text(text));
+    await tester.tap(inForm('New client'));
+    await tester.pump();
+    // The tablet is a till now: the service search comes first, so find the
+    // client's name field by its hint.
+    expect(find.descendant(of: find.byType(BookingScreen), matching: find.byType(GridView)), findsOneWidget);
+    await tester.enterText(find.widgetWithText(TextField, 'Name'), 'Walk-in Guest');
+    await tester.tap(inForm('Gel Manicure'));
+    await tester.pump();
+    await tester.tap(inForm('Layla').first);
+    await tester.pump();
+    // Picked: the line folds to Layla alone, and Change opens the list again.
+    expect(inForm('Hana'), findsNothing);
+    await tester.tap(inForm('Change'));
+    await tester.pump();
+    expect(inForm('Hana'), findsOneWidget);
+    await tester.tap(inForm('Layla').first);
+    await tester.pump();
+    expect(inForm('Change'), findsOneWidget);
+    await tester.tap(inForm('18:30'));
+    await tester.pump();
+    await tester.tap(inForm('Save booking'));
+    await tester.pumpAndSettle();
+
+    expect(repo.booked, hasLength(1));
+    expect(repo.booked.single.items.single.service.name, 'Gel Manicure');
+    expect(repo.booked.single.items.single.employeeId, 3);
+  });
+
+  testWidgets('a service family is one tile that asks which size, as the till does', (tester) async {
+    await pumpAt(tester, tablet);
+
+    await tester.tap(find.text('New booking'));
+    await tester.pumpAndSettle();
+    Finder inForm(String text) => find.descendant(of: find.byType(BookingScreen), matching: find.text(text));
+    expect(inForm('Hair Wash'), findsOneWidget);
+    expect(inForm('2 sizes'), findsOneWidget);
+
+    await tester.tap(inForm('Hair Wash'));
+    await tester.pumpAndSettle();
+    expect(find.text('Short'), findsOneWidget);
+    expect(find.text('Out of stock'), findsNothing);
+    expect(find.text('45 min · 70.00'), findsOneWidget);
+
+    await tester.tap(find.text('Long'));
+    await tester.pumpAndSettle();
+    expect(find.descendant(of: find.byType(BookingScreen), matching: find.textContaining('Hair Wash · Long', findRichText: true)),
+        findsOneWidget);
+  });
+}

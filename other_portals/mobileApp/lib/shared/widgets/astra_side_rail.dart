@@ -72,6 +72,11 @@ const int kSendStockTab = 17;
 const int kRequestStockTab = 18;
 const kStockTransferChildTabs = {kSendStockTab, kRequestStockTab};
 
+/// Appointments (`appointment.view`): the salon calendar — a shell destination
+/// on tablet like Stock Transfer, so the day and the summary survive a trip
+/// elsewhere.
+const int kAppointmentsTab = 19;
+
 /// The rail's scrolling destinations, in display order. Dashboard and Settings
 /// are not in it: the pinned logo is the way home, and Settings is pinned in
 /// the footer beside Log out.
@@ -89,6 +94,8 @@ List<({IconData icon, String label, int tab})> railDestinations(BuildContext con
         auth.hasPermission(PermissionSlug.studentView))
       (icon: Icons.school_outlined, label: 'Students', tab: kStudentsTab),
     tab(1),
+    if (auth.hasPermission(PermissionSlug.appointmentView))
+      (icon: Icons.calendar_month_outlined, label: 'Appts', tab: kAppointmentsTab),
     if (auth.hasPermission(PermissionSlug.saleReturnView))
       (icon: Icons.assignment_return_outlined, label: 'Returns', tab: kReturnsTab),
     if (auth.hasPermission(PermissionSlug.stockCheck))

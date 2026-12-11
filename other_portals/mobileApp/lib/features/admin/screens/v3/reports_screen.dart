@@ -309,8 +309,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
       'categorywise' => ExportReport.categories,
       'commission' => ExportReport.commission,
       'recharges' => ExportReport.recharges,
-      // The wallet leaves as Excel from its own toolbar button, not as a PDF.
-      'wallet' => ExportReport.overview,
+      'wallet' => ExportReport.wallet,
       _ => ExportReport.staff,
     };
   }
@@ -900,12 +899,13 @@ class _ReportsScreenState extends State<ReportsScreen> {
   /// width under shorter labels.
   Widget _breakdownToolbar(AdminCubit admin, {bool inlineChips = false}) {
     final wide = context.isTablet;
+    // A school with both card reports carries six segments; the "By" goes so
+    // they still sit beside the type group on a landscape tablet.
+    final by = wide && !(_canSeeRecharges && _canSeeWallet) ? 'By ' : '';
     final segments = _sunkGroup(expand: !wide, children: [
-      _breakdownSegment(admin, wide ? 'By Item' : 'Item', 'itemwise', Icons.inventory_2_rounded, compact: !wide),
-      _breakdownSegment(admin, wide ? 'By Category' : 'Category', 'categorywise', Icons.category_rounded,
-          compact: !wide),
-      _breakdownSegment(admin, wide ? 'By Staff' : 'Staff', 'employeewise', Icons.people_alt_rounded,
-          compact: !wide),
+      _breakdownSegment(admin, '${by}Item', 'itemwise', Icons.inventory_2_rounded, compact: !wide),
+      _breakdownSegment(admin, '${by}Category', 'categorywise', Icons.category_rounded, compact: !wide),
+      _breakdownSegment(admin, '${by}Staff', 'employeewise', Icons.people_alt_rounded, compact: !wide),
       _breakdownSegment(admin, 'Commission', 'commission', Icons.percent_rounded, compact: !wide),
       if (_canSeeRecharges)
         _breakdownSegment(admin, 'Recharges', 'recharges', Icons.account_balance_wallet_rounded, compact: !wide),
@@ -2122,7 +2122,12 @@ class _ReportsScreenState extends State<ReportsScreen> {
           children: [
             const Icon(Icons.table_view_rounded, size: 15, color: Colors.white),
             const SizedBox(width: 7),
-            Text('Export Excel', style: ui(size: 11.5, weight: FontWeight.w800, color: Colors.white)),
+            Flexible(
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text('Export Excel', style: ui(size: 11.5, weight: FontWeight.w800, color: Colors.white)),
+              ),
+            ),
           ],
         ),
       ),

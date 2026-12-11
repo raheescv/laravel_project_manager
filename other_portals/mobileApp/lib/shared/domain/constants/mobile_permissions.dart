@@ -49,6 +49,13 @@ abstract final class PermissionSlug {
   static const transferView = 'inventory transfer.view';
   static const transferCreate = 'inventory transfer.create';
   static const transferApprove = 'inventory transfer.approve';
+  // Salon appointment calendar: see it, book, and change status / add
+  // services. Without `view all` an employee sees only their own bookings,
+  // with no client phone numbers or prices (the server enforces it).
+  static const appointmentView = 'appointment.view';
+  static const appointmentViewAll = 'appointment.view all';
+  static const appointmentCreate = 'appointment.create';
+  static const appointmentEdit = 'appointment.edit';
   static const studentCardAssign = 'student card.assign';
   // The Students page (list → student → statement), and recording a top-up
   // (add) or deduction (refund) on a card from it.
@@ -196,6 +203,34 @@ const mobilePermissions = <MobilePermission>[
     description: 'Approve, confirm receipt of, or reject transfers',
     group: 'Inventory',
     icon: Icons.verified_outlined,
+  ),
+  MobilePermission(
+    slug: PermissionSlug.appointmentView,
+    label: 'Appointments',
+    description: 'Open the salon appointment calendar',
+    group: 'Appointments',
+    icon: Icons.calendar_month_outlined,
+  ),
+  MobilePermission(
+    slug: PermissionSlug.appointmentViewAll,
+    label: 'All Staff Appointments',
+    description: "See every stylist's bookings, client phones and prices — not just your own",
+    group: 'Appointments',
+    icon: Icons.groups_outlined,
+  ),
+  MobilePermission(
+    slug: PermissionSlug.appointmentCreate,
+    label: 'Book Appointment',
+    description: 'Book a client in for one or more services',
+    group: 'Appointments',
+    icon: Icons.event_available_outlined,
+  ),
+  MobilePermission(
+    slug: PermissionSlug.appointmentEdit,
+    label: 'Update Appointment',
+    description: 'Confirm, finish or cancel a booking and add services',
+    group: 'Appointments',
+    icon: Icons.edit_calendar_outlined,
   ),
   MobilePermission(
     slug: PermissionSlug.tokenIssue,

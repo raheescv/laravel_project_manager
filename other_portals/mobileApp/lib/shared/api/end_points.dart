@@ -96,6 +96,13 @@ class EndPoints {
   static String stockCheckScan(int id) => '/stock-check/$id/scan';
   static String stockCheckStatus(int id) => '/stock-check/$id/status';
 
+  // ---- Salon appointments (`appointment.*`) ----
+  static const String appointments = '/appointments';
+  static const String appointmentCalendar = '/appointments/calendar';
+  static const String appointmentServices = '/appointments/services';
+  static String appointmentServicesOf(int id) => '/appointments/$id/services';
+  static String appointmentStatus(int id) => '/appointments/$id/status';
+
   // ---- Stock Transfer (`inventory transfer.*`) ----
   static const String stockTransfer = '/stock-transfer';
   static const String stockTransferMeta = '/stock-transfer/meta';

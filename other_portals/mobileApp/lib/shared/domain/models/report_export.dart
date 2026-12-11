@@ -10,7 +10,8 @@ enum ReportExportKind {
   categories('Category Sales', 'category-sales'),
   stylists('Staff Sales', 'staff-sales'),
   commission('Staff Commission', 'staff-commission'),
-  recharges('Card Recharges', 'card-recharges');
+  recharges('Card Recharges', 'card-recharges'),
+  wallet('Student Wallet', 'student-wallet');
 
   const ReportExportKind(this.title, this.slug);
 
@@ -39,6 +40,7 @@ class ReportExportLine extends Equatable {
     this.rate = 0,
     this.date = '',
     this.method = '',
+    this.wallet,
   });
 
   /// The staff member's user id on a staff line ('' on item lines), so the
@@ -118,10 +120,25 @@ class ReportExportLine extends Equatable {
       );
 
   /// Whether a recharge line took money off the card.
+  /// One student's card on the Student Wallet report: the student is [name],
+  /// the closing balance [amount], every other figure in [wallet].
+  factory ReportExportLine.wallet(Map<String, dynamic> j) {
+    final figures = WalletFigures.fromRow(j);
+    return ReportExportLine(
+      id: asStr(j['id']),
+      name: asStr(j['student_name']),
+      amount: figures.closing,
+      wallet: figures,
+    );
+  }
+
+  /// The Student Wallet report's card figures; null on every other report.
+  final WalletFigures? wallet;
+
   bool get isRefund => amount < 0;
 
   @override
-  List<Object?> get props => [id, name, code, quantity, bills, items, amount, staff, net, rate, date, method];
+  List<Object?> get props => [id, name, code, quantity, bills, items, amount, staff, net, rate, date, method, wallet];
 }
 
 /// One day of the overview's day-by-day table, rolled up from bill-wise rows.
@@ -175,6 +192,7 @@ class ReportExport {
     this.staffCount = 0,
     this.staffName = '',
     this.totalRefunds = 0,
+    this.walletTotals,
     this.ownOnly = false,
     this.rankByQty = false,
     this.productType,
@@ -225,6 +243,9 @@ class ReportExport {
   /// net (top-ups less refunds), so top-ups are the two added together.
   final double totalRefunds;
 
+  /// The Student Wallet report's column totals; null on every other report.
+  final WalletFigures? walletTotals;
+
   /// Whether the recharge report holds only the entries the signed-in user
   /// recorded (no full recharge report permission).
   final bool ownOnly;
@@ -238,4 +259,68 @@ class ReportExport {
   bool get truncated => lines.length < lineCount;
 
   String get fileName => '${kind.slug}_${Dates.iso(startDate)}_${Dates.iso(endDate)}.pdf';
+}
+
+/// One student's card on Reports ▸ Wallet (App\Actions\V1\Report\WalletAction),
+/// or — with the student fields empty — the whole report's totals.
+class WalletFigures extends Equatable {
+  const WalletFigures({
+    this.admissionNo = '',
+    this.grade = '',
+    this.section = '',
+    this.cardUid = '',
+    this.cardStatus = '',
+    this.opening = 0,
+    this.added = 0,
+    this.spent = 0,
+    this.orderTill = '',
+    this.ordered = 0,
+    this.closing = 0,
+  });
+
+  factory WalletFigures.fromRow(Map<String, dynamic> m) => WalletFigures(
+        admissionNo: asStr(m['admission_no']),
+        grade: asStr(m['grade']),
+        section: asStr(m['section']),
+        cardUid: asStr(m['card_uid']),
+        cardStatus: asStr(m['card_status']),
+        opening: asNum(m['opening']).toDouble(),
+        added: asNum(m['added']).toDouble(),
+        spent: asNum(m['spent']).toDouble(),
+        orderTill: asStr(m['order_placed_till']),
+        ordered: asNum(m['order_placed_amount']).toDouble(),
+        closing: asNum(m['closing']).toDouble(),
+      );
+
+  factory WalletFigures.totals(Map<String, dynamic> m) => WalletFigures(
+        opening: asNum(m['total_opening']).toDouble(),
+        added: asNum(m['total_added']).toDouble(),
+        spent: asNum(m['total_spent']).toDouble(),
+        ordered: asNum(m['total_order_placed']).toDouble(),
+        closing: asNum(m['total_amount']).toDouble(),
+      );
+
+  final String admissionNo;
+  final String grade;
+  final String section;
+  final String cardUid;
+
+  /// `active` / `blocked`; '' when the student has no card.
+  final String cardStatus;
+  final double opening;
+  final double added;
+  final double spent;
+
+  /// The last day a paid pre-order is served after the period (`yyyy-MM-dd`),
+  /// '' when there is none; [ordered] is what those orders cost.
+  final String orderTill;
+  final double ordered;
+  final double closing;
+
+  /// `12 · A`, or whichever of the two is set.
+  String get classLabel => [grade, section].where((e) => e.isNotEmpty).join(' · ');
+
+  @override
+  List<Object?> get props =>
+      [admissionNo, grade, section, cardUid, cardStatus, opening, added, spent, orderTill, ordered, closing];
 }

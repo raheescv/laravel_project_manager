@@ -80,6 +80,9 @@ class Routes {
   static String stockTransferNewOf(String type) => '$stockTransferNew?type=$type';
   static String stockTransferDetail(int id) => '$stockTransfer/$id';
 
+  // ---- Salon appointments (`appointment.view`) ----
+  static const String appointments = '/appointments';
+
   // ---- Queue tokens (`sale.queue token`) ----
   static const String token = '/token';
   static const String tokenSettings = '/token/settings';

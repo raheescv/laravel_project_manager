@@ -1,5 +1,6 @@
 // GENERATED barrel — re-exports this folder's public API (skeleton §17).
 export 'admin/index.dart';
+export 'appointment/index.dart';
 export 'auth/index.dart';
 export 'catalog/index.dart';
 export 'profile/index.dart';

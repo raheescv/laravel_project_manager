@@ -24,10 +24,11 @@ class PdfExport {
 
   /// The platform print dialog, on A4 as the pages were built. False when the
   /// user backs out of it.
-  static Future<bool> printDialog(Uint8List bytes, String name) => Printing.layoutPdf(
+  static Future<bool> printDialog(Uint8List bytes, String name, {PdfPageFormat format = PdfPageFormat.a4}) =>
+      Printing.layoutPdf(
         onLayout: (_) => bytes,
         name: name,
-        format: PdfPageFormat.a4,
+        format: format,
         dynamicLayout: false,
       );
 

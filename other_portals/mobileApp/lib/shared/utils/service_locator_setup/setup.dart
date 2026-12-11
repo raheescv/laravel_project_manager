@@ -2,6 +2,8 @@ import 'package:flutter/foundation.dart';
 import 'package:invo/features/admin/domain/repository/admin_repository.dart';
 import 'package:invo/features/admin/domain/services/admin_service.dart';
 import 'package:invo/features/app_update/domain/repository/app_update_repository.dart';
+import 'package:invo/features/appointment/domain/repository/appointment_repository.dart';
+import 'package:invo/features/appointment/domain/services/appointment_service.dart';
 import 'package:invo/features/app_update/domain/services/app_update_service.dart';
 import 'package:invo/features/app_update/logic/app_update_cubit/app_update_cubit.dart';
 import 'package:invo/features/auth/domain/repository/auth_repository.dart';
@@ -100,6 +102,7 @@ Future<void> setUpServiceLocator() async {
     ..registerLazySingleton<SaleReturnRepository>(SaleReturnService.new)
     ..registerLazySingleton<StockCheckRepository>(StockCheckService.new)
     ..registerLazySingleton<StockTransferRepository>(StockTransferService.new)
+    ..registerLazySingleton<AppointmentRepository>(AppointmentService.new)
     ..registerLazySingleton<CatalogRepository>(CatalogService.new)
     ..registerLazySingleton<AdminRepository>(AdminService.new)
     ..registerLazySingleton<StudentCardRepository>(StudentCardService.new)
