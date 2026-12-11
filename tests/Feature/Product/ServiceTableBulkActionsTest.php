@@ -1,10 +1,46 @@
 <?php
 
 use App\Livewire\Service\Table;
+use App\Models\Product;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
 use Livewire\Livewire;
 use Spatie\Permission\Models\Permission;
 use Tests\Support\PosWorld;
+
+/** Puts the product on a completed sale, so it counts as "used in sales". */
+function sellProduct(PosWorld $world, Product $product): void
+{
+    $saleId = DB::table('sales')->insertGetId([
+        'tenant_id' => $world->tenant->id,
+        'branch_id' => $world->branch->id,
+        'account_id' => $world->accounts['general_customer'],
+        'customer_name' => 'Walk-in Customer',
+        'invoice_no' => 'INV-USED-'.$product->id,
+        'date' => now()->toDateString(),
+        'gross_amount' => 50,
+        'status' => 'completed',
+        'created_by' => $world->user->id,
+        'created_at' => now(),
+        'updated_at' => now(),
+    ]);
+    DB::table('sale_items')->insert([
+        'tenant_id' => $world->tenant->id,
+        'sale_id' => $saleId,
+        'employee_id' => $world->user->id,
+        'inventory_id' => (int) $product->inventories()->value('id'),
+        'product_id' => $product->id,
+        'unit_id' => $product->unit_id,
+        'unit_price' => 50,
+        'quantity' => 1,
+        'discount' => 0,
+        'tax' => 0,
+        'created_by' => $world->user->id,
+        'updated_by' => $world->user->id,
+        'created_at' => now(),
+        'updated_at' => now(),
+    ]);
+}
 
 /**
  * The service list's floating bulk bar: shown only with a selection, and able
@@ -80,4 +116,19 @@ it('forbids a bulk update without service edit permission', function (): void {
         ->set('selected', [$this->service->id])
         ->call('updateSelling', false)
         ->assertForbidden();
+});
+
+it('skips a service already used in sales and still deletes the rest', function (): void {
+    sellProduct($this->world, $this->service);
+    $unused = Product::factory()->create(['tenant_id' => $this->world->tenant->id, 'unit_id' => $this->world->product->unit_id, 'department_id' => $this->world->product->department_id, 'main_category_id' => $this->world->product->main_category_id, 'type' => 'service', 'name' => 'Unused Service']);
+
+    Livewire::test(Table::class)
+        ->set('selected', [$this->service->id, $unused->id])
+        ->call('delete')
+        ->assertSet('selected', [])
+        ->assertDispatched('success')
+        ->assertDispatched('warning');
+
+    expect(Product::find($this->service->id))->not->toBeNull()
+        ->and(Product::find($unused->id))->toBeNull();
 });

@@ -10,7 +10,13 @@ use Exception;
 
 class DeleteAction
 {
-    public function execute($id)
+    /**
+     * Deletes a product only when no sale, sale return or purchase line uses it.
+     * Usage is checked before the delete, so a refusal never touches the row.
+     *
+     * @return array{success: bool, message: string, data?: Product}
+     */
+    public function execute(int|string $id): array
     {
         try {
             $model = Product::find($id);
@@ -21,29 +27,29 @@ class DeleteAction
             if ($variantCount) {
                 throw new Exception("{$model->name} has {$variantCount} variant(s). Delete the variants first.", 1);
             }
-            if (! $model->delete()) {
-                throw new Exception('Oops! Something went wrong while deleting the Product. Please try again.', 1);
-            }
-
             $saleItemCount = SaleItem::where('product_id', $id)->count();
             if ($saleItemCount) {
-                throw new Exception('product already used in sales.', 1);
+                throw new Exception("{$model->name} is already used in sales.", 1);
             }
 
             $saleReturnItemCount = SaleReturnItem::where('product_id', $id)->count();
             if ($saleReturnItemCount) {
-                throw new Exception('product already used in sales return.', 1);
+                throw new Exception("{$model->name} is already used in sales return.", 1);
             }
 
             $purchaseItemCount = PurchaseItem::where('product_id', $id)->count();
             if ($purchaseItemCount) {
-                throw new Exception('product already used in Purchases.', 1);
+                throw new Exception("{$model->name} is already used in purchases.", 1);
+            }
+
+            if (! $model->delete()) {
+                throw new Exception('Oops! Something went wrong while deleting the Product. Please try again.', 1);
             }
 
             $model->inventories()->delete();
 
             $return['success'] = true;
-            $return['message'] = 'Successfully Update Product';
+            $return['message'] = 'Successfully Deleted Product';
             $return['data'] = $model;
         } catch (\Throwable $th) {
             $return['success'] = false;

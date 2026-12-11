@@ -105,10 +105,9 @@ it('hides prices from the service list for an employee', function (): void {
 
 it('sends a service family\'s sizes with their family so the calendar can group them', function (): void {
     $wash = SalonCalendar::service($this->world, 'Hair Wash', 30, 0);
-    $short = SalonCalendar::service($this->world, 'Hair Wash', 20, 40);
-    $short->update(['parent_id' => $wash->id, 'size' => 'S']);
-    $long = SalonCalendar::service($this->world, 'Hair Wash', 40, 60);
-    $long->update(['parent_id' => $wash->id, 'size' => 'XL']);
+    foreach (['S' => 40, 'XL' => 60] as $size => $price) {
+        $wash->replicate()->fill(['parent_id' => $wash->id, 'size' => $size, 'mrp' => $price, 'code' => "HW{$size}"])->save();
+    }
 
     $services = collect(calendarAs($this->admin)
         ->getJson($this->world->url('/appointment/calendar/services'))

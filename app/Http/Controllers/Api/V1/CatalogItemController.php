@@ -123,8 +123,6 @@ class CatalogItemController extends Controller
         $type = $this->type();
         try {
             $this->find($id);
-            // DeleteAction deletes first and checks usage after, so a refusal
-            // must roll the delete back.
             DB::transaction(function () use ($action, $id): void {
                 $response = $action->execute($id);
                 if (! $response['success']) {

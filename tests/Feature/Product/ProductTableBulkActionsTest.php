@@ -2,10 +2,45 @@
 
 use App\Livewire\Product\Table;
 use App\Models\Product;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
 use Livewire\Livewire;
 use Spatie\Permission\Models\Permission;
 use Tests\Support\PosWorld;
+
+/** Puts the product on a completed sale, so it counts as "used in sales". */
+function sellProductForBulkDelete(PosWorld $world, Product $product): void
+{
+    $saleId = DB::table('sales')->insertGetId([
+        'tenant_id' => $world->tenant->id,
+        'branch_id' => $world->branch->id,
+        'account_id' => $world->accounts['general_customer'],
+        'customer_name' => 'Walk-in Customer',
+        'invoice_no' => 'INV-USED-'.$product->id,
+        'date' => now()->toDateString(),
+        'gross_amount' => 50,
+        'status' => 'completed',
+        'created_by' => $world->user->id,
+        'created_at' => now(),
+        'updated_at' => now(),
+    ]);
+    DB::table('sale_items')->insert([
+        'tenant_id' => $world->tenant->id,
+        'sale_id' => $saleId,
+        'employee_id' => $world->user->id,
+        'inventory_id' => (int) $product->inventories()->value('id'),
+        'product_id' => $product->id,
+        'unit_id' => $product->unit_id,
+        'unit_price' => 50,
+        'quantity' => 1,
+        'discount' => 0,
+        'tax' => 0,
+        'created_by' => $world->user->id,
+        'updated_by' => $world->user->id,
+        'created_at' => now(),
+        'updated_at' => now(),
+    ]);
+}
 
 /**
  * The product list's floating bulk bar: shown only with a selection, and able
@@ -130,4 +165,31 @@ it('skips a head whose variants were not selected and still deletes the rest', f
     expect(Product::find($deletedVariant->id))->toBeNull()
         ->and(Product::find($head->id))->not->toBeNull()
         ->and(Product::find($keptVariant->id))->not->toBeNull();
+});
+
+it('skips a product already used in sales and still deletes the rest', function (): void {
+    $used = $this->world->product;
+    sellProductForBulkDelete($this->world, $used);
+    $unused = Product::factory()->create(['tenant_id' => $this->world->tenant->id, 'unit_id' => $this->world->product->unit_id, 'department_id' => $this->world->product->department_id, 'main_category_id' => $this->world->product->main_category_id, 'name' => 'Unused Product']);
+
+    Livewire::test(Table::class)
+        ->set('selected', [$used->id, $unused->id])
+        ->call('delete')
+        ->assertDispatched('success')
+        ->assertDispatched('warning');
+
+    expect(Product::find($used->id))->not->toBeNull()
+        ->and(Product::find($unused->id))->toBeNull();
+});
+
+it('still lets a product already used in sales be updated', function (): void {
+    $used = $this->world->product;
+    sellProductForBulkDelete($this->world, $used);
+
+    Livewire::test(Table::class)
+        ->set('selected', [$used->id])
+        ->call('updateSelling', false)
+        ->assertDispatched('success');
+
+    expect((bool) $used->fresh()->is_selling)->toBeFalse();
 });

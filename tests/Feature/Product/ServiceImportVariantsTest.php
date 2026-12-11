@@ -1,5 +1,7 @@
 <?php
 
+use App\Events\FileImportCompleted;
+use App\Events\FileImportProgress;
 use App\Exports\Templates\ServiceImportTemplate;
 use App\Imports\ServiceImport;
 use App\Livewire\Service\Import;
@@ -21,7 +23,7 @@ use Tests\Support\PosWorld;
  */
 beforeEach(function (): void {
     Queue::fake();
-    Event::fake();
+    Event::fake([FileImportProgress::class, FileImportCompleted::class]);
     Storage::fake('public');
     $this->world = PosWorld::create();
     $this->actingAs($this->world->user);
