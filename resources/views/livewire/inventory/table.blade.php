@@ -114,6 +114,13 @@
                         <span class="d-none d-sm-inline">Add to&nbsp;</span>Stock Adjustment
                     </button>
                 @endcan
+                @can('inventory.barcode update')
+                    <button type="button" class="btn btn-sm btn-light rounded-pill d-flex align-items-center text-nowrap" wire:click="addSelectedToBarcodeUpdate"
+                        wire:loading.attr="disabled" title="Add selected items to barcode update">
+                        <i class="fa fa-pencil me-1"></i>
+                        <span class="d-none d-sm-inline">Add to&nbsp;</span>Barcode Update
+                    </button>
+                @endcan
                 <button type="button" class="btn btn-sm btn-link text-white-50 p-1 ms-1" title="Clear selection" aria-label="Clear selection" wire:click="clearSelection()">
                     <i class="fa fa-times"></i>
                 </button>
@@ -175,6 +182,13 @@
                             <li>
                                 <a class="dropdown-item" href="{{ route('inventory::stock-adjustment') }}">
                                     <i class="demo-pli-reload-3 me-2"></i> Stock Adjustment
+                                </a>
+                            </li>
+                        @endcan
+                        @can('inventory.barcode update')
+                            <li>
+                                <a class="dropdown-item" href="{{ route('inventory::barcode-update::index') }}">
+                                    <i class="fa fa-barcode me-2"></i> Barcode Update
                                 </a>
                             </li>
                         @endcan

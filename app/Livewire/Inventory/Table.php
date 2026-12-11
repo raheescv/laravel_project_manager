@@ -7,6 +7,7 @@ use App\Actions\Product\Inventory\ResetStockAction;
 use App\Actions\Product\InventoryProductWiseAction;
 use App\Exports\InventoryExport;
 use App\Exports\InventoryProductWiseExport;
+use App\Http\Controllers\InventoryBarcodeUpdateController;
 use App\Http\Controllers\InventoryStockAdjustmentController;
 use App\Jobs\Export\ExportInventoryJob;
 use App\Jobs\Export\ExportInventoryProductWiseJob;
@@ -310,6 +311,31 @@ class Table extends Component
      */
     public function addSelectedToStockAdjustment()
     {
+        $this->addSelectedToSessionList(
+            InventoryStockAdjustmentController::SESSION_KEY,
+            'stock adjustment',
+            route('inventory::stock-adjustment'),
+            'Open stock adjustment',
+        );
+    }
+
+    /**
+     * Collects the selected rows into the session-held barcode update list.
+     */
+    public function addSelectedToBarcodeUpdate()
+    {
+        abort_unless(Auth::user()->can('inventory.barcode update'), 403);
+
+        $this->addSelectedToSessionList(
+            InventoryBarcodeUpdateController::SESSION_KEY,
+            'barcode update',
+            route('inventory::barcode-update::index'),
+            'Open barcode update',
+        );
+    }
+
+    protected function addSelectedToSessionList(string $sessionKey, string $listName, string $link, string $linkText): void
+    {
         $selectedIds = collect($this->selected)
             ->map(fn ($id) => (int) $id)
             ->filter(fn (int $id) => $id > 0)
@@ -329,22 +355,22 @@ class Table extends Component
             ->map(fn ($id) => (int) $id);
 
         if ($eligibleIds->isEmpty()) {
-            $this->dispatch('error', ['message' => 'No selected inventory items can be adjusted.']);
+            $this->dispatch('error', ['message' => "No selected inventory items can be added to {$listName}."]);
 
             return;
         }
 
-        $existingIds = collect(session(InventoryStockAdjustmentController::SESSION_KEY, []))->map(fn ($id) => (int) $id);
+        $existingIds = collect(session($sessionKey, []))->map(fn ($id) => (int) $id);
         $newIds = $eligibleIds->diff($existingIds);
         $listIds = $existingIds->merge($newIds)->unique()->values()->all();
 
-        session([InventoryStockAdjustmentController::SESSION_KEY => $listIds]);
+        session([$sessionKey => $listIds]);
 
         $this->clearSelection();
         $this->dispatch('success', [
-            'message' => "{$newIds->count()} item(s) added to stock adjustment (".count($listIds).' in list).',
-            'link' => route('inventory::stock-adjustment'),
-            'linkText' => 'Open stock adjustment',
+            'message' => "{$newIds->count()} item(s) added to {$listName} (".count($listIds).' in list).',
+            'link' => $link,
+            'linkText' => $linkText,
         ]);
     }
 

@@ -10,6 +10,7 @@
             $list = [
                 'inventory',
                 'inventory/stock-adjustment',
+                'inventory/barcode-update',
                 'inventory/employee-transfer',
                 'inventory/product/*',
                 'inventory/search',
@@ -34,7 +35,7 @@
             @can('inventory.view')
                 <li class="nav-item">
                     <a href="{{ route('inventory::index') }}"
-                        class="nav-link {{ request()->is(['inventory', 'inventory/product/*', 'inventory/stock-adjustment']) ? 'active' : '' }}">List</a>
+                        class="nav-link {{ request()->is(['inventory', 'inventory/product/*', 'inventory/stock-adjustment', 'inventory/barcode-update']) ? 'active' : '' }}">List</a>
                 </li>
             @endcan
             @can('inventory.product search')

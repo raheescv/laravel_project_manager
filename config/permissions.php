@@ -46,6 +46,7 @@ return [
         'barcode cart',
         'transfer',
         'stock adjustment',
+        'barcode update',
         'reset stock',
         'stock check',
         'stock check price edit',

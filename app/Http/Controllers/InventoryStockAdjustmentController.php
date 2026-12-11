@@ -4,7 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Actions\Product\Inventory\SaveStockAdjustmentAction;
 use App\Http\Requests\SaveStockAdjustmentRequest;
-use App\Http\Requests\SyncStockAdjustmentItemsRequest;
+use App\Http\Requests\SyncInventoryListRequest;
 use App\Traits\ApiResponseTrait;
 use Exception;
 use Illuminate\Http\JsonResponse;
@@ -35,7 +35,7 @@ class InventoryStockAdjustmentController extends Controller
         ]);
     }
 
-    public function syncItems(SyncStockAdjustmentItemsRequest $request): JsonResponse
+    public function syncItems(SyncInventoryListRequest $request): JsonResponse
     {
         $inventoryIds = collect($request->validated('inventory_ids'))
             ->map(fn ($id) => (int) $id)

@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\AiImageController;
 use App\Http\Controllers\BarcodeController;
+use App\Http\Controllers\InventoryBarcodeUpdateController;
 use App\Http\Controllers\InventoryController;
 use App\Http\Controllers\InventoryStockAdjustmentController;
 use App\Http\Controllers\InventoryTransferController;
@@ -18,6 +19,13 @@ Route::middleware('auth')->group(function (): void {
         Route::get('employee-transfer', [InventoryController::class, 'employeeTransfer'])->name('employee-transfer')->can('inventory.transfer')->middleware(EnsureBranchSelected::class);
         Route::post('stock-adjustment/items', [InventoryStockAdjustmentController::class, 'syncItems'])->name('stock-adjustment.items')->can('inventory.stock adjustment');
         Route::post('stock-adjustment/save', [InventoryStockAdjustmentController::class, 'save'])->name('stock-adjustment.save')->can('inventory.stock adjustment');
+        Route::name('barcode-update::')->prefix('barcode-update')->controller(InventoryBarcodeUpdateController::class)->can('inventory.barcode update')->group(function (): void {
+            Route::get('', 'index')->name('index');
+            Route::get('items', 'items')->name('items');
+            Route::post('items', 'syncItems')->name('items.sync');
+            Route::post('generate', 'generate')->name('generate');
+            Route::post('save', 'save')->name('save');
+        });
         Route::name('product::')->prefix('product')->group(function (): void {
             Route::get('view/{id}', [InventoryController::class, 'view'])->name('view')->can('inventory.view');
             Route::get('list', [InventoryController::class, 'get'])->name('list');

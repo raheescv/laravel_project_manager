@@ -4,7 +4,7 @@ namespace App\Http\Requests;
 
 use Illuminate\Foundation\Http\FormRequest;
 
-class SyncStockAdjustmentItemsRequest extends FormRequest
+class LookupBarcodeUpdateItemsRequest extends FormRequest
 {
     /**
      * Determine if the user is authorized to make this request.
@@ -22,8 +22,10 @@ class SyncStockAdjustmentItemsRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'inventory_ids' => 'present|array|max:2000',
+            'inventory_ids' => 'nullable|array|max:2000|required_without_all:product_code,barcode',
             'inventory_ids.*' => 'integer|min:1',
+            'product_code' => 'nullable|string|max:100',
+            'barcode' => 'nullable|string|max:100',
         ];
     }
 
@@ -33,8 +35,7 @@ class SyncStockAdjustmentItemsRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'inventory_ids.present' => 'The stock adjustment list is missing.',
-            'inventory_ids.*.integer' => 'Each stock adjustment item must be a valid inventory id.',
+            'inventory_ids.required_without_all' => 'Give inventory ids, a product code or a barcode to look up.',
         ];
     }
 }

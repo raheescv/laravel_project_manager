@@ -9,6 +9,7 @@ export default defineConfig({
                 'resources/css/app.css',
                 'resources/js/app.js',
                 'resources/js/inventory-stock-adjustment.js',
+                'resources/js/inventory-barcode-update.js',
                 'resources/js/stock-check.js',
                 'resources/js/stock-check-show.js',
                 'resources/js/general-voucher-modal.js',
