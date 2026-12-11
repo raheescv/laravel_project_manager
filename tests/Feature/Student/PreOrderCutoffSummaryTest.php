@@ -127,7 +127,7 @@ it('saves the cut-off day and the summary addresses from settings', function ():
         ->and($settings->preOrderSummaryEmails)->toBe(['kitchen@school.qa', 'manager@school.qa']);
 });
 
-it('saves the school\'s pre-order terms from settings, cleaned, and gives them to the portal', function (): void {
+it('saves the school\'s terms for parents from settings, cleaned, and gives them to the portal', function (): void {
     $this->world->user->givePermissionTo(Permission::firstOrCreate(['name' => 'student settings.edit', 'guard_name' => 'web']));
 
     Livewire::actingAs($this->world->user)->test(StudentConfiguration::class)
@@ -141,16 +141,20 @@ it('saves the school\'s pre-order terms from settings, cleaned, and gives them t
         ->and($terms)->toContain('<li>No pre-orders after the cut-off.</li>')
         ->and($terms)->not->toContain('<script');
 
-    app('auth')->forgetGuards();
-    $this->withToken($this->token)
-        ->getJson($this->world->url("/api/v1/parent/students/{$this->student->id}/pre-orders"))
+    $this->getJson($this->world->url('/api/v1/parent/school'))
         ->assertOk()
         ->assertJsonPath('data.terms', $terms);
 });
 
 it('gives the portal no terms when the school has not written any', function (): void {
+    $this->getJson($this->world->url('/api/v1/parent/school'))
+        ->assertOk()
+        ->assertJsonPath('data.terms', null);
+});
+
+it('no longer sends the terms with a child\'s meal schedule', function (): void {
     $this->withToken($this->token)
         ->getJson($this->world->url("/api/v1/parent/students/{$this->student->id}/pre-orders"))
         ->assertOk()
-        ->assertJsonPath('data.terms', null);
+        ->assertJsonMissingPath('data.terms');
 });

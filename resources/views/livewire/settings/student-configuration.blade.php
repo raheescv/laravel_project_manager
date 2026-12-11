@@ -399,8 +399,8 @@
                         <span class="scx-ic" style="--tone:#5b6b8c"><i class="fa fa-file-text-o"></i></span>
                         Terms for parents
                     </div>
-                    <x-rich-text-editor wire:model="pre_order_terms" label="Pre-order terms and conditions" :height="280" />
-                    <div class="form-text">Shown once to each parent when they open Meals on the parent portal, and again whenever you change them. Leave empty to show a short reminder of the order and cancellation times instead.</div>
+                    <x-rich-text-editor wire:model="pre_order_terms" label="Terms and conditions" :height="280" />
+                    <div class="form-text">Shown to parents every time they sign in to the parent portal; they agree to them before they continue. Leave empty to show no terms; Meals then shows a short reminder of the order and cancellation times instead.</div>
                     @error('pre_order_terms')
                         <div class="text-danger small">{{ $message }}</div>
                     @enderror

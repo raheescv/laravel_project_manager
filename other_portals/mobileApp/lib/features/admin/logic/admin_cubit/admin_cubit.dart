@@ -27,7 +27,8 @@ class ReportRow extends Equatable {
       this.net = 0,
       this.rate = 0,
       this.date = '',
-      this.time = ''});
+      this.time = '',
+      this.wallet});
 
   /// The staff member's user id on a staff or commission row, so a screen can
   /// pick out the signed-in person; '' on item and category rows.
@@ -59,8 +60,76 @@ class ReportRow extends Equatable {
   final String date;
   final String time;
 
+  /// A Wallet row's card figures; null on every other breakdown. The row's
+  /// [title] is the student and its [amount] the closing balance.
+  final WalletFigures? wallet;
+
   @override
-  List<Object?> get props => [id, title, subtitle, value, amount, quantity, bills, staff, net, rate, date, time];
+  List<Object?> get props => [id, title, subtitle, value, amount, quantity, bills, staff, net, rate, date, time, wallet];
+}
+
+/// One student's card on Reports ▸ Wallet (App\Actions\V1\Report\WalletAction),
+/// or — with the student fields empty — the whole report's totals.
+class WalletFigures extends Equatable {
+  const WalletFigures({
+    this.admissionNo = '',
+    this.grade = '',
+    this.section = '',
+    this.cardUid = '',
+    this.cardStatus = '',
+    this.opening = 0,
+    this.added = 0,
+    this.spent = 0,
+    this.orderTill = '',
+    this.ordered = 0,
+    this.closing = 0,
+  });
+
+  factory WalletFigures.fromRow(Map<String, dynamic> m) => WalletFigures(
+        admissionNo: asStr(m['admission_no']),
+        grade: asStr(m['grade']),
+        section: asStr(m['section']),
+        cardUid: asStr(m['card_uid']),
+        cardStatus: asStr(m['card_status']),
+        opening: asNum(m['opening']).toDouble(),
+        added: asNum(m['added']).toDouble(),
+        spent: asNum(m['spent']).toDouble(),
+        orderTill: asStr(m['order_placed_till']),
+        ordered: asNum(m['order_placed_amount']).toDouble(),
+        closing: asNum(m['closing']).toDouble(),
+      );
+
+  factory WalletFigures.totals(Map<String, dynamic> m) => WalletFigures(
+        opening: asNum(m['total_opening']).toDouble(),
+        added: asNum(m['total_added']).toDouble(),
+        spent: asNum(m['total_spent']).toDouble(),
+        ordered: asNum(m['total_order_placed']).toDouble(),
+        closing: asNum(m['total_amount']).toDouble(),
+      );
+
+  final String admissionNo;
+  final String grade;
+  final String section;
+  final String cardUid;
+
+  /// `active` / `blocked`; '' when the student has no card.
+  final String cardStatus;
+  final double opening;
+  final double added;
+  final double spent;
+
+  /// The last day a paid pre-order is served after the period (`yyyy-MM-dd`),
+  /// '' when there is none; [ordered] is what those orders cost.
+  final String orderTill;
+  final double ordered;
+  final double closing;
+
+  /// `12 · A`, or whichever of the two is set.
+  String get classLabel => [grade, section].where((e) => e.isNotEmpty).join(' · ');
+
+  @override
+  List<Object?> get props =>
+      [admissionNo, grade, section, cardUid, cardStatus, opening, added, spent, orderTill, ordered, closing];
 }
 
 /// The loaded breakdown for one report type, held so the By Item / By Category /
@@ -74,8 +143,10 @@ class _ReportCache {
     required this.rowCount,
     required this.page,
     required this.lastPage,
+    this.walletTotals,
   });
   final List<ReportRow> rows;
+  final WalletFigures? walletTotals;
   final double total;
   final int rowCount;
   final int page;
@@ -197,6 +268,7 @@ class AdminCubit extends Cubit<AdminState> {
   double get reportQuantityTotal => state.reportQuantityTotal;
   double get reportNetTotal => state.reportNetTotal;
   int get reportStaffCount => state.reportStaffCount;
+  WalletFigures? get walletTotals => state.walletTotals;
   int? get commissionStaffId => state.commissionStaffId;
   String get commissionStaffName => state.commissionStaffName;
   int get reportRowCount => state.reportRowCount;
@@ -428,7 +500,7 @@ class AdminCubit extends Cubit<AdminState> {
     // while the head arrows a column that isn't there.
     if (!_keepsSort(type)) {
       _reportCache.clear();
-      emit(state.copyWith(sortKey: defaultSort(type), sortAscending: false));
+      emit(state.copyWith(sortKey: defaultSort(type), sortAscending: defaultAscending(type)));
       unawaited(loadReports(type: type));
       return;
     }
@@ -450,6 +522,7 @@ class AdminCubit extends Cubit<AdminState> {
       reportRowCount: cached.rowCount,
       reportPage: cached.page,
       reportLastPage: cached.lastPage,
+      walletTotals: cached.walletTotals,
     ));
   }
 
@@ -469,7 +542,7 @@ class AdminCubit extends Cubit<AdminState> {
     emit(state.copyWith(
       reportType: type,
       sortKey: keepsSort ? null : defaultSort(type),
-      sortAscending: keepsSort ? null : false,
+      sortAscending: keepsSort ? null : defaultAscending(type),
       reportLoading: true,
       reportLoadingMore: false,
       clearReportError: true,
@@ -751,9 +824,17 @@ class AdminCubit extends Cubit<AdminState> {
   /// so it opens newest first and carries no quantity or bills.
   static bool isRecharges(String type) => type == 'recharges';
 
-  /// The sort a breakdown opens on: the recharge history by date, every
-  /// ranking by its amount.
-  static String defaultSort(String type) => isRecharges(type) ? 'date' : 'amount';
+  /// Every student's card balance for the range — a register read by name,
+  /// not a ranking, and exported as the school's Excel sheet.
+  static bool isWallet(String type) => type == 'wallet';
+
+  /// The sort a breakdown opens on: the recharge history by date, the wallet
+  /// register by name, every ranking by its amount.
+  static String defaultSort(String type) => isRecharges(type) ? 'date' : isWallet(type) ? 'name' : 'amount';
+
+  /// Whether a breakdown opens low → high: the wallet register runs A → Z,
+  /// everything else opens on its biggest or newest.
+  static bool defaultAscending(String type) => isWallet(type);
 
   /// Whether the [type] breakdown can be ranked by [sortKey]: `net` belongs to
   /// the commission report alone, `date` to the recharges, and `bills` and
@@ -761,8 +842,8 @@ class AdminCubit extends Cubit<AdminState> {
   static bool sortsBy(String type, String sortKey) => switch (sortKey) {
         'net' => isCommission(type),
         'date' => isRecharges(type),
-        'bills' => !isCommission(type) && !isRecharges(type),
-        'quantity' => !isRecharges(type),
+        'bills' => !isCommission(type) && !isRecharges(type) && !isWallet(type),
+        'quantity' => !isRecharges(type) && !isWallet(type),
         _ => true,
       };
 
@@ -771,7 +852,9 @@ class AdminCubit extends Cubit<AdminState> {
   /// history ranked by amount, or a ranking left in date order, would read as
   /// a mistake.
   bool _keepsSort(String type) =>
-      sortsBy(type, state.sortKey) && isRecharges(type) == isRecharges(state.reportType);
+      sortsBy(type, state.sortKey) &&
+      isRecharges(type) == isRecharges(state.reportType) &&
+      isWallet(type) == isWallet(state.reportType);
 
   Future<Map<String, dynamic>> _fetchReportPage(int page) => _repo.report(
         type: state.reportType,
@@ -796,7 +879,7 @@ class AdminCubit extends Cubit<AdminState> {
     final total = switch (state.reportType) {
       'itemwise' || 'categorywise' => asNum(summary['total_amount']).toDouble(),
       'commission' => asNum(summary['total_commission']).toDouble(),
-      'recharges' => asNum(summary['total_amount']).toDouble(),
+      'recharges' || 'wallet' => asNum(summary['total_amount']).toDouble(),
       _ => asNum(summary['total_revenue']).toDouble(),
     };
 
@@ -805,8 +888,10 @@ class AdminCubit extends Cubit<AdminState> {
       'categorywise' => rows.map(_categoryRow).toList(),
       'commission' => rows.map(_commissionRow).toList(),
       'recharges' => rows.map(_rechargeRow).toList(),
+      'wallet' => rows.map(_walletRow).toList(),
       _ => rows.map(_employeeRow).toList(),
     };
+    final wallet = isWallet(state.reportType);
 
     emit(state.copyWith(
       reportPage: asNum(pag['current_page'] ?? 1).toInt(),
@@ -815,8 +900,10 @@ class AdminCubit extends Cubit<AdminState> {
       reportTotal: total,
       reportQuantityTotal: asNum(summary['total_quantity']).toDouble(),
       reportNetTotal: asNum(summary['total_net_amount']).toDouble(),
-      reportStaffCount: asNum(summary[isRecharges(state.reportType) ? 'students' : 'employees']).toInt(),
+      reportStaffCount: asNum(summary[isRecharges(state.reportType) || wallet ? 'students' : 'employees']).toInt(),
       reportRows: append ? [...state.reportRows, ...mapped] : mapped,
+      walletTotals: wallet ? WalletFigures.totals(Map<String, dynamic>.from(summary)) : null,
+      clearWalletTotals: !wallet,
     ));
 
     // Keep the toggle's copy in step, including pages added by infinite scroll.
@@ -826,6 +913,7 @@ class AdminCubit extends Cubit<AdminState> {
       rowCount: state.reportRowCount,
       page: state.reportPage,
       lastPage: state.reportLastPage,
+      walletTotals: state.walletTotals,
     );
   }
 
@@ -918,6 +1006,37 @@ class AdminCubit extends Cubit<AdminState> {
     );
   }
 
+  /// One student's card: the student titles the row, the closing balance is
+  /// its amount, and the admission number and class make the caption.
+  ReportRow _walletRow(dynamic e) {
+    final m = Map<String, dynamic>.from(e);
+    final figures = WalletFigures.fromRow(m);
+    return ReportRow(
+      id: asStr(m['id']),
+      title: asStr(m['student_name']),
+      subtitle: [figures.admissionNo, figures.classLabel].where((e) => e.isNotEmpty).join(' · '),
+      value: Money.of(figures.closing),
+      amount: figures.closing,
+      wallet: figures,
+    );
+  }
+
+  /// Reports ▸ Wallet for the range on screen, in the order on screen, as the
+  /// school's Excel sheet: the bytes and the file name to save them under.
+  /// Throws what the repository throws — the caller reports it.
+  Future<({Uint8List bytes, String fileName})> walletExcel() async {
+    final start = Dates.iso(state.startDate);
+    final end = Dates.iso(state.endDate);
+    final onScreen = isWallet(state.reportType);
+    final bytes = await _repo.walletExcel(
+      startDate: start,
+      endDate: end,
+      sort: onScreen ? state.sortKey : 'name',
+      direction: !onScreen || state.sortAscending ? 'asc' : 'desc',
+    );
+    return (bytes: bytes, fileName: 'student-wallet_${start}_$end.xlsx');
+  }
+
   /// The sort rides on every breakdown request, so changing it empties the
   /// cache for all three sides rather than the two product ones. Re-picking
   /// the live sort flips its direction, which is what tapping a column header
@@ -938,7 +1057,7 @@ class AdminCubit extends Cubit<AdminState> {
   void resetReportFilters() {
     final sortKey = defaultSort(state.reportType);
     final cleared = state.sortKey != sortKey ||
-        state.sortAscending ||
+        state.sortAscending != defaultAscending(state.reportType) ||
         state.itemProductType != null ||
         state.commissionStaffId != null ||
         state.rangePreset != defaultRangePreset;
@@ -952,7 +1071,7 @@ class AdminCubit extends Cubit<AdminState> {
       endDate: range.end,
       rangePreset: preset,
       sortKey: sortKey,
-      sortAscending: false,
+      sortAscending: defaultAscending(state.reportType),
       clearItemProductType: true,
       clearCommissionStaff: true,
     ));

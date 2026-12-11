@@ -64,6 +64,8 @@ class EndPoints {
   // ---- Admin ----
   static const String dashboard = '/admin/dashboard';
   static const String reports = '/admin/reports';
+  /// Reports ▸ Wallet as the web Student Wallet report's .xlsx.
+  static const String reportsWalletExcel = '/admin/reports/wallet/excel';
   static const String dayStatus = '/admin/day-status';
   static const String currentDaySession = '/admin/day-sessions/current';
   static String daySessionReport(String id) => '/admin/day-sessions/$id/report';

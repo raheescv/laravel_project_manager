@@ -58,13 +58,33 @@ class PdfExport {
   /// (`Download/…pdf`). Null where the app can't do that itself — iOS, and
   /// Android 9 or older — so the caller offers the share sheet, whose "Save to
   /// Files" / "Save to device" does the same job.
-  static Future<String?> saveToDownloads(Uint8List bytes, String fileName) async {
+  ///
+  /// [mime] names any other file type — an Excel export passes [xlsxMime].
+  static Future<String?> saveToDownloads(Uint8List bytes, String fileName, {String mime = 'application/pdf'}) async {
     if (!_android) return null;
     try {
       return await _channel.invokeMethod<String>(
-          'saveToDownloads', {'bytes': bytes, 'name': fileName, 'mime': 'application/pdf'});
+          'saveToDownloads', {'bytes': bytes, 'name': fileName, 'mime': mime});
     } on Exception {
       return null;
     }
+  }
+
+  /// An Excel (.xlsx) workbook's MIME type.
+  static const xlsxMime = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+
+  /// The share sheet with a file of any type attached. [share] tells Android
+  /// it is a PDF, so a spreadsheet goes through the native chooser with its
+  /// own [mime]; iOS reads the type from the file name, so `printing` does.
+  static Future<void> shareFile(Uint8List bytes, String fileName, {required String mime}) async {
+    if (_android) {
+      try {
+        final opened = await _channel.invokeMethod<bool>('shareFile', {'bytes': bytes, 'name': fileName, 'mime': mime});
+        if (opened == true) return;
+      } on Exception {
+        // Fall through to the share sheet below.
+      }
+    }
+    await share(bytes, fileName);
   }
 }

@@ -56,10 +56,14 @@ export const preOrderNotice = {
     { icon: 'fa-undo', text: ({ first }) => `The money for a cancelled order is refunded only to ${first}’s wallet (the card balance), even if you paid by bank card. It is never sent back to your bank card.` },
   ],
   button: 'Got it',
-  /** When the school has written terms (Settings → Student Cards → Canteen), they replace the points above. */
-  termsTitle: 'Terms and Conditions',
-  termsLede: 'Please read these before you order meals.',
+}
+
+/** The school's terms (Settings → Student Cards → Canteen → Terms for parents), shown after every sign-in. */
+export const termsNotice = {
+  title: 'Terms and Conditions',
+  lede: 'Please read and agree to these to continue.',
   agree: 'I agree',
+  signOut: 'Sign out',
 }
 
 export const tours = {

@@ -172,7 +172,7 @@ return [
     'student' => ['create', 'view', 'edit', 'delete', 'delete with transactions', 'import', 'export'],
     'student card' => ['assign', 'block', 'unblock'],
     'student topup' => ['view', 'create', 'refund', 'release'],
-    'student guardian' => ['view', 'invite'],
+    'student guardian' => ['view', 'invite', 'disable'],
     'student registration' => ['view', 'approve'],
     'student settings' => ['edit'],
     'student menu' => ['view', 'edit'],

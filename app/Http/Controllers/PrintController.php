@@ -10,9 +10,12 @@ use App\Actions\RentOut\GenerateResidentialLeaseAction;
 use App\Actions\RentOut\Guideline\GeneratePdfAction as GenerateGuidelinePdfAction;
 use App\Actions\RentOut\Payment\TransferTransactionAction;
 use App\Actions\RentOut\StatementEntriesAction;
+use App\Actions\Student\PreOrder\ClientReportAction;
 use App\Actions\Student\PreOrder\PrintListAction;
 use App\Enums\RentOut\HandoverGuideline;
+use App\Exports\PreOrderClientReportExport;
 use App\Helpers\Facades\SaleHelper;
+use App\Http\Requests\Student\PreOrderReportRequest;
 use App\Models\Account;
 use App\Models\Configuration;
 use App\Models\Journal;
@@ -33,6 +36,7 @@ use App\Traits\UsesBrowsershot;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
+use Maatwebsite\Excel\Facades\Excel;
 
 class PrintController extends Controller
 {
@@ -497,6 +501,29 @@ class PrintController extends Controller
             ...(new PrintListAction())->execute($date, $branchId),
             ...$this->getCompanyInfo(),
         ], 'pre-orders-'.$date.($branchId ? '-branch-'.$branchId : '').'.pdf');
+    }
+
+    /**
+     * The client pre-order summary for the school's billing: every item served on a
+     * paid pre-order over the period, as a PDF or the school's Excel sheet, with the
+     * filters of the Pre-orders page (Report\Student\PreOrderReport) it is downloaded from.
+     */
+    public function studentPreOrderReport(PreOrderReportRequest $request)
+    {
+        $branchId = $request->integer('branch') ?: null;
+        $report = (new ClientReportAction())->execute($request->filters());
+        $filename = 'client-pre-order-summary-'.$report['from']->format('Y-m-d')
+            .($report['from']->isSameDay($report['to']) ? '' : '-to-'.$report['to']->format('Y-m-d'))
+            .($branchId ? '-branch-'.$branchId : '');
+
+        if ($request->validated('format') === 'excel') {
+            return Excel::download(new PreOrderClientReportExport($report), $filename.'.xlsx');
+        }
+
+        return $this->browsershotPdf('print.student.pre-order-report', [
+            ...$report,
+            ...$this->getCompanyInfo(),
+        ], $filename.'.pdf');
     }
 
     /**

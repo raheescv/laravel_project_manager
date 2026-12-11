@@ -47,7 +47,7 @@ class WalletReport extends Component
 
     protected $paginationTheme = 'bootstrap';
 
-    private const SORTABLE = ['accounts.name', 'student_details.admission_no', 'student_details.grade', 'closing_balance', 'period_in', 'period_out'];
+    public const SORTABLE = ['accounts.name', 'student_details.admission_no', 'student_details.grade', 'closing_balance', 'period_in', 'period_out', 'order_placed_amount'];
 
     public function mount()
     {
@@ -135,6 +135,12 @@ class WalletReport extends Component
         [$allCredit, $b5] = $movement('credit', null, null);
         [$allDebit, $b6] = $movement('debit', null, null);
 
+        // Paid pre-orders served after the period: the card is charged when the
+        // order is placed (ChargeAction books the sale on the serving day), so
+        // they are already off the closing balance but not in Spent yet.
+        $orderedAfter = $to ?: now()->toDateString();
+        $preOrders = fn (string $aggregate): string => "(SELECT {$aggregate} FROM student_pre_order_collections spc JOIN sales ON sales.id = spc.sale_id WHERE spc.account_id = accounts.id AND spc.tenant_id = ? AND spc.date > ? AND sales.status = 'completed' AND sales.deleted_at IS NULL)";
+
         $opening = "(accounts.opening_credit - accounts.opening_debit + {$openingCredit} - {$openingDebit})";
         $closing = "(accounts.opening_credit - accounts.opening_debit + {$allCredit} - {$allDebit})";
 
@@ -144,6 +150,8 @@ class WalletReport extends Component
             ->selectRaw("{$opening} as opening_balance", [...$b1, ...$b2])
             ->selectRaw("{$periodIn} as period_in", $b3)
             ->selectRaw("{$periodOut} as period_out", $b4)
+            ->selectRaw($preOrders('MAX(spc.date)').' as order_placed_till', [$tenantId, $orderedAfter])
+            ->selectRaw($preOrders('COALESCE(SUM(sales.grand_total), 0)').' as order_placed_amount', [$tenantId, $orderedAfter])
             ->selectRaw("{$closing} as closing_balance", [...$b5, ...$b6])
             ->where('student_details.status', '!=', StudentDetail::PENDING)
             ->when($filters['search'] ?? '', function ($q, $value) {
@@ -163,15 +171,24 @@ class WalletReport extends Component
         return $query->orderBy($filters['sort_field'] ?? 'accounts.name', $filters['sort_direction'] ?? 'asc');
     }
 
+    /**
+     * Grand totals over every student [$filters] match, whatever page is on
+     * screen. Shared with the mobile app's Reports ▸ Wallet (V1\Report\WalletAction).
+     */
+    public static function totals(array $filters): object
+    {
+        return DB::query()
+            ->fromSub(self::filteredQuery($filters)->reorder(), 'report')
+            ->selectRaw('COUNT(*) as students, COALESCE(SUM(opening_balance), 0) as opening, COALESCE(SUM(period_in), 0) as period_in, COALESCE(SUM(period_out), 0) as period_out, COALESCE(SUM(order_placed_amount), 0) as order_placed, COALESCE(SUM(closing_balance), 0) as closing, COALESCE(SUM(CASE WHEN closing_balance < 0 THEN closing_balance ELSE 0 END), 0) as overdrawn, COALESCE(SUM(CASE WHEN closing_balance < 0 THEN 1 ELSE 0 END), 0) as overdrawn_students')
+            ->first();
+    }
+
     public function render()
     {
         $rows = self::filteredQuery($this->filters())->paginate($this->perPage);
 
         // Totals over the whole filtered set, not just the page on screen.
-        $totals = DB::query()
-            ->fromSub(self::filteredQuery($this->filters())->reorder(), 'report')
-            ->selectRaw('COUNT(*) as students, COALESCE(SUM(opening_balance), 0) as opening, COALESCE(SUM(period_in), 0) as period_in, COALESCE(SUM(period_out), 0) as period_out, COALESCE(SUM(closing_balance), 0) as closing, COALESCE(SUM(CASE WHEN closing_balance < 0 THEN closing_balance ELSE 0 END), 0) as overdrawn, COALESCE(SUM(CASE WHEN closing_balance < 0 THEN 1 ELSE 0 END), 0) as overdrawn_students')
-            ->first();
+        $totals = self::totals($this->filters());
 
         return view('livewire.report.student.wallet-report', [
             'rows' => $rows,

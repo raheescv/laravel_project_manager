@@ -74,6 +74,9 @@ class GetAction
                 $sort,
                 $direction
             ),
+            // Every active student's card balance — school-wide, like the web
+            // Student Wallet report, so the branch filter does not apply.
+            'wallet' => (new WalletAction())->execute($startDate, $endDate, $page, $perPage, $sort, $direction),
             // Bills are sale-level, so self-scope means "bills I rang up" —
             // created_by, the same set the Sales list and the dashboard cards
             // count. Filtering by line attribution as well would drop a bill

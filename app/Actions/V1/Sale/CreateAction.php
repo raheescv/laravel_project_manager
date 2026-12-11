@@ -2,15 +2,14 @@
 
 namespace App\Actions\V1\Sale;
 
-use App\Actions\Account\CreateAction as AccountCreateAction;
 use App\Actions\Sale\AssignStaffBillNoAction;
 use App\Actions\Sale\CreateAction as SaleCreateAction;
 use App\Actions\Student\EnsureAccountsAction;
+use App\Actions\V1\Customer\ResolveAction as ResolveCustomerAction;
 use App\Actions\V1\Student\ResolveCardCustomerAction;
 use App\Http\Requests\V1\Sale\StoreRequest;
 use App\Http\Resources\V1\Sale\SaleResource;
 use App\Models\Account;
-use App\Models\AccountCategory;
 use App\Models\ApiLog;
 use App\Models\Inventory;
 use App\Models\Product;
@@ -84,7 +83,7 @@ class CreateAction
             $student = $request->validated('studentAccountId')
                 ? (new ResolveCardCustomerAction())->execute((int) $request->validated('studentAccountId'), $request->validated('cardUid'), $request->validated('offlineRef'))
                 : null;
-            $customer = $student ?? $this->resolveCustomer($request->validated('customerName'), $request->validated('phoneNumber'));
+            $customer = $student ?? (new ResolveCustomerAction())->execute($request->validated('customerName'), $request->validated('phoneNumber'));
             $items = $this->buildItems($request->validated('items'), $branchId, (int) $user->id);
             $totalPayment = (float) $request->validated('totalPayment');
             $payment = $this->resolvePayments(
@@ -409,37 +408,6 @@ class CreateAction
         usort($rows, fn ($a, $b) => $a['product_id'] <=> $b['product_id']);
 
         return md5((string) json_encode($rows));
-    }
-
-    private function resolveCustomer(string $name, ?string $mobile): Account
-    {
-        $name = trim($name);
-        $mobile = $mobile ? trim($mobile) : null;
-
-        $existing = Account::customer();
-        $existing = $existing->where('name', $name);
-        if ($mobile) {
-            $existing = $existing->where('mobile', $mobile);
-        }
-        $existing = $existing->first();
-
-        if ($existing) {
-            return $existing;
-        }
-
-        $response = (new AccountCreateAction())->execute([
-            'account_type' => 'asset',
-            'account_category_id' => AccountCategory::firstOrCreate(['name' => 'Account Receivable'])->id,
-            'name' => $name,
-            'mobile' => $mobile,
-            'model' => 'customer',
-        ]);
-
-        if (! $response['success']) {
-            throw new RuntimeException($response['message']);
-        }
-
-        return $response['data'];
     }
 
     /**

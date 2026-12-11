@@ -8,6 +8,8 @@ use App\Models\Product;
 use App\Models\User;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Carbon;
+use RuntimeException;
 
 /**
  * What the salon calendar shows to one viewer in one branch. A staff-scoped
@@ -27,6 +29,22 @@ class CalendarService
     public const RELEASED_STATUSES = ['cancelled', 'no response'];
 
     public function __construct(public User $viewer, public int $branchId) {}
+
+    /**
+     * The calendar of the branch a mobile caller works in: the one it asked for
+     * when the user may operate it, else their default branch (there is no session).
+     *
+     * @throws RuntimeException when the user has no branch at all
+     */
+    public static function forOperatingBranch(User $viewer, mixed $requestedBranchId): self
+    {
+        $branchId = $viewer->operatingBranchId($requestedBranchId);
+        if (! $branchId) {
+            throw new RuntimeException('Your account is not assigned to a branch.');
+        }
+
+        return new self($viewer, $branchId);
+    }
 
     public function staffScoped(): bool
     {
@@ -157,6 +175,108 @@ class CalendarService
             ])
             ->values()
             ->all();
+    }
+
+    /**
+     * One appointment, freshly read, as present() shapes it.
+     *
+     * @return array<string, mixed>
+     */
+    public function presentById(int $id): array
+    {
+        return $this->present(Appointment::query()->with(self::RELATIONS)->findOrFail($id));
+    }
+
+    /**
+     * What Appointment\CreateAction needs for a new booking: each service with
+     * who does it (a staff-scoped viewer does all of them), ending once the
+     * services are done.
+     *
+     * @param  array{account_id: int|string, date: string, start_time: string, status: string, notes?: ?string, items: list<array{service_id: int|string, employee_id?: int|string|null}>}  $data
+     * @return array<string, mixed>
+     *
+     * @throws RuntimeException when one of the staff is busy in that window
+     */
+    public function bookingPayload(array $data): array
+    {
+        $items = collect($this->assignStaff($data['items']))
+            ->unique(fn (array $item): string => $item['service_id'].'-'.$item['employee_id'])
+            ->values()
+            ->all();
+        $start = Carbon::parse($data['date'].' '.$data['start_time']);
+        $end = $start->copy()->addMinutes(self::minutesOfItems($items));
+
+        $this->guardClash(array_values(array_unique(array_column($items, 'employee_id'))), $start, $end);
+
+        return [
+            'branch_id' => $this->branchId,
+            'account_id' => (int) $data['account_id'],
+            'start_time' => $start->format('Y-m-d H:i:s'),
+            'end_time' => $end->format('Y-m-d H:i:s'),
+            'color' => '#3788d8',
+            'status' => $data['status'],
+            'notes' => $data['notes'] ?? null,
+            'items' => $items,
+        ];
+    }
+
+    /**
+     * The services to add to an appointment, each with who does it, once the
+     * longer appointment is known to fit everyone's day.
+     *
+     * @param  list<array{service_id: int|string, employee_id?: int|string|null}>  $items
+     * @return list<array{service_id: int, employee_id: int}>
+     *
+     * @throws RuntimeException when a service has nobody on it or someone is busy
+     */
+    public function addedServices(Appointment $appointment, array $items): array
+    {
+        $items = $this->assignStaff($items);
+        if (in_array(0, array_column($items, 'employee_id'), true)) {
+            throw new RuntimeException('Choose who does each service.');
+        }
+
+        $employees = $appointment->items->pluck('employee_id')->merge(array_column($items, 'employee_id'))->unique()->values()->all();
+        $this->guardClash($employees, $appointment->start_time, $appointment->end_time->copy()->addMinutes(self::minutesOfItems($items)), $appointment->id);
+
+        return $items;
+    }
+
+    /**
+     * @param  list<array{service_id: int|string, employee_id?: int|string|null}>  $items
+     * @return list<array{service_id: int, employee_id: int}>
+     */
+    private function assignStaff(array $items): array
+    {
+        $scoped = $this->staffScoped();
+
+        return array_values(array_map(fn (array $item): array => [
+            'service_id' => (int) $item['service_id'],
+            'employee_id' => $scoped ? (int) $this->viewer->id : (int) ($item['employee_id'] ?? 0),
+        ], $items));
+    }
+
+    /**
+     * @param  list<int>  $employeeIds
+     *
+     * @throws RuntimeException
+     */
+    private function guardClash(array $employeeIds, CarbonInterface $start, CarbonInterface $end, ?int $ignoreAppointmentId = null): void
+    {
+        $clash = self::clash($employeeIds, $start, $end, $ignoreAppointmentId);
+        if ($clash) {
+            throw new RuntimeException($clash);
+        }
+    }
+
+    /**
+     * @param  list<array{service_id: int}>  $items
+     */
+    public static function minutesOfItems(array $items): int
+    {
+        $services = Product::query()->whereKey(array_column($items, 'service_id'))->get(['id', 'time'])->keyBy('id');
+
+        return array_sum(array_map(fn (array $item): int => self::minutesFor($services->get($item['service_id'])), $items));
     }
 
     public static function minutesFor(?Product $service): int

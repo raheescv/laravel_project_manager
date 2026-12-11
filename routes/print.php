@@ -48,6 +48,7 @@ Route::middleware('auth')->group(function (): void {
         });
         Route::name('student::')->prefix('student')->middleware(EnsureModuleEnabled::class.':'.ModuleAccess::SCHOOL)->group(function (): void {
             Route::get('pre-orders/{date}', 'studentPreOrders')->where('date', '\d{4}-\d{2}-\d{2}')->name('pre-orders')->can('student menu.view');
+            Route::get('pre-order-report', 'studentPreOrderReport')->name('pre-order-report')->can('student menu.view');
         });
     });
 });

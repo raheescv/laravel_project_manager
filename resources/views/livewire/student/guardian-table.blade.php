@@ -67,11 +67,26 @@
                     @endif
                 </div>
                 <div class="rgx-actions">
-                    @can('student guardian.invite')
-                        <button type="button" class="rgx-btn rgx-btn-view" wire:click="invite({{ $guardian->id }})" wire:loading.attr="disabled" wire:target="invite({{ $guardian->id }})">
-                            <i class="fa fa-paper-plane"></i>{{ $guardian->isPendingInvite() ? 'Send invite' : 'Reset password' }}
-                        </button>
-                    @endcan
+                    @if ($guardian->isActive())
+                        @can('student guardian.invite')
+                            <button type="button" class="rgx-btn rgx-btn-view" wire:click="invite({{ $guardian->id }})" wire:loading.attr="disabled" wire:target="invite({{ $guardian->id }})">
+                                <i class="fa fa-paper-plane"></i>{{ $guardian->isPendingInvite() ? 'Send invite' : 'Reset password' }}
+                            </button>
+                        @endcan
+                        @can('student guardian.disable')
+                            <button type="button" class="rgx-btn rgx-btn-bad" wire:click="disable({{ $guardian->id }})" wire:loading.attr="disabled" wire:target="disable({{ $guardian->id }})"
+                                wire:confirm="Disable {{ $guardian->name }}'s portal login? They are signed out at once and cannot sign in or top up until enabled again.">
+                                <i class="fa fa-ban"></i>Disable
+                            </button>
+                        @endcan
+                    @else
+                        @can('student guardian.disable')
+                            <button type="button" class="rgx-btn rgx-btn-go" wire:click="enable({{ $guardian->id }})" wire:loading.attr="disabled" wire:target="enable({{ $guardian->id }})"
+                                wire:confirm="Enable {{ $guardian->name }}'s portal login again?">
+                                <i class="fa fa-check"></i>Enable
+                            </button>
+                        @endcan
+                    @endif
                 </div>
                 @if ($invite_link && $invite_guardian_id === $guardian->id)
                     <div class="rgx-invite" x-data="{ copied: false }">

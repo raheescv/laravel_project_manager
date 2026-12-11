@@ -11,7 +11,6 @@ use App\Http\Requests\Appointment\CalendarBookingRequest;
 use App\Http\Requests\Appointment\UpdateStatusRequest;
 use App\Models\Appointment;
 use App\Models\Branch;
-use App\Models\Product;
 use App\Services\Appointment\CalendarService;
 use App\Traits\ApiResponseTrait;
 use Carbon\Carbon;
@@ -103,42 +102,17 @@ class AppointmentController extends Controller
 
     public function book(CalendarBookingRequest $request): JsonResponse
     {
-        $data = $request->validated();
-        $staffScoped = Appointment::isStaffScoped(Auth::user());
-        $items = collect($data['items'])
-            ->map(fn (array $item): array => [
-                'service_id' => (int) $item['service_id'],
-                'employee_id' => $staffScoped ? Auth::id() : (int) $item['employee_id'],
-            ])
-            ->unique(fn (array $item): string => $item['service_id'].'-'.$item['employee_id'])
-            ->values();
-        $minutes = $items->sum(fn (array $item): int => CalendarService::minutesFor(Product::find($item['service_id'])));
-        $start = Carbon::parse($data['date'].' '.$data['start_time']);
-        $end = $start->copy()->addMinutes($minutes);
-
-        $clash = CalendarService::clash($items->pluck('employee_id')->unique()->values()->all(), $start, $end);
-        if ($clash) {
-            return $this->sendError($clash, [], 422);
-        }
+        $calendar = $this->calendarFor();
 
         try {
             DB::beginTransaction();
-            $response = (new CreateAction())->execute([
-                'branch_id' => session('branch_id'),
-                'account_id' => $data['account_id'],
-                'start_time' => $start->format('Y-m-d H:i:s'),
-                'end_time' => $end->format('Y-m-d H:i:s'),
-                'color' => '#3788d8',
-                'status' => $data['status'],
-                'notes' => $data['notes'] ?? null,
-                'items' => $items->all(),
-            ], Auth::id());
+            $response = (new CreateAction())->execute($calendar->bookingPayload($request->validated()), Auth::id());
             if (! $response['success']) {
                 throw new Exception($response['message'], 1);
             }
             DB::commit();
 
-            return $this->sendSuccess($this->presented($response['data']->id), 'Appointment booked.');
+            return $this->sendSuccess($calendar->presentById($response['data']->id), 'Appointment booked.');
         } catch (\Throwable $th) {
             DB::rollBack();
 
@@ -149,33 +123,17 @@ class AppointmentController extends Controller
     public function addServices(AddServicesRequest $request, int $id): JsonResponse
     {
         $appointment = Appointment::query()->visibleTo(Auth::user())->with('items:id,appointment_id,employee_id')->findOrFail($id);
-        $staffScoped = Appointment::isStaffScoped(Auth::user());
-
-        $items = collect($request->validated('items'))
-            ->map(fn (array $item): array => [
-                'service_id' => (int) $item['service_id'],
-                'employee_id' => $staffScoped ? Auth::id() : (int) ($item['employee_id'] ?? 0),
-            ]);
-        if ($items->contains(fn (array $item): bool => $item['employee_id'] === 0)) {
-            return $this->sendError('Choose who does each service.', [], 422);
-        }
-
-        $minutes = $items->sum(fn (array $item): int => CalendarService::minutesFor(Product::find($item['service_id'])));
-        $employees = $appointment->items->pluck('employee_id')->merge($items->pluck('employee_id'))->unique()->values()->all();
-        $clash = CalendarService::clash($employees, $appointment->start_time, $appointment->end_time->copy()->addMinutes($minutes), $appointment->id);
-        if ($clash) {
-            return $this->sendError($clash, [], 422);
-        }
+        $calendar = $this->calendarFor();
 
         try {
             DB::beginTransaction();
-            $response = (new AddServicesAction())->execute($appointment->id, $items->all(), Auth::id());
+            $response = (new AddServicesAction())->execute($appointment->id, $calendar->addedServices($appointment, $request->validated('items')), Auth::id());
             if (! $response['success']) {
                 throw new Exception($response['message'], 1);
             }
             DB::commit();
 
-            return $this->sendSuccess($this->presented($appointment->id), $response['message']);
+            return $this->sendSuccess($calendar->presentById($appointment->id), $response['message']);
         } catch (\Throwable $th) {
             DB::rollBack();
 
@@ -195,7 +153,7 @@ class AppointmentController extends Controller
             }
             DB::commit();
 
-            return $this->sendSuccess($this->presented($appointment->id), $response['message']);
+            return $this->sendSuccess($this->calendarFor()->presentById($appointment->id), $response['message']);
         } catch (\Throwable $th) {
             DB::rollBack();
 
@@ -233,17 +191,5 @@ class AppointmentController extends Controller
     private function calendarFor(): CalendarService
     {
         return new CalendarService(Auth::user(), (int) session('branch_id'));
-    }
-
-    /**
-     * @return array<string, mixed>
-     */
-    private function presented(int $id): array
-    {
-        $appointment = Appointment::query()
-            ->with(CalendarService::RELATIONS)
-            ->findOrFail($id);
-
-        return $this->calendarFor()->present($appointment);
     }
 }

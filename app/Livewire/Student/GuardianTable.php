@@ -3,6 +3,7 @@
 namespace App\Livewire\Student;
 
 use App\Actions\Student\Guardian\SendInviteAction;
+use App\Actions\Student\Guardian\SetStatusAction;
 use App\Models\Guardian;
 use Illuminate\Support\Facades\Auth;
 use Livewire\Component;
@@ -50,6 +51,33 @@ class GuardianTable extends Component
         $this->invite_guardian_id = (int) $guardianId;
         $this->invite_link = $response['data']['link'];
         $this->dispatch($response['data']['delivered'] ? 'success' : 'warning', ['message' => $response['message']]);
+    }
+
+    public function disable($guardianId)
+    {
+        $this->setStatus((int) $guardianId, Guardian::DISABLED);
+    }
+
+    public function enable($guardianId)
+    {
+        $this->setStatus((int) $guardianId, Guardian::ACTIVE);
+    }
+
+    private function setStatus(int $guardianId, string $status): void
+    {
+        abort_unless(auth()->user()?->can('student guardian.disable'), 403);
+
+        $response = (new SetStatusAction())->execute($guardianId, $status, Auth::id());
+        if (! $response['success']) {
+            $this->dispatch('error', ['message' => $response['message']]);
+
+            return;
+        }
+
+        if ($this->invite_guardian_id === $guardianId) {
+            $this->reset('invite_link', 'invite_guardian_id');
+        }
+        $this->dispatch('success', ['message' => $response['message']]);
     }
 
     public function sortBy($field)

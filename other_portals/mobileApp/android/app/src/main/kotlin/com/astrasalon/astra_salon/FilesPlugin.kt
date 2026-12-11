@@ -48,7 +48,7 @@ class FilesPlugin(private val activity: Activity) : MethodChannel.MethodCallHand
             result.success(openUrl(call.argument<String>("url")))
             return
         }
-        if (call.method != "saveToDownloads" && call.method != "shareToWhatsApp") {
+        if (call.method != "saveToDownloads" && call.method != "shareToWhatsApp" && call.method != "shareFile") {
             result.notImplemented()
             return
         }
@@ -62,6 +62,9 @@ class FilesPlugin(private val activity: Activity) : MethodChannel.MethodCallHand
             if (call.method == "saveToDownloads") {
                 val saved = saveToDownloads(bytes, name, call.argument<String>("mime") ?: "application/pdf")
                 main.post { result.success(saved) }
+            } else if (call.method == "shareFile") {
+                val file = writeShareCopy(bytes, name)
+                main.post { result.success(file != null && openShareSheet(file, call.argument<String>("mime") ?: "application/octet-stream")) }
             } else {
                 val file = writeShareCopy(bytes, name)
                 main.post { result.success(file != null && openWhatsApp(file, call.argument<String>("text"))) }
@@ -123,6 +126,27 @@ class FilesPlugin(private val activity: Activity) : MethodChannel.MethodCallHand
     } catch (e: Exception) {
         Log.w(TAG, "writeShareCopy failed", e)
         null
+    }
+
+    /**
+     * The system share sheet for any file type — `printing`'s own share labels
+     * everything a PDF, which sends an Excel sheet to the wrong apps.
+     */
+    private fun openShareSheet(file: File, mime: String): Boolean = try {
+        val uri = FileProvider.getUriForFile(activity, "${activity.packageName}.exports", file)
+        val send = Intent(Intent.ACTION_SEND).apply {
+            type = mime
+            putExtra(Intent.EXTRA_STREAM, uri)
+            clipData = ClipData.newRawUri(file.name, uri)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        activity.startActivity(Intent.createChooser(send, file.name))
+        true
+    } catch (e: ActivityNotFoundException) {
+        false
+    } catch (e: IllegalArgumentException) {
+        Log.w(TAG, "no FileProvider for ${file.path}", e)
+        false
     }
 
     /** False when neither WhatsApp is installed — Dart opens the share sheet then. */

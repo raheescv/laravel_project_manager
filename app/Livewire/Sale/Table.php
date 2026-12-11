@@ -5,7 +5,6 @@ namespace App\Livewire\Sale;
 use App\Actions\Sale\DeleteAction;
 use App\Exports\SaleExport;
 use App\Jobs\Export\ExportSaleJob;
-use App\Models\Branch;
 use App\Models\Configuration;
 use App\Models\Sale;
 use App\Support\ModuleAccess;
@@ -284,8 +283,7 @@ class Table extends Component
             ->get();
 
         return view('livewire.sale.table', [
-            'preOrderPrintDay' => $printDay = $this->preOrderPrintDay(),
-            'preOrderBranches' => $printDay ? Branch::query()->orderBy('name')->get(['id', 'name']) : collect(),
+            'preOrderPrintDay' => $this->preOrderPrintDay(),
             'total' => $total,
             'data' => new LengthAwarePaginator($rows, $total['total_count'], $limit, $page, [
                 'path' => Paginator::resolveCurrentPath(),
@@ -295,9 +293,9 @@ class Table extends Component
     }
 
     /**
-     * The day the "Pre-orders" print offers, or null when there is nothing to print
-     * here: not a school, pre-orders off, or no access to the canteen menu. A list
-     * filtered to one day prints that day.
+     * The day the "Pre-orders" button opens the Pre-orders page on, or null when it is
+     * not offered here: not a school, pre-orders off, or no access to the canteen
+     * menu. A list filtered to one day opens that day.
      */
     private function preOrderPrintDay(): ?string
     {

@@ -2,13 +2,11 @@
 
 use App\Models\Appointment;
 use App\Models\AppointmentItem;
-use App\Models\Product;
 use App\Models\User;
-use App\Models\UserHasBranch;
 use Illuminate\Support\Carbon;
-use Illuminate\Support\Str;
 use Spatie\Permission\Models\Permission;
 use Tests\Support\PosWorld;
+use Tests\Support\SalonCalendar;
 
 /**
  * The salon calendar (/appointment/employee-calendar): admins see every staff
@@ -18,8 +16,8 @@ use Tests\Support\PosWorld;
 beforeEach(function (): void {
     $this->world = PosWorld::create();
     $this->admin = $this->world->user;
-    $this->stylist = calendarEmployee($this->world, 'Amira Stylist');
-    $this->colourist = calendarEmployee($this->world, 'Noor Colourist');
+    $this->stylist = SalonCalendar::employee($this->world, 'Amira Stylist');
+    $this->colourist = SalonCalendar::employee($this->world, 'Noor Colourist');
 
     foreach (['view', 'create', 'edit', 'checkout'] as $action) {
         $permission = Permission::findOrCreate("appointment.{$action}", 'web');
@@ -27,75 +25,13 @@ beforeEach(function (): void {
         $this->stylist->givePermissionTo($permission);
     }
 
-    $this->cut = calendarService($this->world, 'Haircut', 45, 80);
-    $this->colour = calendarService($this->world, 'Colour', 60, 150);
+    $this->cut = SalonCalendar::service($this->world, 'Haircut', 45, 80);
+    $this->colour = SalonCalendar::service($this->world, 'Colour', 60, 150);
     $this->customer = $this->world->accounts['general_customer'];
     DB::table('accounts')->where('id', $this->customer)->update(['mobile' => '55512345']);
 
     $this->date = Carbon::tomorrow()->toDateString();
 });
-
-function calendarEmployee(PosWorld $world, string $name): User
-{
-    $user = User::factory()->create([
-        'tenant_id' => $world->tenant->id,
-        'default_branch_id' => $world->branch->id,
-        'name' => $name,
-        'type' => 'employee',
-        'is_admin' => 0,
-        'is_active' => 1,
-    ]);
-    UserHasBranch::create(['user_id' => $user->id, 'branch_id' => $world->branch->id]);
-
-    return $user;
-}
-
-function calendarService(PosWorld $world, string $name, int $minutes, float $price): Product
-{
-    return Product::create([
-        'tenant_id' => $world->tenant->id,
-        'type' => 'service',
-        'name' => $name,
-        'code' => 'S'.Str::upper(Str::random(6)),
-        'unit_id' => $world->product->unit_id,
-        'department_id' => $world->product->department_id,
-        'main_category_id' => $world->product->main_category_id,
-        'mrp' => $price,
-        'time' => $minutes,
-        'created_by' => $world->user->id,
-        'updated_by' => $world->user->id,
-    ]);
-}
-
-/**
- * @param  list<array{0: Product, 1: User}>  $lines
- */
-function calendarAppointment(PosWorld $world, string $start, string $end, array $lines, string $status = 'pending'): Appointment
-{
-    $appointment = Appointment::create([
-        'tenant_id' => $world->tenant->id,
-        'branch_id' => $world->branch->id,
-        'account_id' => $world->accounts['general_customer'],
-        'start_time' => $start,
-        'end_time' => $end,
-        'color' => '#3788d8',
-        'status' => $status,
-        'created_by' => $world->user->id,
-        'updated_by' => $world->user->id,
-    ]);
-    foreach ($lines as [$service, $employee]) {
-        AppointmentItem::create([
-            'tenant_id' => $world->tenant->id,
-            'appointment_id' => $appointment->id,
-            'service_id' => $service->id,
-            'employee_id' => $employee->id,
-            'created_by' => $world->user->id,
-            'updated_by' => $world->user->id,
-        ]);
-    }
-
-    return $appointment;
-}
 
 function calendarAs(User $user)
 {
@@ -111,8 +47,8 @@ it('renders the calendar page with its Vue config', function (): void {
 });
 
 it('gives an admin every staff column with phone numbers and prices', function (): void {
-    calendarAppointment($this->world, "{$this->date} 10:00", "{$this->date} 10:45", [[$this->cut, $this->stylist]]);
-    calendarAppointment($this->world, "{$this->date} 11:00", "{$this->date} 12:00", [[$this->colour, $this->colourist]]);
+    SalonCalendar::appointment($this->world, "{$this->date} 10:00", "{$this->date} 10:45", [[$this->cut, $this->stylist]]);
+    SalonCalendar::appointment($this->world, "{$this->date} 11:00", "{$this->date} 12:00", [[$this->colour, $this->colourist]]);
 
     $data = calendarAs($this->admin)
         ->getJson($this->world->url("/appointment/calendar/data?from={$this->date}&to={$this->date}"))
@@ -127,8 +63,8 @@ it('gives an admin every staff column with phone numbers and prices', function (
 });
 
 it('shows an employee only their own appointments, without phone or prices', function (): void {
-    calendarAppointment($this->world, "{$this->date} 10:00", "{$this->date} 11:45", [[$this->cut, $this->stylist], [$this->colour, $this->colourist]]);
-    calendarAppointment($this->world, "{$this->date} 13:00", "{$this->date} 14:00", [[$this->colour, $this->colourist]]);
+    SalonCalendar::appointment($this->world, "{$this->date} 10:00", "{$this->date} 11:45", [[$this->cut, $this->stylist], [$this->colour, $this->colourist]]);
+    SalonCalendar::appointment($this->world, "{$this->date} 13:00", "{$this->date} 14:00", [[$this->colour, $this->colourist]]);
 
     $data = calendarAs($this->stylist)
         ->getJson($this->world->url("/appointment/calendar/data?from={$this->date}&to={$this->date}"))
@@ -146,7 +82,7 @@ it('shows an employee only their own appointments, without phone or prices', fun
 
 it('lets an employee with "view all" see the whole book', function (): void {
     $this->stylist->givePermissionTo(Permission::findOrCreate('appointment.view all', 'web'));
-    calendarAppointment($this->world, "{$this->date} 13:00", "{$this->date} 14:00", [[$this->colour, $this->colourist]]);
+    SalonCalendar::appointment($this->world, "{$this->date} 13:00", "{$this->date} 14:00", [[$this->colour, $this->colourist]]);
 
     $data = calendarAs($this->stylist)
         ->getJson($this->world->url("/appointment/calendar/data?from={$this->date}&to={$this->date}"))
@@ -190,7 +126,7 @@ it('books a slot and ends it after the services', function (): void {
 });
 
 it('refuses a booking that clashes with the staff member\'s other appointment', function (): void {
-    calendarAppointment($this->world, "{$this->date} 10:30", "{$this->date} 11:30", [[$this->colour, $this->stylist]]);
+    SalonCalendar::appointment($this->world, "{$this->date} 10:30", "{$this->date} 11:30", [[$this->colour, $this->stylist]]);
 
     calendarAs($this->admin)
         ->postJson($this->world->url('/appointment/calendar'), [
@@ -205,7 +141,7 @@ it('refuses a booking that clashes with the staff member\'s other appointment', 
 });
 
 it('ignores a cancelled appointment when checking for clashes', function (): void {
-    calendarAppointment($this->world, "{$this->date} 10:00", "{$this->date} 11:00", [[$this->colour, $this->stylist]], 'cancelled');
+    SalonCalendar::appointment($this->world, "{$this->date} 10:00", "{$this->date} 11:00", [[$this->colour, $this->stylist]], 'cancelled');
 
     calendarAs($this->admin)
         ->postJson($this->world->url('/appointment/calendar'), [
@@ -234,7 +170,7 @@ it('assigns an employee\'s booking to themselves whatever they send', function (
 });
 
 it('adds services and stretches the appointment', function (): void {
-    $appointment = calendarAppointment($this->world, "{$this->date} 10:00", "{$this->date} 10:45", [[$this->cut, $this->stylist]]);
+    $appointment = SalonCalendar::appointment($this->world, "{$this->date} 10:00", "{$this->date} 10:45", [[$this->cut, $this->stylist]]);
 
     calendarAs($this->admin)
         ->postJson($this->world->url("/appointment/calendar/{$appointment->id}/services"), [
@@ -247,7 +183,7 @@ it('adds services and stretches the appointment', function (): void {
 });
 
 it('refuses to add services to a finished appointment', function (): void {
-    $appointment = calendarAppointment($this->world, "{$this->date} 10:00", "{$this->date} 10:45", [[$this->cut, $this->stylist]], 'completed');
+    $appointment = SalonCalendar::appointment($this->world, "{$this->date} 10:00", "{$this->date} 10:45", [[$this->cut, $this->stylist]], 'completed');
 
     calendarAs($this->admin)
         ->postJson($this->world->url("/appointment/calendar/{$appointment->id}/services"), [
@@ -259,7 +195,7 @@ it('refuses to add services to a finished appointment', function (): void {
 });
 
 it('moves a booking through confirmed to finished', function (): void {
-    $appointment = calendarAppointment($this->world, "{$this->date} 10:00", "{$this->date} 10:45", [[$this->cut, $this->stylist]]);
+    $appointment = SalonCalendar::appointment($this->world, "{$this->date} 10:00", "{$this->date} 10:45", [[$this->cut, $this->stylist]]);
 
     calendarAs($this->stylist)
         ->patchJson($this->world->url("/appointment/calendar/{$appointment->id}/status"), ['status' => 'confirmed'])
@@ -274,7 +210,7 @@ it('moves a booking through confirmed to finished', function (): void {
 });
 
 it('hides another stylist\'s appointment from an employee', function (): void {
-    $appointment = calendarAppointment($this->world, "{$this->date} 13:00", "{$this->date} 14:00", [[$this->colour, $this->colourist]]);
+    $appointment = SalonCalendar::appointment($this->world, "{$this->date} 13:00", "{$this->date} 14:00", [[$this->colour, $this->colourist]]);
 
     calendarAs($this->stylist)
         ->patchJson($this->world->url("/appointment/calendar/{$appointment->id}/status"), ['status' => 'confirmed'])
@@ -284,7 +220,7 @@ it('hides another stylist\'s appointment from an employee', function (): void {
 });
 
 it('does not let an employee check out an appointment', function (): void {
-    $appointment = calendarAppointment($this->world, "{$this->date} 10:00", "{$this->date} 10:45", [[$this->cut, $this->stylist]], 'completed');
+    $appointment = SalonCalendar::appointment($this->world, "{$this->date} 10:00", "{$this->date} 10:45", [[$this->cut, $this->stylist]], 'completed');
 
     calendarAs($this->stylist)
         ->postJson($this->world->url("/appointment/calendar/{$appointment->id}/checkout"))
@@ -292,8 +228,8 @@ it('does not let an employee check out an appointment', function (): void {
 });
 
 it('narrows the appointment list to the employee\'s own bookings', function (): void {
-    calendarAppointment($this->world, "{$this->date} 10:00", "{$this->date} 10:45", [[$this->cut, $this->stylist]]);
-    calendarAppointment($this->world, "{$this->date} 13:00", "{$this->date} 14:00", [[$this->colour, $this->colourist]]);
+    SalonCalendar::appointment($this->world, "{$this->date} 10:00", "{$this->date} 10:45", [[$this->cut, $this->stylist]]);
+    SalonCalendar::appointment($this->world, "{$this->date} 13:00", "{$this->date} 14:00", [[$this->colour, $this->colourist]]);
 
     expect(Appointment::query()->visibleTo($this->stylist)->count())->toBe(1)
         ->and(Appointment::query()->visibleTo($this->admin)->count())->toBe(2);

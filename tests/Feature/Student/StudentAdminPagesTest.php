@@ -2,6 +2,7 @@
 
 use App\Actions\Sale\CreateAction as SaleCreateAction;
 use App\Actions\Student\GetBalanceAction;
+use App\Actions\Student\Guardian\SetStatusAction;
 use App\Actions\Student\ListTopupsAction;
 use App\Exports\StudentExport;
 use App\Imports\StudentImport;
@@ -322,6 +323,71 @@ it('invites a parent from the guardians list and shows the link', function (): v
 
     expect(Guardian::find($guardian->id)->invite_token_hash)->not->toBeNull();
     Mail::assertSent(AppointmentMail::class, fn (AppointmentMail $mail) => $mail->hasTo('parent@example.com'));
+});
+
+it('disables a parent login from the guardians list, signing them out, and enables it again', function (): void {
+    $guardian = $this->student->guardians->first();
+    $guardian->forceFill(['password' => 'secret-password', 'invite_token_hash' => hash('sha256', 'old-link'), 'invite_expires_at' => now()->addDay()])->save();
+    StudentWorld::parentToken($guardian);
+
+    Livewire::test(GuardianTable::class)
+        ->assertSee('Disable')
+        ->call('disable', $guardian->id)
+        ->assertDispatched('success')
+        ->assertSee('Enable');
+
+    $guardian->refresh();
+    expect($guardian->status)->toBe(Guardian::DISABLED)
+        ->and($guardian->tokens()->count())->toBe(0)
+        ->and($guardian->invite_token_hash)->toBeNull()
+        ->and($guardian->updated_by)->toBe($this->world->user->id);
+
+    Livewire::test(GuardianTable::class)
+        ->call('invite', $guardian->id)
+        ->assertDispatched('error');
+
+    Livewire::test(GuardianTable::class)
+        ->call('enable', $guardian->id)
+        ->assertDispatched('success');
+
+    expect($guardian->refresh()->status)->toBe(Guardian::ACTIVE)
+        ->and($guardian->password)->not->toBeNull();
+});
+
+it('locks a disabled parent out of the portal API', function (): void {
+    $guardian = $this->student->guardians->first();
+    $guardian->forceFill(['password' => 'secret-password'])->save();
+    $login = fn () => $this->withoutToken()->postJson($this->world->url('/api/v1/parent/login'), ['login' => $guardian->mobile, 'password' => 'secret-password']);
+
+    $token = $login()->assertOk()->json('data.token');
+
+    (new SetStatusAction())->execute($guardian->id, Guardian::DISABLED, $this->world->user->id);
+    app('auth')->forgetGuards();
+
+    $this->withToken($token)->getJson($this->world->url('/api/v1/parent/students'))->assertUnauthorized();
+    $login()->assertStatus(422);
+});
+
+it('leaves registrations waiting for approval to the registrations screen', function (): void {
+    $pending = Guardian::create(['name' => 'Form Parent', 'mobile' => '70004444', 'status' => Guardian::PENDING]);
+
+    Livewire::test(GuardianTable::class)
+        ->call('disable', $pending->id)
+        ->assertDispatched('error');
+
+    expect($pending->refresh()->status)->toBe(Guardian::PENDING);
+});
+
+it('refuses to disable a parent without the permission', function (): void {
+    $guardian = $this->student->guardians->first();
+    $this->world->user->revokePermissionTo('student guardian.disable');
+
+    Livewire::test(GuardianTable::class)
+        ->assertDontSee('fa-ban')
+        ->call('disable', $guardian->id)
+        ->assertForbidden();
+
+    expect($guardian->refresh()->status)->toBe(Guardian::ACTIVE);
 });
 
 it('records an office top-up and a deduction on the card', function (): void {

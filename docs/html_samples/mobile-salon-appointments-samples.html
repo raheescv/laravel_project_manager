@@ -1,0 +1,679 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mobile app · Salon appointments — design samples</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Manrope:wght@400;500;600;700;800&family=Marcellus&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..48,400..600,0..1,0&display=swap" rel="stylesheet">
+<style>
+  *{ box-sizing:border-box; }
+  body{ margin:0; font-family:Inter,system-ui,sans-serif; background:#e9edf3; color:#0f172a; }
+  body[data-t="dark"]{ background:#05070b; color:#e2e8f0; }
+  body > .bar{ position:sticky; top:0; z-index:50; display:flex; flex-wrap:wrap; gap:14px; align-items:center; padding:12px 22px;
+        background:rgba(255,255,255,.86); backdrop-filter:blur(10px); border-bottom:1px solid #d8dee8; }
+  body[data-t="dark"] > .bar{ background:rgba(10,13,20,.86); border-color:#1e2532; }
+  body > .bar h1{ margin:0 auto 0 0; font-size:15px; font-weight:700; }
+  body > .bar h1 small{ display:block; font-weight:500; font-size:11.5px; color:#64748b; }
+  .grp{ display:inline-flex; background:#eef1f6; border:1px solid #d8dee8; border-radius:11px; padding:3px; gap:2px; }
+  body[data-t="dark"] .grp{ background:#111722; border-color:#232b39; }
+  .grp button{ border:0; background:none; padding:6px 12px; border-radius:8px; font:600 12px Inter,sans-serif; color:#64748b; cursor:pointer; }
+  .grp button.on{ background:#fff; color:#0f172a; box-shadow:0 1px 3px rgba(0,0,0,.12); }
+  body[data-t="dark"] .grp button.on{ background:#273041; color:#fff; }
+  .intro{ max-width:1200px; margin:18px auto 0; padding:0 22px; }
+  .intro b{ font-size:16px; } .intro p{ margin:5px 0 0; font-size:13px; line-height:1.6; color:#475569; max-width:110ch; }
+  body[data-t="dark"] .intro p{ color:#94a3b8; }
+  .phones{ display:flex; flex-wrap:wrap; justify-content:center; gap:34px 28px; padding:26px 22px 60px; }
+  figure{ margin:0; display:flex; flex-direction:column; align-items:center; gap:12px; }
+  figcaption{ font-size:12.5px; font-weight:700; text-align:center; max-width:340px; }
+  figcaption span{ display:block; font-weight:500; color:#64748b; margin-top:3px; line-height:1.45; }
+
+  /* ── phone frame ─────────────────────────────────────────────── */
+  .ph{ width:360px; height:760px; border-radius:46px; padding:10px; background:#0b0f17; box-shadow:0 40px 70px -40px rgba(10,15,30,.7); position:relative; }
+  .scr{ width:100%; height:100%; border-radius:37px; overflow:hidden; position:relative; display:flex; flex-direction:column;
+        background:var(--canvas); color:var(--ink); font-family:var(--ui); font-size:12.5px; }
+  .sb{ height:40px; flex:none; display:flex; align-items:center; justify-content:space-between; padding:6px 28px 0; font-weight:700; font-size:12.5px; }
+  .sb .isl{ width:96px; height:28px; border-radius:20px; background:#000; }
+  .ms{ font-family:'Material Symbols Rounded'; font-weight:normal; font-style:normal; font-size:20px; line-height:1; letter-spacing:normal;
+       display:inline-block; white-space:nowrap; -webkit-font-feature-settings:'liga'; font-feature-settings:'liga'; font-variation-settings:'FILL' 0,'wght' 500; }
+  .ms.f{ font-variation-settings:'FILL' 1,'wght' 500; }
+
+  /* ── presets (mirror lib/shared/utils/components/theme/palette.dart) ── */
+  .host[data-p="sig"]{ --p:#15806C; --pd:#0E5648; --acc:#C9A24B; --canvas:#F6F1E8; --card:#FBF8F1; --card2:#F1EBDF; --ink:#16312A; --ink2:#5D7269; --ink3:#A8B3AB; --line:#E6DFCE;
+                       --ui:Manrope,sans-serif; --disp:Marcellus,serif; --dispw:400; }
+  .host[data-p="qb"]{ --p:#0A62C8; --pd:#01377F; --acc:#0BA8FA; --canvas:#F3F7FD; --card:#FFFFFF; --card2:#EEF3FB; --ink:#161A2B; --ink2:#4A4F63; --ink3:#8A8FA3; --line:#E7E9F2;
+                      --ui:Inter,sans-serif; --disp:Inter,sans-serif; --dispw:700; }
+  body[data-t="dark"] .host[data-p="sig"]{ --canvas:#07140F; --card:#15302A; --card2:#10241F; --ink:#F3F1EA; --ink2:#A9C2BA; --ink3:#7C9189; --line:rgba(255,255,255,.09); --p:#1FA388; }
+  body[data-t="dark"] .host[data-p="qb"]{ --canvas:#0E1220; --card:#171B2B; --card2:#121626; --ink:#EDEFF7; --ink2:#ADB3C9; --ink3:#767C92; --line:#272C3E; --p:#3B8BEA; }
+  .host{ --bk:#2563EB; --cf:#16A34A; --fn:#EA580C; --xx:#94a3b8; --now:#E11D48; }
+  .bk{ --st:var(--bk); } .cf{ --st:var(--cf); } .fn{ --st:var(--fn); } .xx{ --st:var(--xx); }
+  .bk,.cf,.fn,.xx{ --sti:color-mix(in srgb,var(--st),#000 20%); }
+  body[data-t="dark"] :is(.bk,.cf,.fn,.xx){ --sti:color-mix(in srgb,var(--st),#fff 42%); }
+
+  /* ── shared app chrome ───────────────────────────────────────── */
+  .ab{ display:flex; align-items:center; gap:10px; padding:4px 16px 8px; flex:none; }
+  .ab .t{ flex:1; min-width:0; }
+  .ab h2{ margin:0; font-family:var(--disp); font-weight:var(--dispw); font-size:22px; letter-spacing:-.01em; line-height:1.1; }
+  .ab small{ color:var(--ink3); font-size:11.5px; font-weight:600; }
+  .ib{ width:38px; height:38px; border-radius:13px; display:grid; place-items:center; background:var(--card); border:1px solid var(--line); color:var(--ink2); flex:none; position:relative; }
+  .ib.on{ background:color-mix(in srgb,var(--p) 13%,var(--card)); color:var(--p); border-color:color-mix(in srgb,var(--p) 35%,transparent); }
+  .ib .dt{ position:absolute; top:7px; right:8px; width:7px; height:7px; border-radius:50%; background:var(--acc); box-shadow:0 0 0 2px var(--card); }
+  .wk{ display:grid; grid-template-columns:repeat(7,1fr); gap:4px; padding:2px 14px 8px; flex:none; }
+  .wk .d{ text-align:center; padding:6px 0 7px; border-radius:14px; }
+  .wk .d small{ display:block; font-size:10px; font-weight:700; color:var(--ink3); letter-spacing:.06em; }
+  .wk .d b{ display:block; font-size:15px; font-weight:700; margin-top:2px; }
+  .wk .d i{ display:block; width:4px; height:4px; border-radius:50%; margin:3px auto 0; background:var(--p); opacity:.55; }
+  .wk .d.no i{ background:transparent; }
+  .wk .d.on{ background:var(--p); color:#fff; box-shadow:0 10px 18px -10px var(--p); }
+  .wk .d.on small{ color:rgba(255,255,255,.75); } .wk .d.on i{ background:#fff; opacity:1; }
+  .lgd{ display:flex; gap:6px; padding:0 14px 10px; overflow:hidden; flex:none; }
+  .chip{ display:inline-flex; align-items:center; gap:6px; height:28px; padding:0 10px 0 9px; border-radius:999px; background:var(--card); border:1px solid var(--line);
+         font-size:11.5px; font-weight:700; color:var(--ink2); white-space:nowrap; flex:none; }
+  .chip .sq{ width:8px; height:8px; border-radius:3px; background:var(--st); }
+  .chip b{ font-size:10.5px; color:var(--sti); background:color-mix(in srgb,var(--st) 14%,transparent); padding:1px 6px; border-radius:999px; }
+  .chip.off{ opacity:.45; } .chip.off .sq{ background:none; box-shadow:inset 0 0 0 2px var(--st); }
+  .av{ --c:var(--p); width:34px; height:34px; border-radius:50%; display:grid; place-items:center; flex:none; font-weight:800; font-size:11px; color:#fff;
+       background:var(--c); box-shadow:0 0 0 2px var(--canvas),0 0 0 3.5px var(--c); letter-spacing:.02em; }
+  .av.s{ width:22px; height:22px; font-size:8px; box-shadow:0 0 0 1.5px var(--card); }
+  .av.m{ background:var(--card2); color:var(--ink2); box-shadow:none; border:1px solid var(--line); }
+  .pill{ display:inline-flex; align-items:center; gap:5px; height:20px; padding:0 8px; border-radius:999px; font-size:9.5px; font-weight:800; letter-spacing:.05em;
+         text-transform:uppercase; background:color-mix(in srgb,var(--st) 14%,transparent); color:var(--sti); white-space:nowrap; }
+  .pill::before{ content:""; width:6px; height:6px; border-radius:50%; background:var(--st); }
+  .fab{ position:absolute; right:18px; bottom:26px; height:54px; padding:0 20px 0 16px; border-radius:18px; background:var(--p); color:#fff; display:flex; align-items:center; gap:8px;
+        font-weight:800; font-size:13px; box-shadow:0 16px 30px -14px var(--p); z-index:6; }
+  .fab .ms{ font-size:24px; }
+  .home{ position:absolute; left:50%; bottom:7px; transform:translateX(-50%); width:120px; height:4.5px; border-radius:4px; background:var(--ink); opacity:.3; z-index:9; }
+  .body{ flex:1; min-height:0; position:relative; overflow:hidden; }
+
+  /* ── A · Atelier Grid ───────────────────────────────────────── */
+  .ga{ position:absolute; inset:0; overflow:hidden; background:var(--card); border-top:1px solid var(--line); border-radius:22px 22px 0 0; }
+  .ga .hd{ position:relative; z-index:5; display:grid; grid-template-columns:44px repeat(5,124px); border-bottom:1px solid var(--line); background:var(--card); }
+  .ga .hd .c0{ display:grid; place-items:center; color:var(--ink3); }
+  .ga .hd .sh{ display:flex; flex-direction:column; align-items:center; gap:5px; padding:10px 4px 9px; border-left:1px solid var(--line); }
+  .ga .hd .sh b{ font-size:11.5px; } .ga .hd .sh small{ font-size:10px; color:var(--ink3); font-weight:600; margin-top:-3px; }
+  .ga .hd .mix{ display:flex; gap:2px; width:64px; height:3px; border-radius:3px; overflow:hidden; background:var(--line); }
+  .ga .hd .mix i{ background:var(--st); }
+  .ga .bd{ display:grid; grid-template-columns:44px repeat(5,124px); position:relative; }
+  .ga .gut{ position:relative; height:calc(var(--h) * 58px); }
+  .ga .gut span{ position:absolute; right:6px; transform:translateY(-50%); font-size:10px; color:var(--ink3); font-weight:600; }
+  .ga .col{ position:relative; border-left:1px solid var(--line); height:calc(var(--h) * 58px);
+            background-image:linear-gradient(var(--line) 1px,transparent 1px); background-size:100% 58px; }
+  .ga .ev{ position:absolute; left:4px; right:4px; border-radius:4px 10px 10px 4px; padding:5px 7px; overflow:hidden;
+           background:color-mix(in srgb,var(--st) 11%,var(--card)); border:1px solid color-mix(in srgb,var(--st) 24%,transparent); border-left:3px solid var(--st); }
+  .ga .ev .tm{ font-size:9.5px; font-weight:800; color:var(--sti); }
+  .ga .ev .cl{ font-size:11px; font-weight:800; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .ga .ev .sv{ font-size:10px; color:var(--ink2); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .ga .ev.xx .cl{ text-decoration:line-through; color:var(--ink3); }
+  .now{ position:absolute; left:44px; right:0; border-top:2px solid var(--now); z-index:3; }
+  .now::before{ content:""; position:absolute; left:-4px; top:-5px; width:8px; height:8px; border-radius:50%; background:var(--now); }
+  .nowtag{ position:absolute; left:3px; z-index:4; transform:translateY(-50%); background:var(--now); color:#fff; font-size:9px; font-weight:800; padding:2px 4px; border-radius:6px; }
+  .scrollhint{ position:absolute; right:0; top:0; bottom:0; width:26px; background:linear-gradient(90deg,transparent,var(--card)); z-index:4; pointer-events:none; }
+
+  /* ── B · Staff Lanes ────────────────────────────────────────── */
+  .lanes{ position:absolute; inset:0; overflow:hidden; padding:2px 14px 90px; display:flex; flex-direction:column; gap:10px; }
+  .lane{ background:var(--card); border:1px solid var(--line); border-radius:20px; padding:12px 12px 10px; }
+  .lane .top{ display:flex; align-items:center; gap:11px; }
+  .lane .top .x{ flex:1; min-width:0; } .lane .top b{ display:block; font-size:13px; } .lane .top small{ color:var(--ink3); font-size:11px; font-weight:600; }
+  .lane .top .ct{ text-align:right; font-weight:800; font-size:12px; } .lane .top .ct small{ display:block; }
+  .gantt{ position:relative; height:14px; margin:12px 2px 4px; border-radius:7px; background:var(--card2); overflow:hidden; }
+  .gantt i{ position:absolute; top:2px; bottom:2px; border-radius:5px; background:var(--st); }
+  .gantt .nw{ position:absolute; top:-2px; bottom:-2px; width:2px; background:var(--now); }
+  .ticks{ display:flex; justify-content:space-between; font-size:9px; color:var(--ink3); font-weight:700; padding:0 2px; }
+  .ach{ display:flex; gap:7px; margin-top:9px; overflow:hidden; }
+  .ach > div{ flex:none; min-width:116px; padding:7px 9px; border-radius:12px; background:color-mix(in srgb,var(--st) 9%,var(--card)); border:1px solid color-mix(in srgb,var(--st) 22%,transparent); }
+  .ach b{ display:block; font-size:9.5px; color:var(--sti); font-weight:800; } .ach span{ display:block; font-size:11px; font-weight:800; } .ach em{ display:block; font-style:normal; font-size:10px; color:var(--ink2); }
+
+  /* ── C · Agenda Stream ──────────────────────────────────────── */
+  .stream{ position:absolute; inset:0; overflow:hidden; padding:0 14px 90px; }
+  .seg{ display:grid; grid-template-columns:repeat(4,1fr); background:var(--card2); border:1px solid var(--line); border-radius:13px; padding:3px; margin-bottom:10px; }
+  .seg span{ text-align:center; padding:6px 0; border-radius:10px; font-size:11px; font-weight:800; color:var(--ink3); }
+  .seg span.on{ background:var(--card); color:var(--ink); box-shadow:0 1px 4px rgba(0,0,0,.1); }
+  .hr{ display:flex; align-items:center; gap:8px; font-size:10px; font-weight:800; letter-spacing:.1em; color:var(--ink3); margin:10px 2px 7px; text-transform:uppercase; }
+  .hr::after{ content:""; flex:1; height:1px; background:var(--line); }
+  .hr.nowh{ color:var(--now); } .hr.nowh::after{ background:var(--now); height:2px; }
+  .ag{ display:flex; gap:11px; background:var(--card); border:1px solid var(--line); border-radius:16px; padding:10px 12px; margin-bottom:7px; align-items:center; }
+  .ag .tm{ width:42px; flex:none; } .ag .tm b{ display:block; font-size:13px; font-weight:800; } .ag .tm small{ font-size:10px; color:var(--ink3); font-weight:700; }
+  .ag .st{ width:3px; align-self:stretch; border-radius:3px; background:var(--st); }
+  .ag .x{ flex:1; min-width:0; } .ag .x b{ display:block; font-size:12.5px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .ag .x small{ display:block; font-size:11px; color:var(--ink2); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .ag .rt{ display:flex; flex-direction:column; align-items:flex-end; gap:6px; }
+  .faces{ display:flex; } .faces .av{ margin-left:-6px; } .faces .av:first-child{ margin-left:0; }
+  .ag.xx .x b{ text-decoration:line-through; color:var(--ink3); } .ag.xx{ opacity:.7; }
+
+  /* ── D · Chair Pages ────────────────────────────────────────── */
+  .chairs{ display:flex; gap:12px; padding:2px 16px 10px; overflow:hidden; flex:none; }
+  .chairs .ch{ display:flex; flex-direction:column; align-items:center; gap:5px; width:52px; flex:none; opacity:.55; }
+  .chairs .ch b{ font-size:10px; } .chairs .ch.on{ opacity:1; } .chairs .ch.on .av{ width:42px; height:42px; font-size:13px; }
+  .chairs .ch.on b{ color:var(--p); }
+  .page{ position:absolute; inset:0; background:var(--card); border-radius:24px 24px 0 0; border-top:1px solid var(--line); padding:14px 16px 90px; overflow:hidden; }
+  .page .ph1{ display:flex; align-items:flex-end; justify-content:space-between; margin-bottom:12px; }
+  .page .ph1 h3{ margin:0; font-family:var(--disp); font-weight:var(--dispw); font-size:20px; }
+  .page .ph1 small{ color:var(--ink3); font-weight:700; font-size:11px; }
+  .dots{ display:flex; gap:4px; } .dots i{ width:6px; height:6px; border-radius:3px; background:var(--line); } .dots i.on{ width:16px; background:var(--p); }
+  .slot{ display:flex; gap:10px; align-items:stretch; }
+  .slot .tm{ width:40px; flex:none; text-align:right; font-size:11px; font-weight:800; padding-top:9px; color:var(--ink2); }
+  .slot .bx{ flex:1; border-radius:14px; padding:9px 11px; margin-bottom:7px; background:color-mix(in srgb,var(--st) 10%,var(--card)); border:1px solid color-mix(in srgb,var(--st) 24%,transparent); border-left:4px solid var(--st); }
+  .slot .bx b{ display:block; font-size:12.5px; } .slot .bx small{ display:block; font-size:11px; color:var(--ink2); }
+  .slot .bx .r{ display:flex; justify-content:space-between; align-items:center; margin-top:6px; }
+  .slot .free{ flex:1; border-radius:14px; margin-bottom:7px; border:1.5px dashed color-mix(in srgb,var(--p) 40%,var(--line)); color:var(--p); display:flex; align-items:center; gap:8px; padding:9px 11px; font-weight:800; font-size:11.5px;
+               background:color-mix(in srgb,var(--p) 5%,transparent); }
+  .slot.nowr .tm{ color:var(--now); }
+
+  /* ── staff agenda ───────────────────────────────────────────── */
+  .sa{ position:absolute; inset:0; overflow:hidden; padding:4px 16px 80px; }
+  .sa h3{ margin:0; font-family:var(--disp); font-weight:var(--dispw); font-size:24px; }
+  .sa p.m{ margin:3px 0 10px; font-size:12px; color:var(--ink3); font-weight:600; }
+  .priv{ display:flex; align-items:center; gap:8px; padding:8px 11px; border-radius:13px; background:var(--card); border:1px solid var(--line); font-size:11px; font-weight:600; color:var(--ink2); margin-bottom:10px; }
+  .priv .ms{ font-size:17px; color:var(--p); }
+  .tiles{ display:grid; grid-template-columns:repeat(4,1fr); gap:6px; margin-bottom:12px; }
+  .tile{ background:var(--card); border:1px solid var(--line); border-radius:14px; padding:8px 9px; position:relative; overflow:hidden; }
+  .tile small{ display:block; font-size:9px; font-weight:800; letter-spacing:.06em; color:var(--ink3); text-transform:uppercase; }
+  .tile b{ display:block; font-family:var(--disp); font-weight:var(--dispw); font-size:22px; color:var(--sti,var(--ink)); }
+  .tile.bk::before,.tile.cf::before,.tile.fn::before{ content:""; position:absolute; left:0; top:0; bottom:0; width:3px; background:var(--st); }
+  .tl{ display:grid; grid-template-columns:40px 14px 1fr; gap:0 8px; }
+  .tl .tm{ text-align:right; padding-top:11px; } .tl .tm b{ display:block; font-size:12px; font-weight:800; } .tl .tm small{ font-size:10px; color:var(--ink3); font-weight:700; }
+  .tl .rl{ position:relative; display:flex; justify-content:center; } .tl .rl::before{ content:""; position:absolute; top:0; bottom:0; width:2px; background:var(--line); }
+  .tl .rl i{ position:relative; margin-top:13px; width:11px; height:11px; border-radius:50%; background:var(--card); border:3px solid var(--st); }
+  .tl.fn .rl i{ background:var(--st); }
+  .tl .cd{ background:var(--card); border:1px solid var(--line); border-radius:16px; padding:10px 12px; margin-bottom:9px; }
+  .tl.live .cd{ border-color:color-mix(in srgb,var(--st) 50%,var(--line)); box-shadow:0 0 0 3px color-mix(in srgb,var(--st) 12%,transparent); }
+  .live{ display:inline-flex; align-items:center; gap:6px; font-size:9.5px; font-weight:800; letter-spacing:.07em; color:var(--now); text-transform:uppercase; margin-bottom:5px; }
+  .live::before{ content:""; width:7px; height:7px; border-radius:50%; background:var(--now); box-shadow:0 0 0 4px color-mix(in srgb,var(--now) 20%,transparent); }
+  .cd .h{ display:flex; justify-content:space-between; align-items:flex-start; gap:8px; }
+  .cd .h b{ font-size:13px; } .cd .lk{ display:flex; align-items:center; gap:4px; font-size:10.5px; color:var(--ink3); font-weight:600; margin-top:1px; } .cd .lk .ms{ font-size:13px; }
+  .svl{ margin:8px 0 0; display:grid; gap:5px; }
+  .svl div{ display:flex; align-items:center; gap:8px; font-size:11.5px; font-weight:600; }
+  .svl div .ic{ width:22px; height:22px; border-radius:7px; display:grid; place-items:center; background:color-mix(in srgb,var(--p) 11%,transparent); color:var(--p); }
+  .svl div .ic .ms{ font-size:14px; }
+  .svl div > span:not(.ic){ flex:1; } .svl div em{ font-style:normal; color:var(--ink3); font-size:10.5px; }
+  .cd .f{ display:flex; justify-content:space-between; align-items:center; margin-top:9px; padding-top:8px; border-top:1px dashed var(--line); font-size:10.5px; color:var(--ink3); font-weight:600; }
+  .btn{ display:inline-flex; align-items:center; justify-content:center; gap:6px; height:30px; padding:0 12px; border-radius:10px; background:var(--st,var(--p)); color:#fff; font-weight:800; font-size:11.5px; }
+  .btn .ms{ font-size:16px; }
+
+  /* ── appointment sheet ──────────────────────────────────────── */
+  .dim{ position:absolute; inset:0; background:rgba(8,12,10,.45); z-index:7; }
+  .sheet{ position:absolute; left:0; right:0; bottom:0; z-index:8; background:var(--card); border-radius:28px 28px 0 0; padding:8px 16px 26px; box-shadow:0 -20px 40px -20px rgba(0,0,0,.5); }
+  .grab{ width:40px; height:4.5px; border-radius:4px; background:var(--line); margin:0 auto 10px; }
+  .sheet .hd{ margin:0 -16px; padding:4px 16px 12px; background:linear-gradient(180deg,color-mix(in srgb,var(--st) 12%,var(--card)),var(--card)); }
+  .sheet .r1, .det .r1{ display:flex; justify-content:space-between; align-items:center; }
+  .sheet .big, .det .big{ font-family:var(--disp); font-weight:var(--dispw); font-size:28px; margin:8px 0 0; letter-spacing:-.01em; }
+  .sheet .sub, .det .sub{ font-size:12px; color:var(--ink2); font-weight:600; }
+  .who{ display:flex; gap:6px; margin-top:10px; }
+  .who > div{ flex:1; display:flex; align-items:center; gap:8px; padding:7px 9px; border-radius:13px; background:var(--canvas); border:1px solid var(--line); min-width:0; }
+  .who b{ display:block; font-size:11.5px; } .who small{ display:block; font-size:10px; color:var(--ink3); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .sec{ padding:11px 0; border-top:1px solid var(--line); }
+  .sec h5{ margin:0 0 8px; font-size:9.5px; font-weight:800; letter-spacing:.1em; color:var(--ink3); text-transform:uppercase; }
+  .cust{ display:flex; align-items:center; gap:10px; }
+  .cust .x{ flex:1; } .cust b{ display:block; font-size:13.5px; } .cust small{ font-size:11.5px; color:var(--ink2); font-weight:700; }
+  .rb{ width:36px; height:36px; border-radius:12px; display:grid; place-items:center; background:var(--canvas); border:1px solid var(--line); color:var(--p); }
+  .rb.wa{ color:#16A34A; }
+  .sv{ display:flex; align-items:center; gap:9px; padding:5px 0; font-size:12px; font-weight:600; }
+  .sv .ic{ width:28px; height:28px; border-radius:9px; display:grid; place-items:center; background:color-mix(in srgb,var(--p) 10%,transparent); color:var(--p); }
+  .sv .ic .ms{ font-size:16px; } .sv .x{ flex:1; } .sv .x small{ display:block; color:var(--ink3); font-size:10px; } .sv em{ font-style:normal; color:var(--ink3); font-size:11px; } .sv b{ min-width:56px; text-align:right; }
+  .tot{ display:flex; justify-content:space-between; font-weight:800; font-size:13px; padding-top:7px; margin-top:4px; border-top:1px dashed var(--line); }
+  .acts{ display:flex; gap:8px; margin-top:12px; }
+  .gb{ height:46px; padding:0 14px; border-radius:15px; border:1px solid var(--line); background:var(--canvas); display:flex; align-items:center; gap:6px; font-weight:800; font-size:12.5px; color:var(--ink2); }
+  .acts .gb{ padding:0 12px; flex:none; }
+  .pb{ flex:1; min-width:0; white-space:nowrap; height:46px; border-radius:15px; background:var(--st,var(--p)); color:#fff; display:flex; align-items:center; justify-content:center; gap:7px; font-weight:800; font-size:13px; box-shadow:0 12px 22px -12px var(--st,var(--p)); }
+
+  /* ── booking flow ───────────────────────────────────────────── */
+  .stepper{ display:flex; gap:5px; padding:0 16px 10px; flex:none; }
+  .stepper div{ flex:1; } .stepper i{ display:block; height:4px; border-radius:3px; background:var(--line); } .stepper div.on i{ background:var(--p); }
+  .stepper small{ display:block; font-size:9.5px; font-weight:800; color:var(--ink3); margin-top:5px; letter-spacing:.04em; } .stepper div.on small{ color:var(--p); }
+  .bf{ position:absolute; inset:0; overflow:hidden; padding:0 16px 100px; }
+  .lbl{ font-size:10px; font-weight:800; letter-spacing:.1em; color:var(--ink3); text-transform:uppercase; margin:12px 2px 7px; display:flex; justify-content:space-between; }
+  .lbl em{ font-style:normal; letter-spacing:0; text-transform:none; color:var(--ink2); }
+  .clsel{ display:flex; align-items:center; gap:10px; padding:9px 12px; border-radius:16px; background:color-mix(in srgb,var(--p) 7%,var(--card)); border:1px solid color-mix(in srgb,var(--p) 30%,var(--line)); }
+  .clsel .x{ flex:1; } .clsel b{ display:block; font-size:13px; } .clsel small{ font-size:11px; color:var(--ink3); font-weight:600; } .clsel a{ color:var(--p); font-weight:800; font-size:11.5px; }
+  .search{ display:flex; align-items:center; gap:8px; height:40px; padding:0 12px; border-radius:13px; background:var(--card); border:1px solid var(--line); color:var(--ink3); font-weight:600; font-size:12px; }
+  .cats{ display:flex; gap:6px; margin:8px 0; overflow:hidden; }
+  .cats span{ flex:none; height:30px; padding:0 12px; border-radius:999px; display:inline-flex; align-items:center; font-size:11.5px; font-weight:800; background:var(--card); border:1px solid var(--line); color:var(--ink2); }
+  .cats span.on{ background:var(--ink); color:var(--canvas); border-color:var(--ink); }
+  .svr{ display:flex; align-items:center; gap:10px; padding:9px 11px; border-radius:15px; background:var(--card); border:1px solid var(--line); margin-bottom:6px; }
+  .svr .ic{ width:34px; height:34px; border-radius:11px; display:grid; place-items:center; background:color-mix(in srgb,var(--p) 10%,transparent); color:var(--p); }
+  .svr .x{ flex:1; min-width:0; } .svr b{ display:block; font-size:12.5px; } .svr small{ font-size:10.5px; color:var(--ink3); font-weight:600; }
+  .svr strong{ font-size:12px; }
+  .svr .ad{ width:30px; height:30px; border-radius:50%; display:grid; place-items:center; border:1.5px solid var(--line); color:var(--ink2); }
+  .svr.on{ border-color:var(--p); box-shadow:0 0 0 3px color-mix(in srgb,var(--p) 13%,transparent); }
+  .svr.on .ad{ background:var(--p); border-color:var(--p); color:#fff; }
+  .had{ display:inline-flex; align-items:center; gap:3px; font-size:9px; font-weight:800; letter-spacing:.05em; text-transform:uppercase; color:color-mix(in srgb,var(--cf),#000 15%); background:color-mix(in srgb,var(--cf) 14%,transparent); padding:1px 6px; border-radius:999px; margin-left:4px; vertical-align:1px; }
+  .ln{ background:var(--card); border:1px solid var(--line); border-radius:16px; padding:9px 11px; margin-bottom:6px; }
+  .ln .h{ display:flex; align-items:center; gap:9px; } .ln .h .x{ flex:1; } .ln .h b{ display:block; font-size:12.5px; } .ln .h small{ font-size:10.5px; color:var(--ink3); font-weight:600; }
+  .stc{ display:flex; gap:6px; margin-top:8px; overflow:hidden; }
+  .stc > span{ flex:none; display:inline-flex; align-items:center; gap:5px; height:30px; padding:0 10px 0 3px; border-radius:999px; border:1px solid var(--line); font-size:11px; font-weight:800; color:var(--ink2); position:relative; }
+  .stc > span.on{ border-color:var(--c); background:color-mix(in srgb,var(--c) 13%,var(--card)); color:var(--ink); box-shadow:0 0 0 2px color-mix(in srgb,var(--c) 18%,transparent); }
+  .stc > span > .av{ width:24px; height:24px; font-size:8.5px; box-shadow:none; }
+  .stc > span > .bz{ position:absolute; top:-2px; right:-1px; width:8px; height:8px; border-radius:50%; background:var(--now); box-shadow:0 0 0 2px var(--card); }
+  .days{ display:flex; gap:6px; overflow:hidden; }
+  .days div{ flex:none; width:48px; padding:6px 0; text-align:center; border-radius:14px; background:var(--card); border:1px solid var(--line); }
+  .days small{ display:block; font-size:9px; font-weight:800; color:var(--ink3); text-transform:uppercase; } .days b{ display:block; font-size:15px; }
+  .days div.on{ background:var(--p); border-color:var(--p); color:#fff; } .days div.on small{ color:rgba(255,255,255,.8); }
+  .slots{ display:grid; grid-template-columns:repeat(4,1fr); gap:6px; }
+  .slots span{ height:36px; border-radius:11px; display:grid; place-items:center; background:var(--card); border:1px solid var(--line); font-weight:800; font-size:12px; }
+  .slots span.on{ background:var(--p); border-color:var(--p); color:#fff; }
+  .slots span.bz{ background:none; border-style:dashed; color:var(--ink3); text-decoration:line-through; }
+  .bseg{ display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+  .bseg span{ height:42px; border-radius:13px; display:flex; align-items:center; justify-content:center; gap:7px; font-weight:800; font-size:12.5px; background:var(--card); border:1px solid var(--line); color:var(--ink2); }
+  .bseg span i{ width:9px; height:9px; border-radius:3px; background:var(--st); }
+  .bseg span.on{ border-color:var(--st); color:var(--sti); background:color-mix(in srgb,var(--st) 10%,var(--card)); box-shadow:0 0 0 3px color-mix(in srgb,var(--st) 13%,transparent); }
+  .note{ margin-top:8px; height:54px; border-radius:13px; background:var(--card); border:1px solid var(--line); padding:9px 12px; color:var(--ink3); font-size:12px; font-weight:600; }
+  .ft{ position:absolute; left:0; right:0; bottom:0; z-index:6; display:flex; align-items:center; gap:12px; padding:12px 16px 26px; background:var(--card); border-top:1px solid var(--line); }
+  .ft .x{ flex:1; } .ft b{ display:block; font-size:17px; font-weight:800; } .ft small{ font-size:10.5px; color:var(--ink3); font-weight:700; }
+  .ft .go{ height:48px; padding:0 18px; border-radius:15px; background:var(--p); color:#fff; display:flex; align-items:center; gap:7px; font-weight:800; font-size:13px; box-shadow:0 12px 22px -12px var(--p); }
+  .have{ background:var(--card); border:1px solid var(--line); border-radius:16px; padding:2px 11px; }
+  .have > div{ display:flex; align-items:center; gap:9px; padding:8px 0; } .have > div + div{ border-top:1px dashed var(--line); }
+  .have .x{ flex:1; } .have b{ display:block; font-size:12px; } .have small{ font-size:10.5px; color:var(--ink3); font-weight:600; } .have strong{ font-size:11.5px; color:var(--ink2); }
+  .when{ display:flex; align-items:center; gap:10px; padding:10px 12px; border-radius:14px; background:var(--card); border:1px solid var(--line); font-size:11.5px; color:var(--ink2); font-weight:600; }
+  .when .ms{ color:var(--p); } .when b{ color:var(--ink); }
+
+  /* ── tablet (landscape, mirrors the Ink Notch rail + master–detail panes) ── */
+  .sect{ max-width:1200px; margin:10px auto 0; padding:0 22px; display:flex; align-items:baseline; gap:12px; }
+  .sect b{ font-size:16px; } .sect span{ font-size:12.5px; color:#64748b; }
+  .tablets{ display:flex; flex-direction:column; align-items:center; gap:34px; padding:22px 22px 70px; overflow-x:auto; }
+  .tb{ width:1120px; height:760px; flex:none; border-radius:38px; padding:14px; background:#0b0f17; box-shadow:0 50px 80px -46px rgba(10,15,30,.75); }
+  .tscr{ width:100%; height:100%; border-radius:26px; overflow:hidden; display:flex; position:relative; background:var(--canvas); color:var(--ink); font-family:var(--ui); font-size:12.5px; }
+  .rail{ width:78px; flex:none; display:flex; flex-direction:column; align-items:center; padding:16px 0 14px; background:var(--card); border-right:1px solid var(--line); }
+  .rail .logo{ width:44px; height:44px; border-radius:14px; display:grid; place-items:center; color:#fff; font-family:var(--disp); font-size:21px; font-weight:700;
+               background:linear-gradient(135deg,var(--pd),var(--p)); margin-bottom:14px; box-shadow:0 10px 20px -12px var(--p); }
+  .rail .it{ position:relative; width:78px; display:flex; flex-direction:column; align-items:center; gap:3px; padding:9px 0; color:var(--ink3); font-size:9.5px; font-weight:800; }
+  .rail .it .ms{ font-size:22px; }
+  .rail .it.on{ color:var(--p); } .rail .it.on::before{ content:""; position:absolute; left:0; top:9px; bottom:9px; width:4px; border-radius:0 4px 4px 0; background:var(--p); }
+  .rail .ft2{ margin-top:auto; display:flex; flex-direction:column; align-items:center; gap:8px; width:100%; border-top:1px solid var(--line); padding-top:10px; }
+  .rail .out{ font-size:8.5px; font-weight:800; letter-spacing:.08em; color:var(--ink3); border:1px solid var(--line); border-radius:999px; padding:4px 8px; }
+  .tmain{ flex:1; min-width:0; display:flex; flex-direction:column; }
+  .ttop{ display:flex; align-items:center; gap:16px; padding:16px 20px 8px; }
+  .ttop .tt h2{ margin:0; font-family:var(--disp); font-weight:var(--dispw); font-size:26px; letter-spacing:-.01em; line-height:1.1; }
+  .ttop .tt small{ color:var(--ink3); font-size:12px; font-weight:600; }
+  .ttop .wk{ width:330px; padding:0; margin:0 auto; } .ttop .wk .d{ padding:4px 0 5px; }
+  .tact{ display:flex; align-items:center; gap:8px; }
+  .seg2{ display:inline-flex; background:var(--card2); border:1px solid var(--line); border-radius:12px; padding:3px; }
+  .seg2 span{ padding:6px 13px; border-radius:9px; font-size:12px; font-weight:800; color:var(--ink3); } .seg2 span.on{ background:var(--card); color:var(--ink); box-shadow:0 1px 4px rgba(0,0,0,.1); }
+  .nb{ height:40px; padding:0 15px 0 12px; border-radius:13px; background:var(--p); color:#fff; display:inline-flex; align-items:center; gap:6px; font-weight:800; font-size:12.5px; box-shadow:0 10px 20px -12px var(--p); }
+  .trow{ display:flex; align-items:center; gap:8px; padding:0 20px 12px; } .trow .lgd{ padding:0; } .trow .sp{ flex:1; }
+  .trow .hintx{ font-size:11px; color:var(--ink3); font-weight:700; display:flex; align-items:center; gap:5px; } .trow .hintx .ms{ font-size:15px; }
+  .tbody{ flex:1; min-height:0; display:flex; position:relative; }
+  .tbody .fill{ flex:1; min-width:0; position:relative; overflow:hidden; }
+  .pane{ flex:none; border-left:1px solid var(--line); background:var(--card); padding:16px; overflow:hidden; display:flex; flex-direction:column; gap:12px; position:relative; }
+  .pane.det{ padding:0 18px 16px; gap:0; } .pane.det .hd{ margin:0 -18px; padding:16px 18px 12px; }
+  .pane.det .acts{ margin-top:auto; } .pane.det .pb{ overflow:hidden; }
+  .pc{ border:1px solid var(--line); border-radius:16px; padding:12px; background:var(--canvas); }
+  .pc h4{ margin:0 0 9px; display:flex; justify-content:space-between; align-items:center; font-size:9.5px; font-weight:800; letter-spacing:.1em; color:var(--ink3); text-transform:uppercase; }
+  .pc h4 em{ font-style:normal; letter-spacing:0; text-transform:none; color:var(--ink2); font-size:11px; } .pc h4 .ms{ font-size:16px; color:var(--ink2); }
+  .mm{ display:grid; grid-template-columns:repeat(7,1fr); gap:2px; text-align:center; font-size:11px; font-weight:700; }
+  .mm .w{ font-size:9.5px; color:var(--ink3); padding-bottom:3px; } .mm .d{ position:relative; padding:5px 0; border-radius:8px; color:var(--ink2); }
+  .mm .d.dot::after{ content:""; position:absolute; left:50%; bottom:2px; width:3px; height:3px; border-radius:50%; background:var(--p); transform:translateX(-50%); }
+  .mm .d.today{ background:var(--p); color:#fff; } .mm .d.today::after{ background:#fff; }
+  .upn{ display:flex; align-items:center; gap:9px; padding:7px 0; } .upn + .upn{ border-top:1px solid var(--line); }
+  .upn .tm{ width:38px; font-weight:800; font-size:12px; } .upn .bar{ width:3px; align-self:stretch; border-radius:3px; background:var(--st); }
+  .upn .x{ flex:1; min-width:0; } .upn b{ display:block; font-size:12px; } .upn small{ display:block; font-size:10.5px; color:var(--ink3); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .upn .lv{ font-size:9.5px; font-weight:800; color:var(--now); letter-spacing:.06em; }
+  .agg{ display:flex; align-items:center; gap:8px; padding:6px 0; } .agg + .agg{ border-top:1px dashed var(--line); }
+  .agg .x{ flex:1; } .agg b{ display:block; font-size:11.5px; font-weight:700; } .agg .tr{ height:3px; border-radius:3px; background:var(--line); margin-top:4px; overflow:hidden; }
+  .agg .tr i{ display:block; height:100%; background:var(--p); border-radius:3px; } .agg .n{ font-weight:800; font-size:12px; text-align:right; } .agg .n small{ display:block; font-size:9.5px; color:var(--ink3); }
+  .ga.wide{ border-radius:20px 20px 0 0; margin:0 0 0 20px; border-left:1px solid var(--line); }
+  .ga.wide .hd .sh b{ font-size:12px; } .ga.wide .hd .mix{ width:90px; }
+  .tlanes{ position:absolute; inset:0; overflow:hidden; padding:0 16px 16px 20px; display:grid; grid-template-columns:1fr 1fr; gap:12px; align-content:start; }
+  .ach > div.sel{ box-shadow:0 0 0 2px var(--st); }
+  .tstream{ position:absolute; inset:0; overflow:hidden; padding:0 16px 16px 20px; }
+  .ag.sel{ border-color:var(--st); box-shadow:0 0 0 3px color-mix(in srgb,var(--st) 14%,transparent); }
+  .chlist{ width:230px; flex:none; padding:0 12px 0 20px; display:flex; flex-direction:column; gap:6px; }
+  .chr{ display:flex; align-items:center; gap:10px; padding:9px 10px; border-radius:15px; border:1px solid transparent; }
+  .chr .x{ flex:1; min-width:0; } .chr b{ display:block; font-size:12.5px; } .chr small{ display:block; font-size:10.5px; color:var(--ink3); font-weight:600; }
+  .chr .bar{ display:flex; gap:2px; height:3px; border-radius:3px; overflow:hidden; margin-top:5px; background:var(--line); } .chr .bar i{ background:var(--st); }
+  .chr.on{ background:var(--card); border-color:color-mix(in srgb,var(--p) 35%,var(--line)); box-shadow:0 10px 20px -16px rgba(0,0,0,.35); }
+  .tpage{ flex:1; min-width:0; background:var(--card); border:1px solid var(--line); border-bottom:0; border-radius:22px 22px 0 0; padding:16px 18px; overflow:hidden; position:relative; }
+  .slot.pick .free{ background:var(--p); color:#fff; border-style:solid; border-color:var(--p); }
+  .qb .svr{ padding:7px 9px; } .qb .svr .ic{ width:28px; height:28px; } .qb .gap{ font-family:var(--disp); font-weight:var(--dispw); font-size:20px; margin:2px 0 0; }
+  .tsa{ flex:1; min-width:0; position:relative; overflow:hidden; padding:0 18px 0 20px; }
+  .tsa .tlwrap{ display:grid; grid-template-columns:1fr 1fr; gap:0 14px; }
+  .tdim{ position:absolute; inset:0; background:rgba(8,12,10,.45); z-index:7; }
+  .dlg{ position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); width:880px; height:620px; z-index:8; background:var(--card); border-radius:24px; display:flex; flex-direction:column; overflow:hidden;
+        box-shadow:0 40px 80px -30px rgba(0,0,0,.6); border:1px solid var(--line); }
+  .dlg .dh{ display:flex; align-items:center; gap:12px; padding:14px 18px; border-bottom:1px solid var(--line); }
+  .dlg .dh .ic2{ width:38px; height:38px; border-radius:50%; display:grid; place-items:center; color:var(--p); border:1px solid color-mix(in srgb,var(--p) 35%,transparent); background:color-mix(in srgb,var(--p) 9%,transparent); }
+  .dlg .dh small{ display:block; font-size:9.5px; font-weight:800; letter-spacing:.1em; color:var(--ink3); text-transform:uppercase; } .dlg .dh h3{ margin:0; font-family:var(--disp); font-weight:var(--dispw); font-size:20px; }
+  .dlg .dh .ib{ margin-left:auto; }
+  .dlg .db{ flex:1; min-height:0; display:grid; grid-template-columns:1fr 340px; }
+  .dlg .lp{ padding:4px 18px 14px; overflow:hidden; } .dlg .rp{ padding:4px 16px 14px; background:var(--canvas); border-left:1px solid var(--line); overflow:hidden; }
+  .tiles3{ display:grid; grid-template-columns:repeat(3,1fr); gap:8px; }
+  .tile3{ position:relative; padding:10px; border-radius:15px; background:var(--canvas); border:1px solid var(--line); min-height:86px; display:flex; flex-direction:column; gap:5px; }
+  .tile3 .ic{ width:28px; height:28px; border-radius:9px; display:grid; place-items:center; background:color-mix(in srgb,var(--p) 10%,transparent); color:var(--p); } .tile3 .ic .ms{ font-size:16px; }
+  .tile3 b{ font-size:12px; } .tile3 small{ display:flex; justify-content:space-between; margin-top:auto; font-size:10.5px; color:var(--ink3); font-weight:700; } .tile3 small strong{ color:var(--ink); }
+  .tile3 .ad{ position:absolute; top:9px; right:9px; width:24px; height:24px; border-radius:50%; display:grid; place-items:center; border:1.5px solid var(--line); color:var(--ink2); } .tile3 .ad .ms{ font-size:15px; }
+  .tile3.on{ border-color:var(--p); box-shadow:0 0 0 3px color-mix(in srgb,var(--p) 13%,transparent); } .tile3.on .ad{ background:var(--p); border-color:var(--p); color:#fff; }
+  .slots.s6{ grid-template-columns:repeat(6,1fr); gap:5px; } .slots.s6 span{ height:32px; font-size:11px; }
+  .dlg .df{ display:flex; align-items:center; gap:12px; padding:12px 18px; border-top:1px solid var(--line); }
+  .dlg .df .x{ flex:1; } .dlg .df b{ display:block; font-size:17px; font-weight:800; } .dlg .df small{ font-size:11px; color:var(--ink3); font-weight:700; }
+</style>
+</head>
+<body data-t="light">
+<div class="bar">
+  <h1>Salon appointments — mobile app <small>Admin day view in four directions · the other screens are shared</small></h1>
+  <div class="grp" id="dirs">
+    <button data-d="A" class="on">A · Atelier Grid</button>
+    <button data-d="B">B · Staff Lanes</button>
+    <button data-d="C">C · Agenda Stream</button>
+    <button data-d="D">D · Chair Pages</button>
+  </div>
+  <div class="grp" id="presets">
+    <button data-p="sig" class="on">Emerald &amp; Gold</button>
+    <button data-p="qb">Qloud Blue</button>
+  </div>
+  <div class="grp" id="theme">
+    <button data-t="light" class="on">Light</button>
+    <button data-t="dark">Dark</button>
+  </div>
+</div>
+<div class="intro"><b id="dtitle"></b><p id="ddesc"></p></div>
+<div class="host" data-p="sig"><div class="sect"><b>Phone</b><span>390 × 844 · portrait</span></div><div class="phones" id="phones"></div><div class="sect"><b>Tablet</b><span>landscape · Ink Notch side rail · master–detail panes, the same as Sales and Settings on tablet</span></div><div class="tablets" id="tablets"></div></div>
+
+<script>
+const STAFF = [
+  { id:1, n:'Amira Haddad', f:'Amira', r:'Senior Stylist', c:'#0E7490' },
+  { id:2, n:'Hana Yusuf', f:'Hana', r:'Colourist', c:'#6D28D9' },
+  { id:3, n:'Layla Karim', f:'Layla', r:'Nail Artist', c:'#334155' },
+  { id:4, n:'Noor Saleh', f:'Noor', r:'Stylist', c:'#B45309' },
+  { id:5, n:'Sara Mansour', f:'Sara', r:'Makeup', c:'#9F1239' },
+];
+// [start, end, staff ids, client, services, status]
+const APPTS = [
+  ['09:00','09:45',[1],'Fatima Al-Sayed','Haircut & Blow-dry','fn'],
+  ['10:00','12:00',[1],'Mariam Nasser','Root Colour','fn'],
+  ['09:30','10:30',[2],'Lina Fares','Hair Spa','fn'],
+  ['10:00','10:30',[3],'Mariam Nasser','Gel Manicure','fn'],
+  ['11:00','12:00',[2],'Huda Saeed','Bridal Makeup','cf'],
+  ['12:00','14:00',[1],'Reem Khalil','Keratin Treatment','cf'],
+  ['13:00','13:45',[3],'Rania Taha','Pedicure','bk'],
+  ['14:00','14:45',[2],'Aisha Rahman','Haircut & Blow-dry','xx'],
+  ['15:00','15:45',[1],'Dana Haddad','Haircut & Blow-dry','bk'],
+  ['16:00','16:45',[3,4],'Salma Idris','Gel Manicure · Threading','cf'],
+  ['16:30','17:30',[5],'Maha Jaber','Bridal Makeup','cf'],
+  ['17:30','18:15',[1],'Yasmin Omar','Threading · Gel Manicure','cf'],
+  ['18:00','19:30',[2],'Nadia Aziz','Root Colour','bk'],
+  ['18:30','20:30',[4],'Fatima Al-Sayed','Keratin Treatment','bk'],
+];
+const NOW = '16:05';
+const LABEL = { bk:'Booked', cf:'Confirmed', fn:'Finished', xx:'Cancelled' };
+const mins = (t) => +t.slice(0,2) * 60 + +t.slice(3);
+const ini = (n) => n.split(' ').map((p) => p[0]).slice(0,2).join('');
+const S = (id) => STAFF.find((s) => s.id === id);
+const ms = (n, f) => `<span class="ms${f ? ' f' : ''}">${n}</span>`;
+const av = (s, cls = '') => `<span class="av ${cls}" style="--c:${s.c}">${ini(s.n)}</span>`;
+const span = (m) => (m >= 60 ? `${Math.floor(m/60)}h${m%60 ? ' ' + (m%60) + 'm' : ''}` : `${m}m`);
+const phone = (inner, cap, sub) => `<figure><div class="ph"><div class="scr">
+  <div class="sb"><span>9:41</span><span class="isl"></span><span>${ms('signal_cellular_alt')} ${ms('battery_full',1)}</span></div>${inner}<div class="home"></div></div></div>
+  <figcaption>${cap}<span>${sub}</span></figcaption></figure>`;
+
+const appBar = (title, sub, actions) => `<div class="ab"><span class="ib">${ms('arrow_back_ios_new')}</span><div class="t"><h2>${title}</h2><small>${sub}</small></div>${actions}</div>`;
+const week = () => `<div class="wk">${[['S',6,0],['M',7,0],['T',8,0],['W',9,1],['T',10,0],['F',11,1,'on'],['S',12,1]].map(([d,n,dot,on]) =>
+  `<div class="d ${on||''} ${dot?'':'no'}"><small>${d}</small><b>${n}</b><i></i></div>`).join('')}</div>`;
+const legend = () => `<div class="lgd">${['bk','cf','fn','xx'].map((k) =>
+  `<span class="chip ${k} ${k==='xx'?'off':''}"><span class="sq"></span>${LABEL[k]}<b>${APPTS.filter((a) => a[5]===k).length}</b></span>`).join('')}</div>`;
+const adminTop = () => appBar('Appointments', 'Fri, 11 Dec · Main Branch',
+  `<span class="ib">${ms('group')}</span><span class="ib on">${ms('insights')}<i class="dt"></i></span>`) + week() + legend();
+
+/* ─── four admin day views ─── */
+function gridA(o = {}) {
+  const H0 = 9, H = 12, HP = o.hp ?? 58, off = o.off ?? 380, G = o.wide ? 52 : 44;
+  const tpl = o.wide ? `${G}px repeat(5,1fr)` : `${G}px repeat(5,124px)`;
+  const cols = STAFF.map((s) => {
+    const mine = APPTS.filter((a) => a[2].includes(s.id));
+    const mix = ['fn','cf','bk'].map((k) => `<i class="${k}" style="flex:${mine.filter((a)=>a[5]===k).length}"></i>`).join('');
+    return { s, mine, mix };
+  });
+  const hd = `<div class="hd" style="grid-template-columns:${tpl}"><div class="c0">${ms('schedule')}</div>${cols.map(({s,mine,mix}) =>
+    `<div class="sh">${av(s)}<b>${o.wide ? s.n : s.f}</b><small>${mine.length} appts${o.wide ? ' · ' + s.r : ''}</small><div class="mix">${mix}</div></div>`).join('')}</div>`;
+  const gut = `<div class="gut" style="height:${H*HP}px">${Array.from({length:H},(_,i)=>`<span style="top:${i*HP+(i?0:8)}px">${String(H0+i).padStart(2,'0')}:00</span>`).join('')}</div>`;
+  const body = cols.map(({mine}) => `<div class="col" style="height:${H*HP}px;background-size:100% ${HP}px">${mine.map((a) => {
+    const top = (mins(a[0]) - H0*60) / 60 * HP, h = (mins(a[1]) - mins(a[0])) / 60 * HP;
+    return `<div class="ev ${a[5]}" style="top:${top+2}px;height:${h-4}px"><div class="tm">${a[0]} – ${a[1]}</div><div class="cl">${a[3]}</div>${h>60?`<div class="sv">${a[4]}</div>`:''}${o.wide && h>90?`<span class="pill ${a[5]}" style="margin-top:4px">${LABEL[a[5]]}</span>`:''}</div>`;
+  }).join('')}</div>`).join('');
+  const nt = (mins(NOW) - H0*60) / 60 * HP;
+  return `<div class="ga ${o.wide?'wide':''}">${hd}<div class="bd" style="grid-template-columns:${tpl};transform:translateY(-${off}px)">${gut}${body}
+    <div class="now" style="top:${nt}px;left:${G}px"></div><span class="nowtag" style="top:${nt}px">${NOW}</span></div>${o.wide?'':'<div class="scrollhint"></div>'}</div>`;
+}
+function viewA() {
+  return adminTop() + `<div class="body">${gridA()}<div class="fab">${ms('add')}New booking</div></div>`;
+}
+function lanesHtml(list) {
+  const H0 = 9, HN = 13 * 60;
+  const pos = (t) => ((mins(t) - H0*60) / HN * 100).toFixed(1);
+  return list.map((s) => {
+    const mine = APPTS.filter((a) => a[2].includes(s.id) && a[5] !== 'xx');
+    const total = mine.reduce((n,a) => n + mins(a[1]) - mins(a[0]), 0);
+    const next = mine.filter((a) => mins(a[1]) > mins(NOW));
+    return `<div class="lane"><div class="top">${av(s)}<div class="x"><b>${s.n}</b><small>${s.r}</small></div>
+      <div class="ct">${mine.length} appts<small>${span(total)} booked</small></div></div>
+      <div class="gantt">${mine.map((a)=>`<i class="${a[5]}" style="left:${pos(a[0])}%;width:${pos(a[1])-pos(a[0])}%"></i>`).join('')}<span class="nw" style="left:${pos(NOW)}%"></span></div>
+      <div class="ticks"><span>9</span><span>12</span><span>15</span><span>18</span><span>22</span></div>
+      <div class="ach">${(next.length ? next : mine.slice(-1)).map((a)=>`<div class="${a[5]} ${a[3]==='Maha Jaber'?'sel':''}"><b>${a[0]} – ${a[1]}</b><span>${a[3]}</span><em>${a[4]}</em></div>`).join('') || ''}</div></div>`;
+  }).join('');
+}
+function viewB() {
+  return adminTop() + `<div class="body"><div class="lanes">${lanesHtml(STAFF.slice(0,4))}</div><div class="fab">${ms('add')}New booking</div></div>`;
+}
+function streamHtml(sel) {
+  const rows = APPTS.slice().sort((a,b) => mins(a[0]) - mins(b[0])).filter((a) => mins(a[1]) > 14*60);
+  let html = '', nowDone = false, lastH = '';
+  rows.forEach((a) => {
+    if (!nowDone && mins(a[0]) > mins(NOW)) { html += `<div class="hr nowh">Now · ${NOW}</div>`; nowDone = true; lastH = 'x'; }
+    const h = a[0].slice(0,2);
+    if (h !== lastH && lastH !== 'x') html += `<div class="hr">${h}:00</div>`;
+    lastH = h;
+    html += `<div class="ag ${a[5]} ${sel && a[3]===sel ? 'sel' : ''}"><div class="tm"><b>${a[0]}</b><small>${span(mins(a[1])-mins(a[0]))}</small></div><span class="st"></span>
+      <div class="x"><b>${a[3]}</b><small>${a[4]}</small></div><div class="rt"><span class="faces">${a[2].map((id)=>av(S(id),'s')).join('')}</span><span class="pill ${a[5]}">${LABEL[a[5]]}</span></div></div>`;
+  });
+  return `<div class="seg"><span class="on">All 13</span><span>Booked 4</span><span>Confirmed 5</span><span>Done 4</span></div>${html}`;
+}
+function viewC() {
+  return adminTop().replace(legend(), '') + `<div class="body"><div class="stream">${streamHtml()}</div>
+    <div class="fab">${ms('add')}New booking</div></div>`;
+}
+function chairTimeline(s) {
+  const mine = APPTS.filter((a) => a[2].includes(s.id));
+  let html = '', cursor = mins('09:00');
+  mine.forEach((a) => {
+    if (mins(a[0]) - cursor >= 30) html += `<div class="slot ${cursor===mins('14:00')?'pick':''}"><div class="tm">${String(Math.floor(cursor/60)).padStart(2,'0')}:${String(cursor%60).padStart(2,'0')}</div><div class="free">${ms('add_circle')}Free ${span(mins(a[0])-cursor)} · tap to book</div></div>`;
+    const live = mins(a[0]) <= mins(NOW) && mins(a[1]) > mins(NOW);
+    html += `<div class="slot ${live?'nowr':''}"><div class="tm">${a[0]}</div><div class="bx ${a[5]}"><b>${a[3]}</b><small>${a[4]} · ${span(mins(a[1])-mins(a[0]))}</small>
+      <div class="r"><span class="pill ${a[5]}">${LABEL[a[5]]}</span>${live?'<span class="live">Now</span>':''}</div></div></div>`;
+    cursor = mins(a[1]);
+  });
+  return html + `<div class="slot"><div class="tm">18:15</div><div class="free">${ms('add_circle')}Free until 22:00 · tap to book</div></div>`;
+}
+function viewD() {
+  const s = STAFF[0];
+  const mine = APPTS.filter((a) => a[2].includes(s.id));
+  const chairs = STAFF.map((x,i) => `<div class="ch ${i===0?'on':''}">${av(x)}<b>${x.f}</b></div>`).join('');
+  return appBar('Appointments', 'Fri, 11 Dec · Main Branch', `<span class="ib on">${ms('insights')}<i class="dt"></i></span>`) + week() +
+    `<div class="chairs">${chairs}</div><div class="body"><div class="page"><div class="ph1"><div><h3>${s.n}</h3><small>${mine.length} appointments · ${span(mine.reduce((n,a)=>n+mins(a[1])-mins(a[0]),0))} · swipe for the next chair</small></div>
+    <div class="dots"><i class="on"></i><i></i><i></i><i></i><i></i></div></div>${chairTimeline(s)}</div><div class="fab">${ms('add')}New booking</div></div>`;
+}
+
+/* ─── shared screens ─── */
+function staffAgenda() {
+  const me = STAFF[0];
+  const mine = APPTS.filter((a) => a[2].includes(me.id));
+  const rows = mine.slice(2).map((a) => {
+    const live = mins(a[0]) <= mins(NOW) && mins(a[1]) > mins(NOW);
+    const next = a[5]==='bk' ? `<span class="btn cf">${ms('check')}Confirm</span>` : a[5]==='cf' ? `<span class="btn fn">${ms('flag')}Finish</span>` : `<span class="pill fn">Done</span>`;
+    return `<div class="tl ${a[5]} ${live?'live':''}"><div class="tm"><b>${a[0]}</b><small>${span(mins(a[1])-mins(a[0]))}</small></div><div class="rl"><i></i></div>
+      <div class="cd">${live?'<div class="live">In the chair now</div>':''}<div class="h"><div><b>${a[3]}</b><div class="lk">${ms('lock')}Contact hidden</div></div><span class="pill ${a[5]}">${LABEL[a[5]]}</span></div>
+      <div class="svl">${a[4].split(' · ').map((v)=>`<div><span class="ic">${ms('content_cut')}</span><span>${v}</span><em>45 min</em></div>`).join('')}</div>
+      <div class="f"><span>${a[0]} – ${a[1]}</span>${next}</div></div></div>`;
+  }).join('');
+  return phone(`<div class="ab">${av(me)}<div class="t"><h2 style="font-size:19px">My appointments</h2><small>Amira Haddad</small></div><span class="ib">${ms('calendar_month')}</span></div>${week()}
+    <div class="body"><div class="sa"><h3>Good afternoon, Amira</h3><p class="m">5 appointments today · 6h 15m booked</p>
+    <div class="priv">${ms('visibility_off')}Customer phone numbers are hidden in your view</div>
+    <div class="tiles"><div class="tile"><small>Total</small><b>5</b></div><div class="tile bk"><small>Booked</small><b>1</b></div><div class="tile cf"><small>Conf.</small><b>2</b></div><div class="tile fn"><small>Done</small><b>2</b></div></div>
+    ${rows}</div><div class="fab" style="padding:0 16px">${ms('add')}</div></div>`,
+    'Staff · My appointments', 'Same for every direction. Only their own bookings and services; no phone numbers or prices (the server already strips them).');
+}
+function detailInner(st = 'cf') {
+  return `<div class="hd ${st}"><div class="r1"><span class="pill ${st}">${LABEL[st]}</span><span class="ib" style="width:32px;height:32px">${ms('close')}</span></div>
+    <div class="big">12:00 – 14:00</div><div class="sub">Friday 11 December · 2h</div>
+    <div class="who"><div>${av(STAFF[0],'s')}<span style="min-width:0"><b>Amira</b><small>Keratin Treatment</small></span></div><div>${av(STAFF[4],'s')}<span style="min-width:0"><b>Sara</b><small>Threading</small></span></div></div></div>
+    <div class="sec"><h5>Client</h5><div class="cust"><span class="av m">RK</span><div class="x"><b>Reem Khalil</b><small>5550 0002</small></div><span class="rb">${ms('call',1)}</span><span class="rb wa">${ms('chat',1)}</span></div></div>
+    <div class="sec"><h5>Services</h5><div class="sv"><span class="ic">${ms('content_cut')}</span><span class="x">Keratin Treatment<small>Amira</small></span><em>120 min</em><b>650.00</b></div>
+    <div class="sv"><span class="ic">${ms('content_cut')}</span><span class="x">Eyebrow Threading<small>Sara</small></span><em>15 min</em><b>40.00</b></div><div class="tot"><span>Total</span><span>QAR 690.00</span></div></div>`;
+}
+const detailActs = () => `<div class="acts"><span class="gb">${ms('more_horiz')}</span><span class="gb">${ms('add')}Services</span><span class="pb fn">${ms('flag')}Mark as finished</span></div>`;
+function sheet() {
+  return phone(adminTopMini() + `<div class="body"><div class="dim"></div><div class="sheet cf"><div class="grab"></div>${detailInner()}${detailActs()}</div></div>`,
+    'Appointment · bottom sheet', 'Tap any booking. Call / WhatsApp for admins only; ••• holds Checkout, Edit, No response, Cancel.');
+}
+function adminTopMini() { return appBar('Appointments', 'Fri, 11 Dec · Main Branch', `<span class="ib">${ms('group')}</span>`) + week() + legend(); }
+function bookServices() {
+  const svc = [['Haircut & Blow-dry',45,'120.00',1],['Root Colour',90,'260.00',0],['Gel Manicure',30,'90.00',1],['Keratin Treatment',120,'650.00',0],['Hair Spa',60,'220.00',0]];
+  return phone(appBar('New booking', 'Step 2 of 3 · Services & staff', '') +
+    `<div class="stepper"><div class="on"><i></i><small>CLIENT</small></div><div class="on"><i></i><small>SERVICES</small></div><div><i></i><small>TIME</small></div></div>
+    <div class="body"><div class="bf"><div class="clsel"><span class="av" style="--c:var(--p)">FA</span><div class="x"><b>Fatima Al-Sayed</b><small>5550 0000</small></div><a>Change</a></div>
+    <div class="lbl">Services <em>2 added · 1h 15m</em></div><div class="search">${ms('search')}Search services</div>
+    <div class="cats"><span class="on">All 8</span><span>Hair 4</span><span>Nails 2</span><span>Makeup 2</span></div>
+    ${svc.slice(0,2).map(([n,m,p,on])=>`<div class="svr ${on?'on':''}"><span class="ic">${ms('content_cut')}</span><div class="x"><b>${n}</b><small>${m} min</small></div><strong>${p}</strong><span class="ad">${ms(on?'check':'add')}</span></div>`).join('')}
+    <div class="lbl" style="margin-top:12px">Who does it</div>
+    <div class="ln"><div class="h"><div class="x"><b>Haircut &amp; Blow-dry</b><small>45 min · 120.00</small></div><span class="ib" style="width:28px;height:28px;border-radius:9px">${ms('close')}</span></div>
+      <div class="stc">${STAFF.slice(0,4).map((s,i)=>`<span class="${i===0?'on':''}" style="--c:${s.c}">${av(s)}${s.f}${i===1?'<i class="bz"></i>':''}</span>`).join('')}</div></div>
+    <div class="ln"><div class="h"><div class="x"><b>Gel Manicure</b><small>30 min · 90.00</small></div><span class="ib" style="width:28px;height:28px;border-radius:9px">${ms('close')}</span></div>
+      <div class="stc">${STAFF.slice(0,4).map((s,i)=>`<span class="${i===2?'on':''}" style="--c:${s.c}">${av(s)}${s.f}</span>`).join('')}</div></div>
+    </div><div class="ft"><div class="x"><b>QAR 210.00</b><small>2 services · 1h 15m</small></div><span class="go">Choose time${ms('arrow_forward')}</span></div></div>`,
+    'New booking · services & staff', 'Full-screen, three short steps. Tap to add a service, then pick who does it — a red dot marks someone busy then.');
+}
+function bookTime() {
+  const sl = ['16:30','17:00','17:30','18:00','18:30','19:00','19:30','20:00','20:30','21:00','21:30'];
+  return phone(appBar('New booking', 'Step 3 of 3 · Day & time', '') +
+    `<div class="stepper"><div class="on"><i></i><small>CLIENT</small></div><div class="on"><i></i><small>SERVICES</small></div><div class="on"><i></i><small>TIME</small></div></div>
+    <div class="body"><div class="bf"><div class="lbl">Day</div>
+    <div class="days">${[['Today',11,1],['Sat',12],['Sun',13],['Mon',14],['Tue',15],['Wed',16]].map(([d,n,on])=>`<div class="${on?'on':''}"><small>${d}</small><b>${n}</b></div>`).join('')}</div>
+    <div class="lbl">Start time <em>Past times hidden</em></div>
+    <div class="slots">${sl.map((t)=>`<span class="${t==='17:00'?'on':t==='18:00'?'bz':''}">${t}</span>`).join('')}</div>
+    <div class="lbl">Status</div><div class="bseg"><span class="bk on"><i></i>Booked</span><span class="cf"><i></i>Confirmed</span></div>
+    <div class="note">Notes for the team (optional)</div></div>
+    <div class="ft"><div class="x"><b>QAR 210.00</b><small>Today · 17:00 – 18:15</small></div><span class="go">${ms('check')}Save booking</span></div></div>`,
+    'New booking · day & time', 'Times that have passed are hidden; a struck slot means the chosen staff are busy.');
+}
+function addServices() {
+  return phone(appBar('Add services', 'Dana Haddad · 15:00 – 15:45', '') +
+    `<div class="body"><div class="bf"><div class="lbl">Already booked <em>1 · 45m</em></div>
+    <div class="have"><div>${av(STAFF[0],'s')}<span class="x"><b>Haircut &amp; Blow-dry</b><small>Amira · 45 min</small></span><strong>120.00</strong></div></div>
+    <div class="lbl">Add <em>1 new</em></div><div class="search">${ms('search')}Search services</div><div style="height:8px"></div>
+    <div class="svr"><span class="ic">${ms('content_cut')}</span><div class="x"><b>Haircut &amp; Blow-dry<span class="had">${ms('check')}Booked</span></b><small>45 min</small></div><strong>120.00</strong><span class="ad">${ms('add')}</span></div>
+    <div class="svr on"><span class="ic">${ms('content_cut')}</span><div class="x"><b>Hair Spa</b><small>60 min</small></div><strong>220.00</strong><span class="ad">${ms('check')}</span></div>
+    <div class="ln"><div class="h"><div class="x"><b>Hair Spa</b><small>60 min · 220.00</small></div></div>
+      <div class="stc">${STAFF.slice(0,4).map((s,i)=>`<span class="${i===0?'on':''}" style="--c:${s.c}">${av(s)}${s.f}${i===2?'<i class="bz"></i>':''}</span>`).join('')}</div></div>
+    <div class="when">${ms('schedule')}<span>Starts after the current services at <b>15:45</b>; ends at <b>16:45</b>.</span></div></div>
+    <div class="ft"><div class="x"><b>QAR 340.00</b><small>1 booked + 1 new · ends 16:45</small></div><span class="go">${ms('check')}Add</span></div></div>`,
+    'Add services', 'What the appointment already holds comes first; services already in it are tagged “Booked”.');
+}
+
+
+/* ─── tablet ─── */
+const tablet = (inner, cap, sub) => `<figure><div class="tb"><div class="tscr">${inner}</div></div><figcaption style="max-width:760px">${cap}<span>${sub}</span></figcaption></figure>`;
+const rail = (staffMode) => `<nav class="rail"><div class="logo">Q</div>${(staffMode
+    ? [['receipt_long','Sales'],['event','Appts',1]]
+    : [['receipt_long','Sales'],['event','Appts',1],['assignment_return','Returns'],['inventory_2','Stock'],['today','Day'],['bar_chart','Reports']]
+  ).map(([i,l,on]) => `<span class="it ${on?'on':''}">${ms(i, on)}${l}</span>`).join('')}
+  <div class="ft2"><span class="it">${ms('settings')}Settings</span><span class="out">LOG OUT</span></div></nav>`;
+const tTop = (staffMode, extra = '') => `<div class="ttop"><div class="tt"><h2>${staffMode ? 'My appointments' : 'Appointments'}</h2><small>Friday, 11 December · Main Branch</small></div>${week()}
+  <div class="tact">${staffMode ? '' : `<span class="ib">${ms('group')}</span>`}<span class="ib on">${ms('insights')}</span>${staffMode ? '' : '<div class="seg2"><span class="on">Day</span><span>Week</span></div>'}<span class="nb">${ms('add')}New booking</span>${extra}</div></div>`;
+const tLegend = (hint) => `<div class="trow">${legend()}<span class="sp"></span>${hint ? `<span class="hintx">${ms('info')}${hint}</span>` : ''}</div>`;
+function miniMonth() {
+  const busy = [9,11,12,13,14,15,18];
+  let h = ['S','M','T','W','T','F','S'].map((d) => `<span class="w">${d}</span>`).join('') + '<span></span><span></span>';
+  for (let d = 1; d <= 31; d++) h += `<span class="d ${d===11?'today':''} ${busy.includes(d)?'dot':''}">${d}</span>`;
+  return `<div class="pc"><h4>December 2026 <span>${ms('chevron_left')}${ms('chevron_right')}</span></h4><div class="mm">${h}</div></div>`;
+}
+const upNext = () => `<div class="pc"><h4>Up next <em>${NOW}</em></h4>${APPTS.filter((a) => mins(a[1]) > mins(NOW) && a[5] !== 'xx').sort((a,b)=>mins(a[0])-mins(b[0])).slice(0,4).map((a) =>
+  `<div class="upn ${a[5]}"><span class="tm">${a[0]}</span><span class="bar"></span><span class="x"><b>${a[3]}</b><small>${a[2].map((i)=>S(i).f).join(', ')} · ${a[4]}</small></span>${mins(a[0]) <= mins(NOW) ? '<span class="lv">NOW</span>' : ''}</div>`).join('')}</div>`;
+const svcAgg = (title = 'Services today') => `<div class="pc"><h4>${title} <em>17 booked</em></h4>${[['Haircut & Blow-dry',4,'3h'],['Gel Manicure',3,'1h 30m'],['Keratin Treatment',2,'4h'],['Root Colour',2,'3h 30m']].map(([n,c,t]) =>
+  `<div class="agg"><span class="x"><b>${n}</b><span class="tr" style="display:block"><i style="width:${c/4*100}%"></i></span></span><span class="n">×${c}<small>${t}</small></span></div>`).join('')}</div>`;
+const summaryPane = () => `<aside class="pane" style="width:290px">${miniMonth()}${upNext()}${svcAgg()}</aside>`;
+const detailPane = (w = 360) => `<aside class="pane det cf" style="width:${w}px">${detailInner()}${detailActs()}</aside>`;
+
+function tabletAdmin() {
+  if (dir === 'A') return rail() + `<div class="tmain">${tTop()}${tLegend('Summary open · tap ▣ to fold it away')}<div class="tbody"><div class="fill">${gridA({ wide:true, hp:56, off:300 })}</div>${summaryPane()}</div></div>`;
+  if (dir === 'B') return rail() + `<div class="tmain">${tTop()}${tLegend('Tap a booking chip to open it on the right')}<div class="tbody"><div class="fill"><div class="tlanes">${lanesHtml(STAFF)}</div></div>${detailPane(360)}</div></div>`;
+  if (dir === 'C') return rail() + `<div class="tmain">${tTop()}<div class="tbody"><div class="fill" style="flex:none;width:430px"><div class="tstream">${streamHtml('Reem Khalil').replace(/Reem Khalil/,'Reem Khalil')}</div></div>${detailPane(0).replace('style="width:0px"', 'style="flex:1"')}</div></div>`;
+  const s = STAFF[0];
+  const chairs = STAFF.map((x,i) => {
+    const mine = APPTS.filter((a) => a[2].includes(x.id));
+    return `<div class="chr ${i===0?'on':''}">${av(x)}<span class="x"><b>${x.n}</b><small>${mine.length} appts · ${x.r}</small><span class="bar">${['fn','cf','bk'].map((k)=>`<i class="${k}" style="flex:${mine.filter((a)=>a[5]===k).length}"></i>`).join('')}</span></span></div>`;
+  }).join('');
+  const qb = `<aside class="pane qb" style="width:300px"><div><div class="lbl" style="margin:0 0 4px">Book into the gap</div><div class="gap">14:00 – 15:00</div><small style="color:var(--ink3);font-weight:700">Amira Haddad · free 1h</small></div>
+    <div class="clsel"><span class="av m">?</span><div class="x"><b>Choose a client</b><small>Search by name or phone</small></div></div>
+    <div class="lbl" style="margin:0">Fits in the gap</div>${[['Haircut & Blow-dry',45,'120.00',1],['Gel Manicure',30,'90.00',0],['Hair Spa',60,'220.00',0]].map(([n,m,p,on]) =>
+      `<div class="svr ${on?'on':''}"><span class="ic">${ms('content_cut')}</span><div class="x"><b>${n}</b><small>${m} min</small></div><strong>${p}</strong><span class="ad">${ms(on?'check':'add')}</span></div>`).join('')}
+    <span class="nb" style="margin-top:auto;justify-content:center;height:46px">${ms('check')}Book 14:00 – 14:45</span></aside>`;
+  return rail() + `<div class="tmain">${tTop()}<div class="tbody"><div class="chlist">${chairs}</div><div class="tpage"><div class="ph1" style="display:flex;justify-content:space-between;align-items:flex-end;margin-bottom:12px"><div><h3 style="margin:0;font-family:var(--disp);font-weight:var(--dispw);font-size:22px">${s.n}</h3><small style="color:var(--ink3);font-weight:700">5 appointments · 6h 15m booked</small></div></div>${chairTimeline(s)}</div>${qb}</div></div>`;
+}
+function tabletStaff() {
+  const me = STAFF[0];
+  const cards = APPTS.filter((a) => a[2].includes(me.id)).slice(2).map((a) => {
+    const live = mins(a[0]) <= mins(NOW) && mins(a[1]) > mins(NOW);
+    const next = a[5]==='bk' ? `<span class="btn cf">${ms('check')}Confirm</span>` : a[5]==='cf' ? `<span class="btn fn">${ms('flag')}Finish</span>` : `<span class="pill fn">Done</span>`;
+    return `<div class="tl ${a[5]} ${live?'live':''}"><div class="tm"><b>${a[0]}</b><small>${span(mins(a[1])-mins(a[0]))}</small></div><div class="rl"><i></i></div>
+      <div class="cd">${live?'<div class="live">In the chair now</div>':''}<div class="h"><div><b>${a[3]}</b><div class="lk">${ms('lock')}Contact hidden</div></div><span class="pill ${a[5]}">${LABEL[a[5]]}</span></div>
+      <div class="svl">${a[4].split(' · ').map((v)=>`<div><span class="ic">${ms('content_cut')}</span><span>${v}</span><em>45 min</em></div>`).join('')}</div>
+      <div class="f"><span>${a[0]} – ${a[1]}</span>${next}</div></div></div>`;
+  });
+  return rail(true) + `<div class="tmain">${tTop(true)}<div class="tbody"><div class="tsa"><div class="sa" style="position:static;padding:0">
+    <div style="display:flex;align-items:flex-end;justify-content:space-between;gap:12px"><div><h3>Good afternoon, Amira</h3><p class="m">5 appointments today · 6h 15m booked</p></div><div class="priv">${ms('visibility_off')}Customer phone numbers are hidden in your view</div></div>
+    <div class="tiles"><div class="tile"><small>Total</small><b>5</b></div><div class="tile bk"><small>Booked</small><b>1</b></div><div class="tile cf"><small>Confirmed</small><b>2</b></div><div class="tile fn"><small>Finished</small><b>2</b></div></div>
+    <div class="tlwrap"><div>${cards.slice(0,2).join('')}</div><div>${cards.slice(2).join('')}</div></div></div></div>
+    <aside class="pane" style="width:290px">${miniMonth()}${svcAgg('My services today').replace('17 booked','5 booked')}</aside></div></div>`;
+}
+function tabletBooking() {
+  const tiles = [['Haircut & Blow-dry',45,'120.00',1],['Root Colour',90,'260.00',0],['Gel Manicure',30,'90.00',1],['Keratin Treatment',120,'650.00',0],['Hair Spa',60,'220.00',0],['Bridal Makeup',60,'900.00',0],['Pedicure',45,'110.00',0],['Eyebrow Threading',15,'40.00',0],['Hair Colour',75,'300.00',0]];
+  const sl = ['16:30','17:00','17:30','18:00','18:30','19:00','19:30','20:00','20:30','21:00','21:30'];
+  return rail() + `<div class="tmain">${tTop()}${tLegend('')}<div class="tbody"><div class="fill">${gridA({ wide:true, hp:56, off:300 })}</div></div></div>
+    <div class="tdim"></div><div class="dlg"><div class="dh"><span class="ic2">${ms('event')}</span><div><small>New booking</small><h3>Fatima Al-Sayed</h3></div><span class="ib">${ms('close')}</span></div>
+    <div class="db"><div class="lp"><div class="lbl">Client</div><div class="clsel"><span class="av" style="--c:var(--p)">FA</span><div class="x"><b>Fatima Al-Sayed</b><small>5550 0000</small></div><a>Change</a></div>
+      <div class="lbl">Services <em>2 added · 1h 15m</em></div><div style="display:flex;gap:8px"><div class="search" style="flex:1">${ms('search')}Search services</div></div>
+      <div class="cats"><span class="on">All 9</span><span>Hair 5</span><span>Nails 2</span><span>Makeup 2</span></div>
+      <div class="tiles3">${tiles.map(([n,m,p,on]) => `<div class="tile3 ${on?'on':''}"><span class="ic">${ms('content_cut')}</span><b>${n}</b><small><span>${m} min</span><strong>${p}</strong></small><span class="ad">${ms(on?'check':'add')}</span></div>`).join('')}</div></div>
+    <div class="rp"><div class="lbl">Who does it</div>
+      <div class="ln"><div class="h"><div class="x"><b>Haircut &amp; Blow-dry</b><small>45 min · 120.00</small></div></div><div class="stc">${STAFF.slice(0,4).map((s,i)=>`<span class="${i===0?'on':''}" style="--c:${s.c}">${av(s)}${s.f}${i===1?'<i class="bz"></i>':''}</span>`).join('')}</div></div>
+      <div class="ln"><div class="h"><div class="x"><b>Gel Manicure</b><small>30 min · 90.00</small></div></div><div class="stc">${STAFF.slice(0,4).map((s,i)=>`<span class="${i===2?'on':''}" style="--c:${s.c}">${av(s)}${s.f}</span>`).join('')}</div></div>
+      <div class="lbl">Day &amp; start</div><div class="days">${[['Today',11,1],['Sat',12],['Sun',13],['Mon',14],['Tue',15],['Wed',16]].map(([d,n,on])=>`<div class="${on?'on':''}" style="width:46px"><small>${d}</small><b>${n}</b></div>`).join('')}</div>
+      <div class="slots s6" style="margin-top:8px">${sl.map((t)=>`<span class="${t==='17:00'?'on':t==='18:00'?'bz':''}">${t}</span>`).join('')}</div>
+      <div class="lbl">Status</div><div class="bseg"><span class="bk on"><i></i>Booked</span><span class="cf"><i></i>Confirmed</span></div></div></div>
+    <div class="df"><div class="x"><b>QAR 210.00</b><small>2 services · 1h 15m · Today 17:00 – 18:15</small></div><span class="nb" style="height:44px">${ms('check')}Save booking</span></div></div>`;
+}
+const TCAP = {
+  A: 'Every staff column fits without sideways scrolling; the Summary panel stays docked on the right (fold it away for more room).',
+  B: 'Lanes sit two across; tapping a booking chip opens it in the right pane instead of a sheet, like Sales on tablet.',
+  C: 'Master–detail: the agenda list on the left, the selected appointment on the right with its actions, the same as the tablet Sales list.',
+  D: 'All chairs listed on the left, the chosen chair\'s day in the middle, and tapping a free gap opens “Book into the gap” on the right: pick a client and a service that fits.',
+};
+
+const DIRS = {
+  A: ['A · Atelier Grid', 'The web calendar, made for the thumb: one column per staff member (about 2½ visible, swipe sideways), time down the left, tinted bookings with a status stripe and the red now-line. Best when the desk wants the whole salon at a glance and is used to the web view.', viewA],
+  B: ['B · Staff Lanes', 'One card per staff member: their day as a thin colour bar from 9 to 22 (gaps are free time, the red tick is now), and the bookings still to come as swipeable chips underneath. Reads top to bottom with no sideways scrolling: “who is free, who is busy” in one look.', viewB],
+  C: ['C · Agenda Stream', 'A single list in time order with a status filter at the top, each row showing who does it (stacked faces). A red “Now” divider splits what is done from what is next. The calmest and most phone-native; weaker for spotting free gaps per staff member.', viewC],
+  D: ['D · Chair Pages', 'One staff member per page: tap a face (or swipe) to change chair. Their day is a timeline where the gaps are shown as “Free 45m · tap to book”, so booking into a gap is one tap. Great for filling the day; you see one chair at a time.', viewD],
+};
+let dir = 'A';
+function render() {
+  const [t, d, fn] = DIRS[dir];
+  document.getElementById('dtitle').textContent = t;
+  document.getElementById('ddesc').textContent = d;
+  document.getElementById('phones').innerHTML =
+    phone(fn(), 'Admin · day view — ' + t, (dir === 'C' ? 'Week strip, status filter, ' : 'Week strip, status chips (tap to hide), ') + 'Summary (gold dot) opens month + up next + service totals.') +
+    staffAgenda() + sheet() + bookServices() + bookTime() + addServices();
+  document.getElementById('tablets').innerHTML =
+    tablet(tabletAdmin(), 'Tablet · admin day view — ' + t, TCAP[dir]) +
+    tablet(tabletStaff(), 'Tablet · staff My appointments', 'Same for every direction. Timeline in two columns, tiles across the top, my month and my services docked on the right. No phone numbers or prices.') +
+    tablet(tabletBooking(), 'Tablet · new booking dialog', 'A two-pane dialog over the calendar, like the web: services as tiles on the left; staff per service, day, time and status on the right. Add services uses the same dialog with “Already booked” at the top of the right pane.');
+}
+const bind = (id, attr, apply) => document.getElementById(id).addEventListener('click', (e) => {
+  const b = e.target.closest('button'); if (!b) return;
+  [...e.currentTarget.children].forEach((x) => x.classList.toggle('on', x === b)); apply(b.dataset[attr]);
+});
+bind('dirs', 'd', (v) => { dir = v; render(); });
+bind('presets', 'p', (v) => { document.querySelector('.host').dataset.p = v; });
+bind('theme', 't', (v) => { document.body.dataset.t = v; });
+render();
+</script>
+</body>
+</html>

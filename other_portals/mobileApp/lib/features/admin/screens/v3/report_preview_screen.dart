@@ -97,6 +97,12 @@ bool canSeeRecharges(BuildContext context) {
   ].any(auth.hasPermission);
 }
 
+/// Whether Reports ▸ Wallet is offered: a School Module business and the web
+/// Student Wallet report's permission, which the server checks too.
+bool canSeeWallet(BuildContext context) =>
+    serviceLocator<LocalStorageService>().schoolEnabled &&
+    context.read<AuthCubit>().hasPermission(PermissionSlug.studentWalletReport);
+
 /// The report's preview, full screen: the page itself, with the paper and
 /// Print in one pill under it and Close, Share and Save over it. The day
 /// session is [sessionId], or the one the Reports date filter covers: opened

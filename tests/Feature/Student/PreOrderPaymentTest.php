@@ -262,9 +262,9 @@ it('does not let the school overdraft pay for a pre-order', function (): void {
         ->and(cardBalance($this))->toBe(9.0);
 });
 
-it('offers the pre-order list on the sales list to staff who can see the canteen menu', function (): void {
+it('links the sales list to the pre-orders page for staff who can see the canteen menu', function (): void {
     Livewire\Livewire::actingAs($this->world->user)->test(App\Livewire\Sale\Table::class)
-        ->assertDontSee('Pre-order list for');
+        ->assertDontSee('Pre-orders for');
 
     $this->world->user->givePermissionTo(Spatie\Permission\Models\Permission::firstOrCreate(['name' => 'student menu.view', 'guard_name' => 'web']));
     app(Spatie\Permission\PermissionRegistrar::class)->forgetCachedPermissions();
@@ -272,8 +272,8 @@ it('offers the pre-order list on the sales list to staff who can see the canteen
     Livewire\Livewire::actingAs($this->world->user->fresh())->test(App\Livewire\Sale\Table::class)
         ->set('from_date', '2026-09-22')
         ->set('to_date', '2026-09-22')
-        ->assertSee('Pre-order list for')
-        ->assertSee('2026-09-22');
+        ->assertSee('Pre-orders for 2026-09-22')
+        ->assertSee('student/report/pre-orders?from=2026-09-22&to=2026-09-22');
 });
 
 it('books a student\'s pre-order at their own branch', function (): void {
@@ -350,4 +350,123 @@ it('does not show another family\'s pre-order report', function (): void {
     $this->withToken($this->token)
         ->getJson($this->world->url("/api/v1/parent/students/{$other->id}/pre-order-report"))
         ->assertNotFound();
+});
+
+it('lists every paid pre-order item over a period for the client summary, leaving out a refunded day', function (): void {
+    $lusail = $this->world->addBranch('AIA-LUSAIL', 'AIAL');
+    $other = StudentWorld::enrol($this->world, ['name' => 'Omar Khalid Nasser', 'admission_no' => 'L-7', 'grade' => 'Grade 2', 'section' => 'A', 'card_uid' => '0A0B0C0D', 'guardians' => []]);
+    $other->studentDetail->update(['branch_id' => $lusail->id]);
+    StudentWorld::topUp($this->world, $this->student, 100);
+    StudentWorld::topUp($this->world, $other, 50);
+    payDay($this, '2026-09-22', 3)->assertOk();
+    payDay($this, '2026-09-24', 1)->assertOk();
+    payDay($this, '2026-09-23', 2)->assertOk();
+    app('auth')->forgetGuards();
+    $this->withToken($this->token)->deleteJson($this->world->url("/api/v1/parent/students/{$this->student->id}/pre-orders/days/2026-09-23"))->assertOk();
+    $order = StudentPreOrder::create(['account_id' => $other->id, 'type' => 'day', 'date' => '2026-09-22', 'status' => 'active']);
+    $order->items()->create(['product_id' => $this->world->product->id, 'quantity' => 2, 'tenant_id' => $order->tenant_id]);
+    expect((new App\Actions\Student\PreOrder\ChargeAction())->execute($order, Carbon::parse('2026-09-22'))['success'])->toBeTrue();
+
+    $report = (new App\Actions\Student\PreOrder\ClientReportAction())->execute(['from' => '2026-09-01', 'to' => '2026-09-30']);
+
+    expect($report['rows'])->toHaveCount(3)
+        ->and($report['students'])->toBe(2)
+        ->and($report['quantity'])->toBe(6.0)
+        ->and($report['total'])->toBe(30.0)
+        ->and(collect($report['rows'])->map(fn ($row) => $row['date']->toDateString())->all())->toBe(['2026-09-22', '2026-09-22', '2026-09-24'])
+        ->and($report['rows'][0])->toMatchArray([
+            'first_name' => 'Omar', 'last_name' => 'Khalid Nasser', 'admission_no' => 'L-7', 'grade' => 'Grade 2', 'section' => 'A',
+            'category' => $this->world->product->mainCategory->name, 'product' => $this->world->product->name, 'quantity' => 2.0, 'value' => 10.0,
+        ])
+        ->and($report['rows'][1])->toMatchArray(['first_name' => 'Sara', 'last_name' => 'Ahmed', 'quantity' => 3.0, 'value' => 15.0]);
+
+    $lusailOnly = (new App\Actions\Student\PreOrder\ClientReportAction())->execute(['from' => '2026-09-01', 'to' => '2026-09-30', 'branch_id' => $lusail->id]);
+    expect($lusailOnly['rows'])->toHaveCount(1)
+        ->and($lusailOnly['branchName'])->toBe('AIA-LUSAIL')
+        ->and($lusailOnly['total'])->toBe(10.0);
+
+    $html = view('print.student.pre-order-report', [...$report, 'companyName' => 'Canteen', 'companyLogo' => null])->render();
+    expect($html)->toContain('Client Pre - Order Summary')
+        ->toContain('01-09-2026 to 30-09-2026')
+        ->toContain('Khalid Nasser')
+        ->toContain('30.00');
+});
+
+it('lays the client summary out as the school\'s sheet', function (): void {
+    StudentWorld::topUp($this->world, $this->student, 50);
+    payDay($this, '2026-09-22', 3)->assertOk();
+
+    $report = (new App\Actions\Student\PreOrder\ClientReportAction())->execute(['from' => '2026-09-22', 'to' => '2026-09-22']);
+    $file = tempnam(sys_get_temp_dir(), 'preorder').'.xlsx';
+    file_put_contents($file, Maatwebsite\Excel\Facades\Excel::raw(new App\Exports\PreOrderClientReportExport($report), Maatwebsite\Excel\Excel::XLSX));
+    $sheet = PhpOffice\PhpSpreadsheet\IOFactory::load($file)->getActiveSheet();
+    unlink($file);
+
+    expect($sheet->getTitle())->toBe('Client Pre-Order')
+        ->and($sheet->getCell('A1')->getValue())->toBe('Client Pre - Order Summary')
+        ->and($sheet->getMergeCells())->toHaveKey('A1:J1')
+        ->and(PhpOffice\PhpSpreadsheet\Shared\Date::excelToDateTimeObject($sheet->getCell('J3')->getValue())->format('Y-m-d'))->toBe('2026-09-22')
+        ->and($sheet->rangeToArray('A5:J5')[0])->toBe(['Service Date', 'Student First Name', 'Student Last Name', 'School Reg No', 'Grade', 'Class', 'Category', 'Product', 'Quantity', 'Value'])
+        ->and($sheet->rangeToArray('B6:J6', null, false)[0])->toEqual(['Sara', 'Ahmed', $this->student->studentDetail->admission_no, 'Grade 5', 'B', $this->world->product->mainCategory->name, $this->world->product->name, 3, 15])
+        ->and($sheet->getCell('A7')->getValue())->toBe('Total')
+        ->and($sheet->getCell('J7')->getValue())->toEqual(15);
+});
+
+it('downloads the client summary as Excel for staff who can see the canteen menu', function (): void {
+    StudentWorld::topUp($this->world, $this->student, 50);
+    payDay($this, '2026-09-22', 3)->assertOk();
+    $url = $this->world->url(route('print::student::pre-order-report', ['from' => '2026-09-01', 'to' => '2026-09-30', 'format' => 'excel'], false));
+
+    $this->actingAs($this->world->user)->get($url)->assertForbidden();
+
+    $this->world->user->givePermissionTo(Spatie\Permission\Models\Permission::firstOrCreate(['name' => 'student menu.view', 'guard_name' => 'web']));
+    app(Spatie\Permission\PermissionRegistrar::class)->forgetCachedPermissions();
+
+    $this->actingAs($this->world->user->fresh())->get($url)
+        ->assertOk()
+        ->assertDownload('client-pre-order-summary-2026-09-01-to-2026-09-30.xlsx');
+
+    $this->actingAs($this->world->user->fresh())
+        ->get($this->world->url(route('print::student::pre-order-report', ['from' => '2026-09-30', 'to' => '2026-09-01'], false)))
+        ->assertSessionHasErrors(['to' => 'The last day must be on or after the first day.']);
+});
+
+it('lists the period\'s pre-order items on the Pre-orders page, filtered and downloadable with the same filters', function (): void {
+    $other = StudentWorld::enrol($this->world, ['name' => 'Omar Khalid', 'admission_no' => 'L-7', 'grade' => 'Grade 2', 'section' => 'A', 'card_uid' => '0A0B0C0D', 'guardians' => []]);
+    StudentWorld::topUp($this->world, $this->student, 100);
+    StudentWorld::topUp($this->world, $other, 50);
+    payDay($this, '2026-09-22', 3)->assertOk();
+    payDay($this, '2026-09-24', 1)->assertOk();
+    $order = StudentPreOrder::create(['account_id' => $other->id, 'type' => 'day', 'date' => '2026-09-22', 'status' => 'active']);
+    $order->items()->create(['product_id' => $this->world->product->id, 'quantity' => 2, 'tenant_id' => $order->tenant_id]);
+    expect((new App\Actions\Student\PreOrder\ChargeAction())->execute($order, Carbon::parse('2026-09-22'))['success'])->toBeTrue();
+    $this->world->user->givePermissionTo(Spatie\Permission\Models\Permission::firstOrCreate(['name' => 'student menu.view', 'guard_name' => 'web']));
+    app(Spatie\Permission\PermissionRegistrar::class)->forgetCachedPermissions();
+
+    $page = Livewire\Livewire::actingAs($this->world->user->fresh())->test(App\Livewire\Report\Student\PreOrderReport::class)
+        ->set('from_date', '2026-09-22')->set('to_date', '2026-09-22');
+
+    expect($page->viewData('totals'))->toBe(['students' => 2, 'orders' => 2, 'quantity' => 5.0, 'total' => 25.0])
+        ->and($page->viewData('kitchenUrl'))->toContain('pre-orders/2026-09-22');
+    $page->assertSee('Omar Khalid')->assertSee($this->student->name);
+
+    $page->set('to_date', '2026-09-30')->set('grade', 'Grade 2');
+    expect($page->viewData('totals'))->toBe(['students' => 1, 'orders' => 1, 'quantity' => 2.0, 'total' => 10.0])
+        ->and($page->viewData('kitchenUrl'))->toBeNull()
+        ->and($page->viewData('excelUrl'))->toContain('grade=Grade%202')->toContain('format=excel')->toContain('to=2026-09-30');
+    $page->assertSee('Omar Khalid')->assertDontSee($this->student->name);
+
+    $page->set('grade', '')->set('search', 'Sara');
+    expect($page->viewData('totals'))->toBe(['students' => 1, 'orders' => 2, 'quantity' => 4.0, 'total' => 20.0]);
+
+    $this->actingAs($this->world->user->fresh())
+        ->get($this->world->url(route('student::report::pre-orders', ['from' => '2026-09-22', 'to' => '2026-09-22'], false)))
+        ->assertOk()
+        ->assertSee('Kitchen list');
+});
+
+it('keeps the Pre-orders page to staff who can see the canteen menu', function (): void {
+    $this->actingAs($this->world->user)
+        ->get($this->world->url(route('student::report::pre-orders', [], false)))
+        ->assertForbidden();
 });

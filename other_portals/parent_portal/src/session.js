@@ -37,6 +37,12 @@ export const session = reactive({
   token: saved?.token || null,
   expiresAt: saved?.expires_at || null,
   parent: saved?.parent || null,
+  /**
+   * The school's terms this sign-in agreed to (a fingerprint of their text). Every
+   * new sign-in starts without one, so the terms are shown after each login, and
+   * again if the school changes them while the parent is signed in.
+   */
+  termsAgreed: saved?.terms_agreed || null,
   /** Set when the API refused the token, so the sign-in page can say why. */
   expired: false,
 
@@ -53,15 +59,26 @@ export const session = reactive({
     } catch {
       // Private mode: stays signed in for this page only.
     }
-    Object.assign(this, { token, expiresAt: expires_at, parent, expired: false })
+    Object.assign(this, { token, expiresAt: expires_at, parent, termsAgreed: null, expired: false })
   },
 
   setParent(parent) {
     this.parent = parent
+    this.save({ parent })
+  },
+
+  /** The parent pressed "I agree" on the school's terms (identified by `fingerprint`). */
+  agreeTerms(fingerprint) {
+    this.termsAgreed = fingerprint
+    this.save({ terms_agreed: fingerprint })
+  },
+
+  /** Merge `changes` into the stored sign-in (whichever store holds this token). */
+  save(changes) {
     for (const store of [localStorage, sessionStorage]) {
       try {
         const current = JSON.parse(store.getItem(KEY) || 'null')
-        if (current?.token === this.token) store.setItem(KEY, JSON.stringify({ ...current, parent }))
+        if (current?.token === this.token) store.setItem(KEY, JSON.stringify({ ...current, ...changes }))
       } catch {
         // ignore
       }
@@ -70,7 +87,7 @@ export const session = reactive({
 
   end() {
     clearStores()
-    Object.assign(this, { token: null, expiresAt: null, parent: null })
+    Object.assign(this, { token: null, expiresAt: null, parent: null, termsAgreed: null })
   },
 
   expire() {

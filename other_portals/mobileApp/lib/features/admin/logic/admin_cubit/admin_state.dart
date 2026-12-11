@@ -33,6 +33,7 @@ class AdminState extends Equatable {
     this.reportQuantityTotal = 0,
     this.reportNetTotal = 0,
     this.reportStaffCount = 0,
+    this.walletTotals,
     this.reportRowCount = 0,
     this.reportPage = 1,
     this.reportLastPage = 1,
@@ -88,8 +89,12 @@ class AdminState extends Equatable {
   /// Net sales across the commission report — its Net sales column's total.
   final double reportNetTotal;
 
-  /// Staff members the commission report covers.
+  /// Staff members the commission report covers (students, on Recharges and
+  /// Wallet).
   final int reportStaffCount;
+
+  /// The Wallet report's column totals; null on every other breakdown.
+  final WalletFigures? walletTotals;
   final int reportRowCount;
   final int reportPage;
   final int reportLastPage;
@@ -127,6 +132,7 @@ class AdminState extends Equatable {
     double? reportQuantityTotal,
     double? reportNetTotal,
     int? reportStaffCount,
+    WalletFigures? walletTotals,
     int? reportRowCount,
     int? reportPage,
     int? reportLastPage,
@@ -140,6 +146,7 @@ class AdminState extends Equatable {
     bool clearOverviewError = false,
     bool clearItemProductType = false,
     bool clearCommissionStaff = false,
+    bool clearWalletTotals = false,
   }) =>
       AdminState(
         startDate: startDate ?? this.startDate,
@@ -168,6 +175,7 @@ class AdminState extends Equatable {
         reportQuantityTotal: reportQuantityTotal ?? this.reportQuantityTotal,
         reportNetTotal: reportNetTotal ?? this.reportNetTotal,
         reportStaffCount: reportStaffCount ?? this.reportStaffCount,
+        walletTotals: clearWalletTotals ? null : (walletTotals ?? this.walletTotals),
         reportRowCount: reportRowCount ?? this.reportRowCount,
         reportPage: reportPage ?? this.reportPage,
         reportLastPage: reportLastPage ?? this.reportLastPage,
@@ -186,7 +194,7 @@ class AdminState extends Equatable {
         trendPoints, trendLabels,
         reportLoading, reportLoadingMore, reportError, reportType, sortKey,
         sortAscending, itemProductType, commissionStaffId, commissionStaffName, reportRows,
-        reportTotal, reportQuantityTotal, reportNetTotal, reportStaffCount, reportRowCount, reportPage,
+        reportTotal, reportQuantityTotal, reportNetTotal, reportStaffCount, walletTotals, reportRowCount, reportPage,
         reportLastPage, reportTrendPoints, reportTrendLabels,
         overviewLoading, overviewError, overview,
       ];

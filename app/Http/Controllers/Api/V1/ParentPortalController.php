@@ -70,6 +70,8 @@ class ParentPortalController extends Controller
      * paints before anyone signs in. `portal_logo` is the caterer's logo from
      * Student Settings → Parent Portal (null = the portal's bundled one).
      * `registration_open` says whether new parents can register their children yet.
+     * `terms` is the school's terms for parents (sanitised HTML, null = none), which
+     * the portal asks a parent to agree to every time they sign in.
      */
     public function school(): JsonResponse
     {
@@ -90,6 +92,7 @@ class ParentPortalController extends Controller
                 'email' => tenant_cache('email', null) ?: null,
             ],
             'registration_open' => $settings->registrationAvailable(),
+            'terms' => $settings->preOrderTerms !== '' ? $settings->preOrderTerms : null,
         ], 'School retrieved successfully');
     }
 

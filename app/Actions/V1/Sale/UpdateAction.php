@@ -2,16 +2,15 @@
 
 namespace App\Actions\V1\Sale;
 
-use App\Actions\Account\CreateAction as AccountCreateAction;
 use App\Actions\Sale\Item\DeleteAction as SaleItemDeleteAction;
 use App\Actions\Sale\Payment\DeleteAction as SalePaymentDeleteAction;
 use App\Actions\Sale\UpdateAction as SaleUpdateAction;
 use App\Actions\Student\EnsureAccountsAction;
+use App\Actions\V1\Customer\ResolveAction as ResolveCustomerAction;
 use App\Actions\V1\Student\ResolveCardCustomerAction;
 use App\Http\Requests\V1\Sale\UpdateRequest;
 use App\Http\Resources\V1\Sale\SaleResource;
 use App\Models\Account;
-use App\Models\AccountCategory;
 use App\Models\ApiLog;
 use App\Models\Inventory;
 use App\Models\Product;
@@ -59,7 +58,7 @@ class UpdateAction
             $student = $request->validated('studentAccountId')
                 ? (new ResolveCardCustomerAction())->execute((int) $request->validated('studentAccountId'), $request->validated('cardUid'))
                 : Account::student()->find($sale->account_id);
-            $customer = $student ?? $this->resolveCustomer($request->validated('customerName'), $request->validated('phoneNumber'));
+            $customer = $student ?? (new ResolveCustomerAction())->execute($request->validated('customerName'), $request->validated('phoneNumber'));
             $items = $this->buildItems($request->validated('items'), $sale, $branchId, (int) $user->id);
             $totalPayment = (float) $request->validated('totalPayment');
             $payment = $this->resolvePayments(
@@ -280,37 +279,6 @@ class UpdateAction
             'other_discount' => $otherDiscount,
             'total' => round($gross - $itemDiscount + $taxAmount, 2),
         ];
-    }
-
-    private function resolveCustomer(string $name, ?string $mobile): Account
-    {
-        $name = trim($name);
-        $mobile = $mobile ? trim($mobile) : null;
-
-        $existing = Account::customer();
-        $existing = $existing->where('name', $name);
-        if ($mobile) {
-            $existing = $existing->where('mobile', $mobile);
-        }
-        $existing = $existing->first();
-
-        if ($existing) {
-            return $existing;
-        }
-
-        $response = (new AccountCreateAction())->execute([
-            'account_type' => 'asset',
-            'account_category_id' => AccountCategory::firstOrCreate(['name' => 'Account Receivable'])->id,
-            'name' => $name,
-            'mobile' => $mobile,
-            'model' => 'customer',
-        ]);
-
-        if (! $response['success']) {
-            throw new RuntimeException($response['message']);
-        }
-
-        return $response['data'];
     }
 
     /**

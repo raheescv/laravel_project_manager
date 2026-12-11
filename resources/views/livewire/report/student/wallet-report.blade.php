@@ -161,6 +161,12 @@
                                         Spent <i class="fa fa-sort{{ $sortField === 'period_out' ? '-' . $sortDirection : '' }}"></i>
                                     </button>
                                 </th>
+                                <th title="Paid pre-orders served after the period">Ordered Till</th>
+                                <th class="num">
+                                    <button type="button" class="th-sort {{ $sortField === 'order_placed_amount' ? 'is-on' : '' }}" wire:click="sortBy('order_placed_amount')">
+                                        Ordered <i class="fa fa-sort{{ $sortField === 'order_placed_amount' ? '-' . $sortDirection : '' }}"></i>
+                                    </button>
+                                </th>
                                 <th class="num">
                                     <button type="button" class="th-sort {{ $sortField === 'closing_balance' ? 'is-on' : '' }}" wire:click="sortBy('closing_balance')">
                                         Balance <i class="fa fa-sort{{ $sortField === 'closing_balance' ? '-' . $sortDirection : '' }}"></i>
@@ -188,11 +194,13 @@
                                     <td class="num {{ (float) $row->opening_balance == 0.0 ? 'zero' : '' }}">{{ currency($row->opening_balance) }}</td>
                                     <td class="num {{ $row->period_in > 0 ? 'in' : 'zero' }}">{{ $row->period_in > 0 ? currency($row->period_in) : '—' }}</td>
                                     <td class="num {{ $row->period_out > 0 ? 'out' : 'zero' }}">{{ $row->period_out > 0 ? currency($row->period_out) : '—' }}</td>
+                                    <td class="{{ $row->order_placed_till ? '' : 'zero' }}">{{ $row->order_placed_till ? \Illuminate\Support\Carbon::parse($row->order_placed_till)->format('d M Y') : '—' }}</td>
+                                    <td class="num {{ $row->order_placed_amount > 0 ? 'out' : 'zero' }}">{{ $row->order_placed_amount > 0 ? currency($row->order_placed_amount) : '—' }}</td>
                                     <td class="num bal {{ $row->closing_balance < 0 ? 'neg' : '' }}">{{ currency($row->closing_balance) }}</td>
                                 </tr>
                             @empty
                                 <tr>
-                                    <td colspan="8">
+                                    <td colspan="10">
                                         <div class="empty">
                                             <div class="empty__ring"><i class="fa fa-credit-card"></i></div>
                                             <h4>No students match these filters</h4>

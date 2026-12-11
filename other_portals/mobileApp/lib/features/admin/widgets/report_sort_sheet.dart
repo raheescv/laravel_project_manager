@@ -37,7 +37,12 @@ typedef _Sort = ({String key, String label, IconData icon});
 class _ReportSortSheet extends StatelessWidget {
   const _ReportSortSheet();
 
-  List<_Sort> _sorts(String reportType) => AdminCubit.isRecharges(reportType)
+  List<_Sort> _sorts(String reportType) => AdminCubit.isWallet(reportType)
+      ? const [
+          (key: 'name', label: 'Student', icon: Icons.sort_by_alpha_rounded),
+          (key: 'amount', label: 'Closing balance', icon: Icons.account_balance_wallet_rounded),
+        ]
+      : AdminCubit.isRecharges(reportType)
       ? const [
           (key: 'date', label: 'Date', icon: Icons.event_rounded),
           (key: 'amount', label: 'Amount', icon: Icons.payments_rounded),
@@ -240,6 +245,7 @@ String sortDirectionLabel(String sortKey, bool ascending) => switch (sortKey) {
 /// The sort as the toolbar button and the applied-filter chip show it, e.g.
 /// `Amount ↓`. Short on purpose — the full picture is in the sheet.
 String sortChipLabel(String sortKey, String reportType) {
+  if (AdminCubit.isWallet(reportType)) return sortKey == 'amount' ? 'Balance' : 'Student';
   if (AdminCubit.isRecharges(reportType)) {
     return switch (sortKey) {
       'amount' => 'Amount',

@@ -23,6 +23,7 @@ class MobileAppPermissions
         'sales return.create',
         'sales return.edit',
         'report.sale item',
+        'report.student wallet',
         'day session.create',
         'day session.print',
         'inventory.stock check',

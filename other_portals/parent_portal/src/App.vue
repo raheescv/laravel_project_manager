@@ -2,6 +2,7 @@
 import { computed, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
+import TermsSheet from '@/components/TermsSheet.vue'
 import ToastHost from '@/components/ToastHost.vue'
 import TourGuide from '@/components/TourGuide.vue'
 import WalletPane from '@/components/WalletPane.vue'
@@ -43,6 +44,7 @@ watch(
       </div>
     </Transition>
   </RouterView>
+  <TermsSheet />
   <ToastHost />
   <TourGuide />
 </template>

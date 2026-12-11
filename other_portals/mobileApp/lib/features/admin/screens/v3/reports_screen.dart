@@ -22,6 +22,11 @@ import 'package:invo/shared/widgets/astra_widgets.dart';
 import 'package:invo/shared/widgets/charts.dart';
 import 'package:invo/shared/widgets/you_badge.dart';
 import 'package:invo/shared/widgets/astra_range_picker.dart';
+import 'package:invo/shared/widgets/astra_snack.dart';
+import 'package:invo/shared/widgets/pdf_preview_page.dart';
+import 'package:invo/shared/utils/printing/pdf_export.dart';
+import 'package:invo/shared/utils/router/http_utils/common_exception.dart';
+import 'package:invo/shared/utils/router/http_utils/reachability.dart';
 
 part 'reports_overview_sections.dart';
 
@@ -48,7 +53,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
 
   /// Breakdown rankings a saved choice may restore — anything else (an older
   /// build's key) leaves the cubit's default.
-  static const _breakdownTypes = {'itemwise', 'categorywise', 'employeewise', 'commission', 'recharges'};
+  static const _breakdownTypes = {'itemwise', 'categorywise', 'employeewise', 'commission', 'recharges', 'wallet'};
 
   LocalStorageService get _storage => serviceLocator<LocalStorageService>();
   String? get _userId => context.read<AuthCubit>().user?.id;
@@ -58,6 +63,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
   String? get _savedBreakdown {
     final saved = _storage.reportsBreakdownFor(_userId);
     if (saved == 'recharges' && !_canSeeRecharges) return null;
+    if (saved == 'wallet' && !_canSeeWallet) return null;
     return _breakdownTypes.contains(saved) ? saved : null;
   }
 
@@ -303,6 +309,8 @@ class _ReportsScreenState extends State<ReportsScreen> {
       'categorywise' => ExportReport.categories,
       'commission' => ExportReport.commission,
       'recharges' => ExportReport.recharges,
+      // The wallet leaves as Excel from its own toolbar button, not as a PDF.
+      'wallet' => ExportReport.overview,
       _ => ExportReport.staff,
     };
   }
@@ -317,6 +325,10 @@ class _ReportsScreenState extends State<ReportsScreen> {
   /// and the full recharge report or any of the counter's top-up permissions
   /// (which read their own entries).
   bool get _canSeeRecharges => canSeeRecharges(context);
+
+  /// Whether the Wallet breakdown is offered: a School Module business with
+  /// the Student Wallet report permission.
+  bool get _canSeeWallet => canSeeWallet(context);
 
   /// Whether the recharges are everyone's or only the ones this user recorded —
   /// the server scopes them by the same permission.
@@ -897,6 +909,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
       _breakdownSegment(admin, 'Commission', 'commission', Icons.percent_rounded, compact: !wide),
       if (_canSeeRecharges)
         _breakdownSegment(admin, 'Recharges', 'recharges', Icons.account_balance_wallet_rounded, compact: !wide),
+      if (_canSeeWallet) _breakdownSegment(admin, 'Wallet', 'wallet', Icons.savings_rounded, compact: !wide),
     ]);
     final commission = AdminCubit.isCommission(admin.reportType);
     final recharges = AdminCubit.isRecharges(admin.reportType);
@@ -905,6 +918,8 @@ class _ReportsScreenState extends State<ReportsScreen> {
     final labelOnly = (commission && !_seesAllRecords) || (recharges && !_seesAllRecharges);
     final type = AdminCubit.ranksProducts(admin.reportType)
         ? _typeGroup(admin, expand: !wide)
+        : AdminCubit.isWallet(admin.reportType)
+        ? _excelButton(admin)
         : commission
             ? (_seesAllRecords ? _staffButton(admin) : _pill('Only your sales', ownPill, context.astra.primary))
             : recharges && !_seesAllRecharges
@@ -1130,7 +1145,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
   bool _filtersOn(AdminCubit admin) =>
       admin.rangePreset != admin.defaultRangePreset ||
       admin.sortKey != AdminCubit.defaultSort(admin.reportType) ||
-      admin.sortAscending ||
+      admin.sortAscending != AdminCubit.defaultAscending(admin.reportType) ||
       admin.itemProductType != null ||
       admin.commissionStaffId != null;
 
@@ -1152,7 +1167,8 @@ class _ReportsScreenState extends State<ReportsScreen> {
   List<Widget> _appliedChipList(AdminCubit admin, {bool inline = false}) {
     if (!_filtersOn(admin)) return const [];
     final defaultSort = AdminCubit.defaultSort(admin.reportType);
-    final sorted = admin.sortKey != defaultSort || admin.sortAscending;
+    final defaultAscending = AdminCubit.defaultAscending(admin.reportType);
+    final sorted = admin.sortKey != defaultSort || admin.sortAscending != defaultAscending;
     return [
       if (admin.rangePreset != admin.defaultRangePreset)
         _filterChip(Dates.range(admin.startDate, admin.endDate), () => admin.setPreset(admin.defaultRangePreset)),
@@ -1160,7 +1176,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
         _filterChip(
             '${sortChipLabel(admin.sortKey, admin.reportType)} · '
             '${sortDirectionLabel(admin.sortKey, admin.sortAscending)}',
-            () => admin.setSort(defaultSort, ascending: false)),
+            () => admin.setSort(defaultSort, ascending: defaultAscending)),
       if (admin.itemProductType != null && !inline)
         _filterChip(admin.itemProductType == 'product' ? 'Products only' : 'Services only',
             () => admin.setItemProductType(null)),
@@ -1240,6 +1256,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
 
     if (AdminCubit.isCommission(admin.reportType)) return _commissionTable(admin);
     if (AdminCubit.isRecharges(admin.reportType)) return _rechargeTable(admin);
+    if (AdminCubit.isWallet(admin.reportType)) return _walletTable(admin);
 
     final isStaff = !AdminCubit.ranksProducts(admin.reportType);
     final maxAmount = admin.reportRows.fold<double>(0, (a, r) => r.amount > a ? r.amount : a);
@@ -2073,6 +2090,371 @@ class _ReportsScreenState extends State<ReportsScreen> {
           ),
         ],
       ),
+    );
+  }
+
+  // ---- Wallet (every student's card balance) -------------------------------
+
+  /// The wallet table's figure columns, and the width from which they show —
+  /// below it a row carries its figures on a line of their own.
+  static const double _colFigure = 84;
+  static const double _colTill = 78;
+  static const double _walletWideFrom = 720;
+
+  /// Downloads Reports ▸ Wallet for the range as the school's Excel sheet.
+  /// Android saves it to Downloads and offers Share; where the app can't save
+  /// a copy itself the share sheet is the download.
+  Widget _excelButton(AdminCubit admin) {
+    final p = context.astra;
+    return GestureDetector(
+      onTap: () => unawaited(_exportWalletExcel(admin)),
+      behavior: HitTestBehavior.opaque,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 8),
+        decoration: BoxDecoration(
+          gradient: p.primaryGradient,
+          borderRadius: BorderRadius.circular(13),
+          boxShadow: context.astraTheme.floatShadow(p.primary),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            const Icon(Icons.table_view_rounded, size: 15, color: Colors.white),
+            const SizedBox(width: 7),
+            Text('Export Excel', style: ui(size: 11.5, weight: FontWeight.w800, color: Colors.white)),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _exportWalletExcel(AdminCubit admin) async {
+    final snack = AstraSnack.capture(context);
+    final navigator = Navigator.of(context, rootNavigator: true);
+    unawaited(showDialog<void>(
+      context: context,
+      useRootNavigator: true,
+      barrierDismissible: false,
+      builder: (_) => PdfProgressCard(
+        title: 'Preparing Excel…',
+        message: 'Student Wallet · ${Dates.range(admin.startDate, admin.endDate)}',
+      ),
+    ));
+    final ({Uint8List bytes, String fileName}) file;
+    try {
+      file = await admin.walletExcel();
+    } on ApiException catch (e) {
+      navigator.pop();
+      snack.error(e.message);
+      return;
+    } catch (e) {
+      navigator.pop();
+      snack.error(networkErrorMessage(e, 'Could not export the wallet report.'));
+      return;
+    }
+    navigator.pop();
+    final where = await PdfExport.saveToDownloads(file.bytes, file.fileName, mime: PdfExport.xlsxMime);
+    if (where == null) {
+      await PdfExport.shareFile(file.bytes, file.fileName, mime: PdfExport.xlsxMime);
+      return;
+    }
+    snack.success(
+      'Saved to $where',
+      duration: const Duration(seconds: 6),
+      action: SnackBarAction(
+        label: 'Share',
+        onPressed: () => unawaited(PdfExport.shareFile(file.bytes, file.fileName, mime: PdfExport.xlsxMime)),
+      ),
+    );
+  }
+
+  /// Every active student's card for the range, A → Z: opening balance, money
+  /// added and spent in the range, the paid pre-orders served after it (to
+  /// which day, and for how much) and the closing balance — the web Student
+  /// Wallet report's columns. The closing balance already has the pre-orders
+  /// off it, so a row reads Opening + Added − Spent − Ordered = Closing.
+  Widget _walletTable(AdminCubit admin) {
+    final extra = admin.reportHasMore ? 1 : 0;
+    return LayoutBuilder(
+      builder: (context, box) {
+        final wide = box.maxWidth >= _walletWideFrom;
+        return Column(
+          children: [
+            _walletHead(admin, wide: wide),
+            Expanded(
+              child: ListView.builder(
+                controller: _scrollCtl,
+                padding: EdgeInsets.zero,
+                itemCount: admin.reportRows.length + extra,
+                itemBuilder: (_, i) {
+                  if (i == admin.reportRows.length) return _loadMoreFooter(admin);
+                  return _walletRow(admin.reportRows[i], wide: wide);
+                },
+              ),
+            ),
+            _walletFoot(admin, wide: wide),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _walletHead(AdminCubit admin, {required bool wide}) {
+    final p = context.astra;
+    Widget cell(String label, String? sortKey, {double? width, bool right = false}) =>
+        _headCell(admin, label, sortKey, wide: wide, width: width, right: right);
+    return Container(
+      padding: EdgeInsets.fromLTRB(wide ? 18 : 13, 11, wide ? 18 : 13, 11),
+      decoration: BoxDecoration(
+        color: _softFill,
+        border: Border(bottom: BorderSide(color: p.hairline)),
+      ),
+      child: Row(
+        children: [
+          Expanded(child: cell('STUDENT', 'name')),
+          if (wide)
+            for (final (label, width) in const [
+              ('OPENING', _colFigure),
+              ('ADDED', _colFigure),
+              ('SPENT', _colFigure),
+              ('ORDER TILL', _colTill),
+              ('ORDERED', _colFigure),
+            ]) ...[
+              const SizedBox(width: _colGap),
+              cell(label, null, width: width, right: true),
+            ],
+          const SizedBox(width: _colGap),
+          cell(wide ? _withCurrency('CLOSING') : 'CLOSING', 'amount', width: wide ? 104 : 96, right: true),
+        ],
+      ),
+    );
+  }
+
+  /// The day the last paid pre-order is served, e.g. `12 Dec`; '' for none.
+  String _orderTill(WalletFigures w) {
+    final d = DateTime.tryParse(w.orderTill);
+    return d == null ? w.orderTill : Dates.dayMonth(d);
+  }
+
+  /// A student's card state when it needs a look: no card, or blocked.
+  Widget? _cardPill(WalletFigures w) {
+    final p = context.astra;
+    if (w.cardUid.isEmpty) return _pill('NO CARD', p.tint, p.textMuted);
+    if (w.cardStatus == 'blocked') return _pill('BLOCKED', p.dangerTint, AstraPalette.danger);
+    return null;
+  }
+
+  Widget _walletRow(ReportRow r, {required bool wide}) {
+    final p = context.astra;
+    final w = r.wallet ?? const WalletFigures();
+    final overdrawn = w.closing < 0;
+    final pill = _cardPill(w);
+
+    final name = Row(
+      children: [
+        Flexible(
+          child: Text(r.title,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: ui(size: 12.5, weight: FontWeight.w800, color: p.ink)),
+        ),
+        if (pill != null) ...[const SizedBox(width: 6), pill],
+      ],
+    );
+    final caption = Text(r.subtitle.isEmpty ? '—' : r.subtitle,
+        maxLines: 1, overflow: TextOverflow.ellipsis, style: ui(size: 10.5, weight: FontWeight.w600, color: p.textMuted));
+    final closing = Text(Money.plain(w.closing),
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        textAlign: TextAlign.right,
+        style: ui(size: 13, weight: FontWeight.w800, color: overdrawn ? AstraPalette.danger : p.primaryDark));
+
+    /// A figure column: muted dash for nothing, else the plain amount.
+    Widget figure(double value, {Color? color, String? text}) {
+      final empty = text == null ? value == 0 : text.isEmpty;
+      return Text(empty ? '—' : (text ?? Money.plain(value)),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          textAlign: TextAlign.right,
+          style: ui(size: 12, weight: FontWeight.w700, color: empty ? p.textMuted : (color ?? p.textSecondary)));
+    }
+
+    final Widget body;
+    if (wide) {
+      body = Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [name, const SizedBox(height: 2), caption],
+            ),
+          ),
+          const SizedBox(width: _colGap),
+          SizedBox(width: _colFigure, child: figure(w.opening)),
+          const SizedBox(width: _colGap),
+          SizedBox(width: _colFigure, child: figure(w.added, color: AstraPalette.success)),
+          const SizedBox(width: _colGap),
+          SizedBox(width: _colFigure, child: figure(w.spent, color: p.ink)),
+          const SizedBox(width: _colGap),
+          SizedBox(width: _colTill, child: figure(0, text: _orderTill(w), color: p.goldText)),
+          const SizedBox(width: _colGap),
+          SizedBox(width: _colFigure, child: figure(w.ordered, color: p.goldText)),
+          const SizedBox(width: _colGap),
+          SizedBox(width: 104, child: closing),
+        ],
+      );
+    } else {
+      // The phone keeps the student and the closing balance on the line, and
+      // the period's movement on a line of small figures beneath.
+      Widget stat(String label, String value, Color color) => Text.rich(
+            TextSpan(children: [
+              TextSpan(text: '$label ', style: ui(size: 10, weight: FontWeight.w600, color: p.textMuted)),
+              TextSpan(text: value, style: ui(size: 10.5, weight: FontWeight.w800, color: color)),
+            ]),
+            maxLines: 1,
+          );
+      final till = _orderTill(w);
+      final stats = [
+        if (w.opening != 0) stat('Opening', Money.plain(w.opening), p.textSecondary),
+        if (w.added != 0) stat('Added', Money.plain(w.added), AstraPalette.success),
+        if (w.spent != 0) stat('Spent', Money.plain(w.spent), p.ink),
+        if (w.ordered != 0) stat('Ordered', '${Money.plain(w.ordered)}${till.isEmpty ? '' : ' · till $till'}', p.goldText),
+      ];
+      body = Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                name,
+                const SizedBox(height: 2),
+                caption,
+                if (stats.isNotEmpty) ...[
+                  const SizedBox(height: 5),
+                  Wrap(spacing: 12, runSpacing: 3, children: stats),
+                ],
+              ],
+            ),
+          ),
+          const SizedBox(width: _colGap),
+          SizedBox(width: 96, child: closing),
+        ],
+      );
+    }
+
+    return Container(
+      padding: EdgeInsets.fromLTRB(wide ? 18 : 13, wide ? 11 : 10, wide ? 18 : 13, wide ? 11 : 10),
+      decoration: BoxDecoration(
+        // An overdrawn card is the row that needs a look, as on the web report.
+        border: Border(
+          bottom: BorderSide(color: p.hairline),
+          left: BorderSide(color: overdrawn ? AstraPalette.danger : Colors.transparent, width: 3),
+        ),
+      ),
+      child: body,
+    );
+  }
+
+  /// What is on every card at the end of the range, with the period's totals —
+  /// on a wide screen under their own columns.
+  Widget _walletFoot(AdminCubit admin, {required bool wide}) {
+    final p = context.astra;
+    final totals = admin.walletTotals ?? const WalletFigures();
+    final count = admin.reportRowCount;
+    final label = admin.reportRows.length < count
+        ? '${admin.reportRows.length} of $count students'
+        : '$count student${count == 1 ? '' : 's'}';
+    Widget total(double value, {Color? color}) => Text(value == 0 ? '—' : Money.plain(value),
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        textAlign: TextAlign.right,
+        style: ui(size: 12, weight: FontWeight.w800, color: value == 0 ? p.textMuted : (color ?? p.ink)));
+    final closing = FittedBox(
+      alignment: Alignment.centerRight,
+      fit: BoxFit.scaleDown,
+      child: Text(Money.plain(totals.closing), style: serif(size: 17, color: p.primaryDark)),
+    );
+
+    final Widget body;
+    if (wide) {
+      body = Row(
+        children: [
+          Expanded(
+            child: Row(
+              children: [
+                Text('On cards', style: ui(size: 12, weight: FontWeight.w800, color: p.ink)),
+                const SizedBox(width: 10),
+                Flexible(
+                  child: FittedBox(
+                    alignment: Alignment.centerLeft,
+                    fit: BoxFit.scaleDown,
+                    child: _pill(label, p.tint, p.textSecondary),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: _colGap),
+          SizedBox(width: _colFigure, child: total(totals.opening)),
+          const SizedBox(width: _colGap),
+          SizedBox(width: _colFigure, child: total(totals.added, color: AstraPalette.success)),
+          const SizedBox(width: _colGap),
+          SizedBox(width: _colFigure, child: total(totals.spent)),
+          const SizedBox(width: _colGap),
+          const SizedBox(width: _colTill),
+          const SizedBox(width: _colGap),
+          SizedBox(width: _colFigure, child: total(totals.ordered, color: p.goldText)),
+          const SizedBox(width: _colGap),
+          SizedBox(width: 104, child: closing),
+        ],
+      );
+    } else {
+      final movement = [
+        if (totals.added != 0) 'Added ${Money.plain(totals.added)}',
+        if (totals.spent != 0) 'Spent ${Money.plain(totals.spent)}',
+        if (totals.ordered != 0) 'Ordered ${Money.plain(totals.ordered)}',
+      ].join(' · ');
+      body = Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Row(
+            children: [
+              Text('On cards', style: ui(size: 12, weight: FontWeight.w800, color: p.ink)),
+              const SizedBox(width: 10),
+              Flexible(
+                child: FittedBox(
+                  alignment: Alignment.centerLeft,
+                  fit: BoxFit.scaleDown,
+                  child: _pill(label, p.tint, p.textSecondary),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(child: closing),
+            ],
+          ),
+          if (movement.isNotEmpty) ...[
+            const SizedBox(height: 4),
+            Text(movement,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: ui(size: 10.5, weight: FontWeight.w700, color: p.textMuted)),
+          ],
+        ],
+      );
+    }
+
+    return Container(
+      padding: EdgeInsets.fromLTRB(wide ? 18 : 13, 12, wide ? 18 : 13, 13),
+      decoration: BoxDecoration(
+        color: _softFill,
+        border: Border(top: BorderSide(color: p.hairline)),
+      ),
+      child: body,
     );
   }
 

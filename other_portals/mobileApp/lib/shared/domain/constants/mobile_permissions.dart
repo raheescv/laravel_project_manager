@@ -66,6 +66,9 @@ abstract final class PermissionSlug {
   // Reports ▸ Recharges: everyone's card top-ups (the web Student Recharge
   // report). Without it, the top-up permissions show only your own entries.
   static const studentRechargeReport = 'report.student recharge';
+  // Reports ▸ Wallet: every student's card balance and its Excel sheet (the
+  // web Student Wallet report).
+  static const studentWalletReport = 'report.student wallet';
   // Same gate as the web Settings page — editing the shared Sale
   // Configuration (printer & receipt options) from the app.
   static const settings = 'configuration.settings';
@@ -270,6 +273,13 @@ const mobilePermissions = <MobilePermission>[
     description: "Reports ▸ Recharges shows every user's top-ups, not just your own",
     group: 'Students',
     icon: Icons.account_balance_wallet_outlined,
+  ),
+  MobilePermission(
+    slug: PermissionSlug.studentWalletReport,
+    label: 'Student Wallet Report',
+    description: 'Reports ▸ Wallet: every card balance, exported to Excel',
+    group: 'Students',
+    icon: Icons.savings_outlined,
   ),
   MobilePermission(
     slug: PermissionSlug.settings,

@@ -75,4 +75,13 @@ class AdminService implements AdminRepository {
 
   @override
   Future<Uint8List> daySessionReportPdf(String id) => _http.getBytes(EndPoints.daySessionReportPdf(id));
+
+  @override
+  Future<Uint8List> walletExcel({required String startDate, required String endDate, String? sort, String? direction}) =>
+      _http.getBytes(EndPoints.reportsWalletExcel, query: {
+        'startDate': startDate,
+        'endDate': endDate,
+        if (sort != null) 'sort': sort,
+        if (direction != null) 'direction': direction,
+      });
 }

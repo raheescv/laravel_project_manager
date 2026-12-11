@@ -19,6 +19,7 @@ Route::middleware(['auth', EnsureModuleEnabled::class.':'.ModuleAccess::SCHOOL])
         Route::name('report::')->prefix('report')->group(function (): void {
             Route::get('wallet', 'walletReport')->name('wallet')->can('report.student wallet');
             Route::get('recharges', 'rechargeReport')->name('recharges')->can('report.student recharge');
+            Route::get('pre-orders', 'preOrderReport')->name('pre-orders')->can('student menu.view');
         });
         Route::get('canteen-menu', 'canteenMenu')->name('canteen-menu')->can('student menu.view');
     });

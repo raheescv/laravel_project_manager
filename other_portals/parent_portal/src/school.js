@@ -28,6 +28,8 @@ export const school = reactive({
   currency: { code: 'QAR', decimals: 2 },
   contact: { mobile: null, email: null },
   registrationOpen: false,
+  /** The school's terms for parents (sanitised HTML), agreed to after every sign-in; null = none. */
+  terms: null,
   loaded: false,
   error: null,
 })
@@ -40,6 +42,7 @@ function apply(data) {
     currency: { code: data.currency?.code || 'QAR', decimals: Number.isInteger(data.currency?.decimals) ? data.currency.decimals : 2 },
     contact: { mobile: data.contact?.mobile || null, email: data.contact?.email || null },
     registrationOpen: Boolean(data.registration_open),
+    terms: data.terms || null,
   })
   if (school.name) document.title = `${school.name} · Parent Portal`
   if (school.logo) document.querySelector('link[rel="icon"]')?.setAttribute('href', school.logo)

@@ -30,6 +30,12 @@ class StudentPreOrderCollection extends Model
         return $this->belongsTo(StudentPreOrder::class, 'student_pre_order_id');
     }
 
+    /** @return BelongsTo<Account, $this> */
+    public function account(): BelongsTo
+    {
+        return $this->belongsTo(Account::class);
+    }
+
     /** @return BelongsTo<Sale, $this> */
     public function sale(): BelongsTo
     {

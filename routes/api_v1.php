@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Api\V1\AppointmentController;
 use App\Http\Controllers\Api\V1\AppReleaseController;
 use App\Http\Controllers\Api\V1\AuthController;
 use App\Http\Controllers\Api\V1\BranchController;
@@ -301,6 +302,20 @@ Route::prefix('v1')->group(function () {
                     });
             }
 
+            // Salon appointment calendar — the web calendar's rules and actions.
+            // Without `appointment.view all` an employee sees and books only their
+            // own services, with no client phone numbers or prices.
+            Route::prefix('appointments')
+                ->name('api.v1.appointments.')
+                ->group(function (): void {
+                    $can = fn (string $action): string => EnsureMobilePermission::class.':appointment.'.$action;
+                    Route::get('/calendar', [AppointmentController::class, 'calendar'])->middleware($can('view'))->name('calendar');
+                    Route::get('/services', [AppointmentController::class, 'services'])->middleware($can('view'))->name('services');
+                    Route::post('/', [AppointmentController::class, 'store'])->middleware($can('create'))->name('store');
+                    Route::post('/{id}/services', [AppointmentController::class, 'addServices'])->whereNumber('id')->middleware($can('edit'))->name('add-services');
+                    Route::match(['put', 'patch'], '/{id}/status', [AppointmentController::class, 'updateStatus'])->whereNumber('id')->middleware($can('edit'))->name('status');
+                });
+
             // Stock Check (physical inventory count) — permission-driven, matching
             // the web `inventory.stock check` gate. A count snapshots branch stock
             // on create, is counted against (scan +1 or typed qty), and marking
@@ -355,6 +370,9 @@ Route::prefix('v1')->group(function () {
                 Route::get('/reports', [ReportController::class, 'index'])
                     ->middleware(EnsureMobilePermission::class.':report.sale item')
                     ->name('api.v1.admin.reports');
+                Route::get('/reports/wallet/excel', [ReportController::class, 'walletExcel'])
+                    ->middleware(EnsureMobilePermission::class.':report.student wallet')
+                    ->name('api.v1.admin.reports.wallet-excel');
                 // Readable by any signed-in user: it refreshes the same
                 // open/closed + timestamps the login response already hands
                 // every user (AuthUserResource), so the dashboard's day pill

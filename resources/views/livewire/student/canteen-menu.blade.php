@@ -48,6 +48,8 @@
             <a class="btn btn-primary btn-sm" target="_blank" rel="noopener"
                :href="@js(route('print::student::pre-orders', ['date' => '__DAY__'])).replace('__DAY__', day) + (branch ? '?branch=' + branch : '')"
                :class="{ disabled: !day }"><i class="fa fa-print me-1"></i> Print</a>
+            <a class="btn btn-outline-success btn-sm" :href="@js(route('student::report::pre-orders')) + '?from=' + day + '&to=' + day" :class="{ disabled: !day }"
+               title="The listing for the day, with the client summary as Excel or PDF"><i class="fa fa-list me-1"></i> Open list</a>
         </div>
 
         {{-- Hero: the meal being written, and how far the week has got --}}

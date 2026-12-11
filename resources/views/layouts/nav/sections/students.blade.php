@@ -31,6 +31,9 @@
                 <li class="nav-item">
                     <a href="{{ route('student::canteen-menu') }}" class="nav-link {{ request()->is(['student/canteen-menu']) ? 'active' : '' }}">Canteen Menu</a>
                 </li>
+                <li class="nav-item">
+                    <a href="{{ route('student::report::pre-orders') }}" class="nav-link {{ request()->is(['student/report/pre-orders']) ? 'active' : '' }}">Pre-orders</a>
+                </li>
             @endcan
             @can('report.student wallet')
                 <li class="nav-item">

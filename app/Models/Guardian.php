@@ -28,6 +28,9 @@ class Guardian extends Authenticatable implements AuditableContracts
 
     public const ACTIVE = 'active';
 
+    /** Switched off by the school: cannot sign in, and is signed out everywhere. */
+    public const DISABLED = 'disabled';
+
     /** Came from the public registration page; cannot sign in until staff approve. */
     public const PENDING = 'pending';
 
@@ -76,7 +79,7 @@ class Guardian extends Authenticatable implements AuditableContracts
             'name' => ['required', 'max:100'],
             'mobile' => ['required', 'max:20', Rule::unique(self::class)->where('tenant_id', $tenantId)->whereNull('deleted_at')->ignore($id)],
             'email' => ['nullable', 'email', 'max:150'],
-            'status' => ['required', Rule::in([self::ACTIVE, 'disabled', self::PENDING])],
+            'status' => ['required', Rule::in([self::ACTIVE, self::DISABLED, self::PENDING])],
         ], $merge);
     }
 
@@ -116,7 +119,12 @@ class Guardian extends Authenticatable implements AuditableContracts
 
     public function isActive(): bool
     {
-        return $this->status === 'active';
+        return $this->status === self::ACTIVE;
+    }
+
+    public function isDisabled(): bool
+    {
+        return $this->status === self::DISABLED;
     }
 
     /** Invited but has not chosen a password yet. */

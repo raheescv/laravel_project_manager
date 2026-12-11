@@ -33,4 +33,8 @@ abstract class AdminRepository {
 
   /// The web A4 Sale Bill Report for one session, as PDF bytes.
   Future<Uint8List> daySessionReportPdf(String id);
+
+  /// Reports ▸ Wallet for the range as an Excel (.xlsx) file — the same sheet
+  /// the web Student Wallet report exports.
+  Future<Uint8List> walletExcel({required String startDate, required String endDate, String? sort, String? direction});
 }

@@ -59,7 +59,7 @@ class StudentConfiguration extends Component
 
     public $pre_order_user_id = '';
 
-    /** The terms parents agree to on the Meals page (HTML from the rich text editor). */
+    /** The terms parents agree to every time they sign in to the parent portal (HTML from the rich text editor). */
     public $pre_order_terms = '';
 
     public $registration_auto_approve = true;

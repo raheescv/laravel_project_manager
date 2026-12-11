@@ -37,6 +37,12 @@ class StudentController extends Controller
         return view('report.student-recharges');
     }
 
+    /** Paid canteen pre-orders over a period, with the client summary download (Excel / PDF). */
+    public function preOrderReport()
+    {
+        return view('report.student-pre-orders');
+    }
+
     public function canteenMenu()
     {
         return view('student.canteen-menu');

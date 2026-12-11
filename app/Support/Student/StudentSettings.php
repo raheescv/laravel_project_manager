@@ -71,7 +71,7 @@ final class StudentSettings
         public readonly ?int $preOrderBranchId = null,
         /** The user recorded on pre-order sales; empty = the tenant's System user. */
         public readonly ?int $preOrderUserId = null,
-        /** The school's terms for pre-orders (sanitised HTML), shown once to each parent on the Meals page. Empty = the short built-in notice. */
+        /** The school's terms for parents (sanitised HTML), shown on the parent portal every time a parent signs in. Empty = no terms; the Meals page shows its short built-in notice instead. */
         public readonly string $preOrderTerms = '',
         /** The caterer's logo on every parent portal page (a path on the public disk). Empty = the logo bundled with the portal. */
         public readonly ?string $portalLogo = null,
