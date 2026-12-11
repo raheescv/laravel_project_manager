@@ -7,7 +7,7 @@
                 <div class="vsx-hero">
                     <img v-if="heroPhoto" :src="heroPhoto" :alt="family.name">
                     <span v-else-if="current" class="vsx-hero-dot" :class="{ none: !current.color }" :style="{ '--sw': current.hex }"></span>
-                    <i v-else class="fa fa-cube vsx-hero-icon"></i>
+                    <i v-else class="fa vsx-hero-icon" :class="isService ? 'fa-scissors' : 'fa-cube'"></i>
                 </div>
                 <div class="vsx-caption">
                     <b>{{ captionTitle }}</b>
@@ -15,7 +15,7 @@
                 </div>
                 <div v-if="colours.length" class="vsx-thumbs">
                     <button v-for="option in colours" :key="'c-' + option.value" type="button" class="vsx-thumb"
-                        :class="{ on: colour === option.value, out: option.stock <= 0 }"
+                        :class="{ on: colour === option.value, out: !isService && option.stock <= 0 }"
                         :aria-pressed="colour === option.value" @click="pickColour(option.value)">
                         <span class="vsx-thumb-ph">
                             <img v-if="option.photo" :src="option.photo" :alt="option.name" loading="lazy">
@@ -32,9 +32,11 @@
                     <div class="vsx-title">
                         <h4 id="variant-picker-title">{{ family.name }}</h4>
                         <p>
-                            <span v-if="priceRange.from" class="vsx-from">from</span>
-                            <b>{{ formatPrice(priceRange.min) }}</b>
-                            <span class="vsx-sep">·</span>{{ family.variants.length }} items
+                            <template v-if="showPrices">
+                                <span v-if="priceRange.from" class="vsx-from">from</span>
+                                <b>{{ formatPrice(priceRange.min) }}</b>
+                                <span class="vsx-sep">·</span>
+                            </template>{{ family.variants.length }} items
                         </p>
                     </div>
                     <button type="button" class="vsx-close" @click="$emit('close')" aria-label="Close">
@@ -49,7 +51,7 @@
                     </div>
                     <div class="vsx-designs" role="group" :aria-label="optionName">
                         <button v-for="option in designs" :key="'d-' + option.value" type="button" class="vsx-design"
-                            :class="{ on: design === option.value, out: option.stock <= 0 }"
+                            :class="{ on: design === option.value, out: !isService && option.stock <= 0 }"
                             :aria-pressed="design === option.value" @click="pickDesign(option.value)">
                             {{ option.name }}
                         </button>
@@ -62,19 +64,20 @@
                 </div>
                 <div class="vsx-keys" :class="{ wide: wideKeys }">
                     <button v-for="key in keys" :key="key.id" type="button" class="vsx-key"
-                        :class="{ out: key.variant && Number(key.variant.stock) <= 0 }"
+                        :class="{ out: !isService && key.variant && Number(key.variant.stock) <= 0 }"
                         :disabled="!key.variant" @click="$emit('pick', key.variant)">
                         <span v-if="keyKind === 'colour'" class="vsx-dot" :class="{ none: !key.hex }" :style="{ '--sw': key.hex }"></span>
                         <b>{{ key.label }}</b>
                         <small v-if="!key.variant">{{ current ? 'Not in ' + current.name : '—' }}</small>
+                        <small v-else-if="isService">{{ serviceNote(key.variant) }}</small>
                         <small v-else-if="Number(key.variant.stock) <= 0">Out of stock</small>
                         <small v-else>{{ Number(key.variant.stock) }} left<template v-if="priceRange.from"> · {{ formatPrice(key.variant.mrp) }}</template></small>
                     </button>
                 </div>
 
-                <footer class="vsx-foot">
+                <footer v-if="footnote" class="vsx-foot">
                     <i class="fa fa-barcode"></i>
-                    Scanning a barcode adds that item directly
+                    {{ footnote }}
                 </footer>
             </section>
         </div>
@@ -116,6 +119,8 @@ export default {
     props: {
         show: { type: Boolean, default: false },
         family: { type: Object, default: null },
+        /** The line under the keys; empty hides it (the salon calendar has no scanner). */
+        footnote: { type: String, default: 'Scanning a barcode adds that item directly' },
     },
 
     data() {
@@ -125,6 +130,14 @@ export default {
     computed: {
         variants() {
             return this.family?.variants || [];
+        },
+        /** Services hold no stock, so the picker shows prices instead of stock counts. */
+        isService() {
+            return this.family?.type === 'service';
+        },
+        /** Prices are hidden (null) from staff who may not see them. */
+        showPrices() {
+            return this.variants.some(v => v.mrp !== null && v.mrp !== undefined);
         },
         optionName() {
             return this.family?.option_name || this.variants.find(v => v.option_name)?.option_name || 'Design';
@@ -194,6 +207,11 @@ export default {
             const stock = this.inColour.reduce((total, v) => total + (Number(v.stock) || 0), 0);
             const sizes = new Set(this.inColour.map(v => this.sizeOf(v)).filter(Boolean)).size;
             const size = this.sizeName.toLowerCase();
+            if (this.isService) {
+                const count = sizes || new Set(this.inColour.map(v => this.designOf(v)).filter(Boolean)).size || this.inColour.length;
+                const word = sizes ? size : (this.designs.length ? this.optionName.toLowerCase() : 'item');
+                return `${count} ${count === 1 ? word : plural(word)}`;
+            }
             if (sizes) return `${stock} in stock across ${sizes} ${sizes === 1 ? size : plural(size)}`;
             const designs = new Set(this.inColour.map(v => this.designOf(v)).filter(Boolean)).size;
             const option = this.optionName.toLowerCase();
@@ -291,6 +309,13 @@ export default {
         pickDesign(value) {
             this.design = value;
             if (!this.colours.some(option => option.value === this.colour)) this.resetColour();
+        },
+        /** A service key shows its duration and price instead of stock. */
+        serviceNote(variant) {
+            const parts = [];
+            if (variant.minutes) parts.push(`${variant.minutes} min`);
+            if (this.showPrices) parts.push(this.formatPrice(variant.mrp));
+            return parts.join(' · ');
         },
         formatPrice(price) {
             return price ? parseFloat(price).toFixed(2) : '0.00';

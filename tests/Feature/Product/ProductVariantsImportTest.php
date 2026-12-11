@@ -171,5 +171,5 @@ it('adds a sample family for a category setup to the template, filed under that 
     $head = Product::whereNull('parent_id')->where('name', 'Sample Hair Coloring')->sole();
     expect($head->variant_size_option)->toBe('Hair Length')
         ->and($head->main_category_id)->toBe($coloring->id)
-        ->and(Product::where('parent_id', $head->id)->pluck('size')->all())->toBe(['Medium', 'Long', 'Extra Long']);
+        ->and(Product::where('parent_id', $head->id)->orderBy('id')->pluck('size')->all())->toBe(['Medium', 'Long', 'Extra Long']);
 });

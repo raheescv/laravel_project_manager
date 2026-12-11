@@ -6,7 +6,9 @@ use App\Exports\Templates\ServiceImportTemplate;
 use App\Jobs\Product\ImportServiceJob;
 use App\Models\Category;
 use App\Models\Department;
+use App\Models\Product;
 use App\Models\Unit;
+use App\Support\VariantSetup;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Storage;
 use Livewire\Component;
@@ -48,7 +50,17 @@ class Import extends Component
         'home_service' => 'Home Service Price',
         'time' => 'Time (for home service)',
         'status' => 'Status (active/inactive)',
+        'design' => 'Design (first variant layer)',
+        'size' => 'Size',
     ];
+
+    /** The variant columns take the layer names of Settings → Variant Setup ("Hair Length"…). */
+    public function mount(): void
+    {
+        $setup = VariantSetup::current();
+        $this->availableFields['design'] = $setup['option'].' (first variant layer)';
+        $this->availableFields['size'] = $setup['size_option'] === Product::DEFAULT_SIZE_OPTION ? 'Size' : $setup['size_option'].' (size column)';
+    }
 
     /**
      * Allowed Excel header variants per internal field (normalized for comparison).
@@ -56,6 +68,8 @@ class Import extends Component
      */
     private function getHeaderAliases(): array
     {
+        $layerColumns = VariantSetup::importColumns();
+
         return [
             'name' => ['name', 'servicename', 'servicenameenglish', 'service name', 'service name english'],
             'name_arabic' => ['name_arabic', 'namearabic', 'arabicname', 'servicenamearabic', 'service name arabic', 'arabic name', 'name arabic'],
@@ -71,6 +85,8 @@ class Import extends Component
             'home_service' => ['home_service', 'homeservice', 'home service'],
             'time' => ['time'],
             'status' => ['status', 'active', 'inactive'],
+            'design' => array_values(array_unique(['design', 'variant', 'variant_value', ...$layerColumns['design']])),
+            'size' => array_values(array_unique(['size', ...$layerColumns['size']])),
         ];
     }
 

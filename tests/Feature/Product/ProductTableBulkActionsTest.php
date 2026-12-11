@@ -98,3 +98,36 @@ it('forbids a bulk favorite update without edit permission', function (): void {
         ->call('updateFavorite', true)
         ->assertForbidden();
 });
+
+it('bulk deletes a whole family by removing the variants before the head', function (): void {
+    $head = $this->world->product;
+    $head->update(['size' => '41']);
+    $variants = collect(['42', '43'])->map(fn (string $size) => Product::factory()->variantOf($head, $size)->create());
+
+    Livewire::test(Table::class)
+        ->set('selected', [$head->id, ...$variants->pluck('id')->all()])
+        ->call('delete')
+        ->assertSet('selected', [])
+        ->assertDispatched('success')
+        ->assertNotDispatched('warning');
+
+    expect(Product::find($head->id))->toBeNull()
+        ->and(Product::whereIn('id', $variants->pluck('id'))->count())->toBe(0);
+});
+
+it('skips a head whose variants were not selected and still deletes the rest', function (): void {
+    $head = $this->world->product;
+    $head->update(['size' => '41']);
+    $keptVariant = Product::factory()->variantOf($head, '42')->create();
+    $deletedVariant = Product::factory()->variantOf($head, '43')->create();
+
+    Livewire::test(Table::class)
+        ->set('selected', [$head->id, $deletedVariant->id])
+        ->call('delete')
+        ->assertDispatched('success')
+        ->assertDispatched('warning');
+
+    expect(Product::find($deletedVariant->id))->toBeNull()
+        ->and(Product::find($head->id))->not->toBeNull()
+        ->and(Product::find($keptVariant->id))->not->toBeNull();
+});

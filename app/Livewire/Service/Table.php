@@ -7,6 +7,10 @@ use App\Exports\ServiceExport;
 use App\Jobs\Export\ExportServiceJob;
 use App\Livewire\Concerns\HasColumnPreferences;
 use App\Models\Product;
+use App\Support\ProductColours;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection as EloquentCollection;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Livewire\Component;
@@ -38,6 +42,12 @@ class Table extends Component
 
     public $sortDirection = 'desc';
 
+    /** One row per family (head + its variants) instead of one per variant. */
+    public bool $groupVariants = true;
+
+    /** @var array<int, int> family heads whose variants are expanded */
+    public array $openFamilies = [];
+
     protected $paginationTheme = 'bootstrap';
 
     protected $listeners = [
@@ -58,6 +68,7 @@ class Table extends Component
             'sub_category' => true,
             'code' => true,
             'name' => true,
+            'variants' => true,
             'name_arabic' => true,
             'priority' => true,
             'mrp' => true,
@@ -79,6 +90,7 @@ class Table extends Component
             'sub_category' => 'Sub Category',
             'code' => 'Code',
             'name' => 'Name',
+            'variants' => 'Variants',
             'name_arabic' => 'Arabic Name',
             'priority' => 'Priority',
             'mrp' => 'Price',
@@ -157,7 +169,7 @@ class Table extends Component
 
     public function updated($key, $value)
     {
-        if (! in_array($key, ['SelectAll']) && ! preg_match('/^selected\..*/', $key) && ! preg_match('/^columns\..*/', $key)) {
+        if (! in_array($key, ['selectAll', 'openFamilies']) && ! preg_match('/^(selected|columns|openFamilies)\..*/', $key)) {
             $this->resetPage();
         }
     }
@@ -192,6 +204,13 @@ class Table extends Component
         }
     }
 
+    public function toggleFamily(int $id): void
+    {
+        $this->openFamilies = in_array($id, $this->openFamilies, true)
+            ? array_values(array_diff($this->openFamilies, [$id]))
+            : [...$this->openFamilies, $id];
+    }
+
     public function sortBy($field)
     {
         if ($this->sortField === $field) {
@@ -204,19 +223,22 @@ class Table extends Component
 
     public function render()
     {
+        $search = trim((string) $this->search);
         $data = Product::with(['department:id,name', 'mainCategory:id,name', 'subCategory:id,name'])
+            ->withCount('variants')
+            ->when($this->groupVariants, fn (Builder $query) => $query->familyHeads())
             ->orderBy($this->sortField, $this->sortDirection)
-            ->when($this->search ?? '', function ($query, $value) {
-                return $query->where(function ($q) use ($value): void {
-                    $value = trim($value);
-                    $q->where('name', 'like', "%{$value}%")
-                        ->orWhere('name_arabic', 'like', "%{$value}%")
-                        ->orWhere('code', 'like', "%{$value}%")
-                        ->orWhere('cost', 'like', "%{$value}%")
-                        ->orWhere('barcode', 'like', "%{$value}%")
-                        ->orWhere('mrp', 'like', "%{$value}%");
-                });
-            })
+            ->when($search !== '', fn (Builder $query) => $this->whereFamilyMatches($query, function (Builder $member) use ($search): void {
+                $member->where('name', 'like', "%{$search}%")
+                    ->orWhere('name_arabic', 'like', "%{$search}%")
+                    ->orWhere('code', 'like', "%{$search}%")
+                    ->orWhere('cost', 'like', "%{$search}%")
+                    ->orWhere('barcode', 'like', "%{$search}%")
+                    ->orWhere('mrp', 'like', "%{$search}%")
+                    ->orWhere('size', 'like', "%{$search}%")
+                    ->orWhere('color', 'like', "%{$search}%")
+                    ->orWhere('variant_value', 'like', "%{$search}%");
+            }))
             ->when($this->department_id ?? '', function ($query, $value) {
                 return $query->where('department_id', $value);
             })
@@ -233,9 +255,88 @@ class Table extends Component
             ->latest()
             ->paginate($this->limit);
 
+        $this->loadOpenFamilies($data->getCollection());
+        $rowVariants = $this->rowVariants($data->getCollection());
+
         return view('livewire.service.table', [
             'data' => $data,
+            'rowVariants' => $rowVariants,
+            'hasVariantData' => collect($rowVariants)->contains(fn (array $row) => $row['designs'] || $row['sizes'] || $row['colours']),
+            'colourPalette' => ProductColours::palette(),
             'columnLabels' => $this->columnLabels(),
         ]);
+    }
+
+    /**
+     * Grouped: keep heads whose family has a member matching the search. Flat: match the row itself.
+     */
+    private function whereFamilyMatches(Builder $query, callable $constraint): Builder
+    {
+        if (! $this->groupVariants) {
+            return $query->where($constraint);
+        }
+
+        return $query->whereIn('products.id', Product::query()->service()->where($constraint)->selectRaw('COALESCE(parent_id, id)'));
+    }
+
+    /**
+     * Design / size / colour values per listed row. Grouped, a family's values cover
+     * its head and every variant (head first, then by variant id); flat, the row's own.
+     *
+     * @param  Collection<int, Product>  $rows
+     * @return array<int, array{designs: array<int, string>, sizes: array<int, string>, colours: array<int, string>}>
+     */
+    private function rowVariants(Collection $rows): array
+    {
+        $familyIds = $this->groupVariants ? $rows->filter(fn (Product $row) => $row->variants_count > 0)->pluck('id')->all() : [];
+        $members = $familyIds
+            ? Product::query()->whereIn('parent_id', $familyIds)->orderBy('id')->get(['id', 'parent_id', 'size', 'color', 'variant_value'])->groupBy('parent_id')
+            : collect();
+
+        $values = [];
+        foreach ($rows as $row) {
+            $family = collect([$row])->merge($members->get($row->id, []));
+            $distinct = fn (string $column, bool $caseInsensitive): array => $family
+                ->map(fn (Product $member) => trim((string) $member->{$column}))
+                ->filter(fn (string $value) => $value !== '')
+                ->unique(fn (string $value) => $caseInsensitive ? mb_strtolower($value) : $value)
+                ->values()
+                ->all();
+            $values[$row->id] = [
+                'designs' => $distinct('variant_value', true),
+                'sizes' => $distinct('size', false),
+                'colours' => $distinct('color', true),
+            ];
+        }
+
+        return $values;
+    }
+
+    /**
+     * Variant rows only for the families the user has expanded on this page.
+     *
+     * @param  Collection<int, Product>  $rows
+     */
+    private function loadOpenFamilies(Collection $rows): void
+    {
+        if (! $this->groupVariants) {
+            return;
+        }
+        $openIds = $rows->filter(fn (Product $row) => $row->variants_count > 0 && in_array($row->id, array_map('intval', $this->openFamilies), true))->pluck('id')->all();
+        if (! $openIds) {
+            return;
+        }
+
+        $variants = Product::query()
+            ->whereIn('parent_id', $openIds)
+            ->orderBy('id')
+            ->get(['id', 'parent_id', 'name', 'code', 'size', 'color', 'variant_value', 'mrp', 'time'])
+            ->groupBy('parent_id');
+
+        foreach ($rows as $row) {
+            if (in_array($row->id, $openIds, true)) {
+                $row->setRelation('variants', $variants->get($row->id, new EloquentCollection())->values());
+            }
+        }
     }
 }

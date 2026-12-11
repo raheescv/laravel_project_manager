@@ -1310,6 +1310,40 @@
     .sax-svc .si { width: 30px; height: 30px; font-size: 12px; }
 }
 
+/* service size picker: the POS VariantPickerModal, its --pos-* tokens mapped onto .sax --- */
+.sax .posx-modal-backdrop {
+    --pos-pri: var(--acc);
+    --pos-on-pri: #fff;
+    --pos-ink: var(--text);
+    --pos-ink-2: var(--text-2);
+    --pos-muted: var(--text-3);
+    --pos-panel: var(--surface);
+    --pos-panel-2: var(--surface-2);
+    --pos-line: var(--border);
+    --pos-line-strong: var(--border-2);
+    --pos-ok: var(--cf);
+    --pos-danger: #c2483f;
+    --pos-fs-label: 11px;
+    position: fixed;
+    inset: 0;
+    z-index: 1050;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 12px;
+    background: rgba(20, 14, 8, .45);
+    backdrop-filter: blur(3px);
+    animation: sax-fade .18s ease;
+}
+.sax .posx-modal {
+    width: 100%;
+    background: var(--surface);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    box-shadow: var(--shadow);
+}
+
 @media (prefers-reduced-motion: reduce) {
     .sax *, .sax *::before, .sax *::after { animation: none !important; transition: none !important; }
 }

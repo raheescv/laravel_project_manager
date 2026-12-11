@@ -48,6 +48,16 @@
                             </select>
                         </div>
                         <div class="col-auto">
+                            <div class="svc-seg" role="group" aria-label="Variant grouping">
+                                <button type="button" class="{{ $groupVariants ? 'on' : '' }}" wire:click="$set('groupVariants', true)" title="One row per service family">
+                                    <i class="fa fa-th-large me-1"></i><span class="d-none d-sm-inline">Grouped</span>
+                                </button>
+                                <button type="button" class="{{ $groupVariants ? '' : 'on' }}" wire:click="$set('groupVariants', false)" title="Every variant on its own row">
+                                    <i class="fa fa-list me-1"></i><span class="d-none d-sm-inline">Every variant</span>
+                                </button>
+                            </div>
+                        </div>
+                        <div class="col-auto">
                             <div class="dropdown">
                                 <button class="btn btn-sm btn-outline-secondary d-flex align-items-center shadow-sm" type="button" data-bs-toggle="dropdown" aria-expanded="false" title="Visible columns">
                                     <i class="fa fa-columns"></i><span class="d-none d-sm-inline ms-1">Columns</span>
@@ -145,6 +155,9 @@
                             @if ($columns['name'] ?? true)
                                 <th class="fw-semibold"> <x-sortable-header :direction="$sortDirection" :sortField="$sortField" field="name" label="Name" /> </th>
                             @endif
+                            @if ($hasVariantData && ($columns['variants'] ?? true))
+                                <th class="fw-semibold">Variants</th>
+                            @endif
                             @if ($columns['name_arabic'] ?? true)
                                 <th class="fw-semibold"> <x-sortable-header :direction="$sortDirection" :sortField="$sortField" field="name_arabic" label="Arabic Name" /> </th>
                             @endif
@@ -160,8 +173,15 @@
                         </tr>
                     </thead>
                     <tbody>
+                        @php
+                            $columnCount = 1 + collect(array_keys($columnLabels))->filter(fn ($column) => ($columns[$column] ?? true) && ($column !== 'variants' || $hasVariantData))->count();
+                        @endphp
                         @foreach ($data as $item)
-                            <tr>
+                            @php
+                                $hasFamily = $groupVariants && ($item->variants_count ?? 0) > 0;
+                                $isOpen = $hasFamily && in_array($item->id, $openFamilies, true);
+                            @endphp
+                            <tr wire:key="service-{{ $item->id }}">
                                 <td>
                                     <div class="form-check ms-1">
                                         <input type="checkbox" value="{{ $item->id }}" wire:model.live="selected" class="form-check-input shadow-sm" id="checkbox{{ $item->id }}" />
@@ -195,8 +215,39 @@
                                 @if ($columns['name'] ?? true)
                                     <td>
                                         <a href="{{ route('service::edit', $item->id) }}" class="text-decoration-none fw-medium text-primary">
-                                            <i class="fa fa-wrench me-1"></i>{{ $item->displayName() }}
+                                            <i class="fa fa-wrench me-1"></i>{{ $groupVariants ? $item->name : $item->displayName() }}
                                         </a>
+                                        @if ($hasFamily)
+                                            <div class="mt-1">
+                                                <button type="button" class="svc-fam-toggle" wire:click="toggleFamily({{ $item->id }})" aria-expanded="{{ $isOpen ? 'true' : 'false' }}" title="Show / hide the variants">
+                                                    <i class="fa {{ $isOpen ? 'fa-chevron-down' : 'fa-chevron-right' }} me-1"></i>{{ $item->variants_count + 1 }} variants
+                                                </button>
+                                            </div>
+                                        @endif
+                                    </td>
+                                @endif
+                                @if ($hasVariantData && ($columns['variants'] ?? true))
+                                    <td class="svc-variants">
+                                        @php
+                                            $variantValues = $rowVariants[$item->id];
+                                        @endphp
+                                        @if ($variantValues['designs'] || $variantValues['sizes'] || $variantValues['colours'])
+                                            <div class="d-flex flex-wrap align-items-center gap-1">
+                                                @foreach ($variantValues['designs'] as $design)
+                                                    <span class="svc-chip" title="Design">{{ $design }}</span>
+                                                @endforeach
+                                                @foreach ($variantValues['sizes'] as $size)
+                                                    <span class="svc-chip" title="Size">{{ $size }}</span>
+                                                @endforeach
+                                                @foreach ($variantValues['colours'] as $colour)
+                                                    <span class="svc-chip" title="Colour">
+                                                        <span class="svc-sw" style="background: {{ \App\Support\ProductColours::hexFor($colour, $colourPalette) }}"></span>{{ \App\Support\ProductColours::displayName($colour) }}
+                                                    </span>
+                                                @endforeach
+                                            </div>
+                                        @else
+                                            <span class="text-muted">-</span>
+                                        @endif
                                     </td>
                                 @endif
                                 @if ($columns['name_arabic'] ?? true)
@@ -214,6 +265,39 @@
                                     </td>
                                 @endif
                             </tr>
+                            @if ($isOpen)
+                                <tr class="svc-fam-row" wire:key="service-family-{{ $item->id }}">
+                                    <td colspan="{{ $columnCount }}">
+                                        <div class="svc-fam-inner">
+                                            <table class="table table-sm mb-0">
+                                                <thead>
+                                                    <tr>
+                                                        <th>Variant</th>
+                                                        <th>Code</th>
+                                                        <th class="text-end">Duration</th>
+                                                        <th class="text-end">Price</th>
+                                                    </tr>
+                                                </thead>
+                                                <tbody>
+                                                    @foreach (collect([$item])->merge($item->variants) as $member)
+                                                        <tr wire:key="service-family-{{ $item->id }}-{{ $member->id }}">
+                                                            <td>
+                                                                <a href="{{ route('service::edit', $member->id) }}" class="fw-semibold text-decoration-none">{{ $member->variantName() ?: $member->name }}</a>
+                                                                @if ($member->id === $item->id)
+                                                                    <span class="badge bg-primary-subtle text-primary-emphasis ms-1">Original</span>
+                                                                @endif
+                                                            </td>
+                                                            <td>{{ $member->code ?: '—' }}</td>
+                                                            <td class="text-end">{{ $member->time }} min</td>
+                                                            <td class="text-end fw-semibold">{{ currency($member->mrp) }}</td>
+                                                        </tr>
+                                                    @endforeach
+                                                </tbody>
+                                            </table>
+                                        </div>
+                                    </td>
+                                </tr>
+                            @endif
                         @endforeach
                     </tbody>
                 </table>
@@ -289,6 +373,18 @@
 
         @push('styles')
             <style>
+                .svc-seg { display: inline-flex; padding: 3px; border-radius: 10px; background: var(--bs-tertiary-bg); border: 1px solid var(--bs-border-color); }
+                .svc-seg button { border: 0; background: transparent; padding: 3px 10px; border-radius: 7px; font-size: .76rem; font-weight: 500; color: var(--bs-secondary-color); white-space: nowrap; }
+                .svc-seg button.on { background: var(--bs-body-bg); color: var(--bs-body-color); box-shadow: 0 1px 2px rgba(0, 0, 0, .12); }
+                .svc-chip { display: inline-flex; align-items: center; gap: 4px; padding: 1px 8px; border-radius: 99px; font-size: .72rem; font-weight: 600; background: var(--bs-tertiary-bg); border: 1px solid var(--bs-border-color); color: var(--bs-body-color); white-space: nowrap; }
+                .svc-sw { display: inline-block; width: 10px; height: 10px; border-radius: 50%; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .18); }
+                [data-bs-theme="dark"] .svc-sw { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .35); }
+                .svc-fam-toggle { border: 0; font-size: .68rem; font-weight: 600; padding: 2px 8px; border-radius: 99px; background: var(--bs-primary); color: #fff; }
+                .svc-fam-row > td { background: var(--bs-tertiary-bg) !important; padding: 0; }
+                .svc-fam-inner { border-inline-start: 3px solid var(--bs-primary); margin-inline-start: 12px; padding: 6px 12px 8px; }
+                .svc-fam-inner th, .svc-fam-inner td { background: transparent !important; font-size: .78rem; }
+                .svc-fam-inner th { font-size: .62rem; letter-spacing: .06em; text-transform: uppercase; color: var(--bs-secondary-color); font-weight: 600; }
+
                 .service-bulk-bar {
                     position: fixed;
                     bottom: 1.5rem;

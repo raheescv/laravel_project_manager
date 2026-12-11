@@ -10,6 +10,7 @@ use App\Events\FileImportProgress;
 use App\Models\Inventory;
 use App\Models\Product;
 use App\Models\ProductPrice;
+use App\Support\VariantSetup;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Log;
 use Maatwebsite\Excel\Concerns\ToCollection;
@@ -22,6 +23,9 @@ class ServiceImport implements ToCollection, WithBatchInserts, WithChunkReading,
     private $processedRows = 0;
 
     private $errors = [];
+
+    /** @var array<int, Product> family heads loaded in full, for the rows that become their variants */
+    private array $heads = [];
 
     public function __construct(private $userId, private $totalRows, private $branchId = null, private array $mappings = [], private string $duplicateStrategy = 'skip') {}
 
@@ -45,6 +49,13 @@ class ServiceImport implements ToCollection, WithBatchInserts, WithChunkReading,
                 if (! $name) {
                     continue;
                 }
+                if (array_key_exists('design', $productRow)) {
+                    $productRow['variant_value'] = trim((string) $productRow['design']) ?: null;
+                    unset($productRow['design']);
+                }
+                if (array_key_exists('size', $productRow)) {
+                    $productRow['size'] = trim((string) $productRow['size']) ?: null;
+                }
 
                 $data = Product::constructData($productRow, $this->userId);
                 $data['name'] = trim($data['name']);
@@ -57,9 +68,18 @@ class ServiceImport implements ToCollection, WithBatchInserts, WithChunkReading,
 
                 $productName = $data['name'];
 
-                // Filter by tenant and type when checking for existing services:
-                // a product may legitimately share a name with a service.
-                $exists = Product::where('type', 'service')->where('name', $productName)->first();
+                // Filter by type when checking for existing services: a product may
+                // legitimately share a name with a service. A variant family shares
+                // one name, so the row's design + size picks the member.
+                $candidates = Product::where('type', 'service')->where('name', $productName)->orderByRaw('parent_id IS NOT NULL')->orderBy('id')->get();
+                $exists = $this->findExisting($candidates, $data);
+                if ($exists && $this->hasVariantFields($data) && ! $this->hasVariantFields($exists->toArray())) {
+                    $this->nameLayersFromSetup($exists)->update([
+                        'variant_value' => $data['variant_value'] ?? null,
+                        'size' => $data['size'] ?? null,
+                        'updated_by' => $this->userId,
+                    ]);
+                }
 
                 $model = $exists;
                 if ($exists) {
@@ -70,6 +90,9 @@ class ServiceImport implements ToCollection, WithBatchInserts, WithChunkReading,
                         }
                         $model = $exists->refresh();
                     }
+                } elseif ($head = $this->familyHeadFor($candidates, $data)) {
+                    $model = Product::create(array_merge($data, $head->only(Product::VARIANT_SHARED_FIELDS), ['parent_id' => $head->id]));
+                    Inventory::selfCreateByProduct($model, $this->userId, $quantity = 0, $this->branchId);
                 } else {
                     $trashedExists = Product::withTrashed()->where('type', 'service')->firstWhere('name', $data['name']);
                     if ($trashedExists) {
@@ -104,6 +127,84 @@ class ServiceImport implements ToCollection, WithBatchInserts, WithChunkReading,
         $this->processedRows += count($rows);
         $progress = ($this->processedRows / $this->totalRows) * 100;
         event(new FileImportProgress($this->userId, 'Product', $progress));
+    }
+
+    /**
+     * The service a row points at: with no design / size, the family's head; else the
+     * member with the same design + size, or a plain service (no design, no size) that
+     * takes the row's. Null means the row is new.
+     *
+     * @param  \Illuminate\Database\Eloquent\Collection<int, Product>  $candidates  head first
+     * @param  array<string, mixed>  $data
+     */
+    private function findExisting($candidates, array $data): ?Product
+    {
+        if ($candidates->isEmpty()) {
+            return null;
+        }
+        if (! $this->hasVariantFields($data)) {
+            return $candidates->first();
+        }
+        $match = $candidates->first(fn (Product $candidate) => $this->variantKey($candidate->toArray()) === $this->variantKey($data));
+        if ($match) {
+            return $match;
+        }
+        $only = $candidates->count() === 1 ? $candidates->first() : null;
+
+        return $only && ! $this->hasVariantFields($only->toArray()) ? $only : null;
+    }
+
+    /**
+     * The family a new row with a design or size joins: the head of the services that already carry its name.
+     *
+     * @param  \Illuminate\Database\Eloquent\Collection<int, Product>  $candidates
+     * @param  array<string, mixed>  $data
+     */
+    private function familyHeadFor($candidates, array $data): ?Product
+    {
+        if ($candidates->isEmpty() || ! $this->hasVariantFields($data)) {
+            return null;
+        }
+        $headId = (int) ($candidates->first()->parent_id ?: $candidates->first()->id);
+        if (! isset($this->heads[$headId])) {
+            $head = Product::where('type', 'service')->find($headId);
+            if (! $head) {
+                return null;
+            }
+            $this->heads[$headId] = $this->nameLayersFromSetup($head);
+        }
+
+        return $this->heads[$headId];
+    }
+
+    /** A head starting its family here takes the layer names of its category's variant setup (else the one for all products), unless it has its own. */
+    private function nameLayersFromSetup(Product $head): Product
+    {
+        if ($head->variant_option !== null || $head->variant_size_option !== null || Product::where('parent_id', $head->id)->exists()) {
+            return $head;
+        }
+        $setup = VariantSetup::forProduct($head);
+        $names = array_filter([
+            'variant_option' => $setup['option'] === Product::DEFAULT_VARIANT_OPTION ? null : $setup['option'],
+            'variant_size_option' => $setup['size_option'] === Product::DEFAULT_SIZE_OPTION ? null : $setup['size_option'],
+        ]);
+        if ($names) {
+            $head->update($names + ['updated_by' => $this->userId]);
+        }
+
+        return $head;
+    }
+
+    /** @param  array<string, mixed>  $data */
+    private function hasVariantFields(array $data): bool
+    {
+        return trim((string) ($data['variant_value'] ?? '')) !== '' || trim((string) ($data['size'] ?? '')) !== '';
+    }
+
+    /** @param  array<string, mixed>  $data */
+    private function variantKey(array $data): string
+    {
+        return Product::normaliseVariantValue($data['variant_value'] ?? null).'|'.Product::normaliseVariantValue($data['size'] ?? null);
     }
 
     private function handleError($value, \Throwable $th): void

@@ -103,6 +103,27 @@ it('hides prices from the service list for an employee', function (): void {
         ->and(collect($services)->pluck('price')->unique()->all())->toBe([null]);
 });
 
+it('sends a service family\'s sizes with their family so the calendar can group them', function (): void {
+    $wash = SalonCalendar::service($this->world, 'Hair Wash', 30, 0);
+    $short = SalonCalendar::service($this->world, 'Hair Wash', 20, 40);
+    $short->update(['parent_id' => $wash->id, 'size' => 'S']);
+    $long = SalonCalendar::service($this->world, 'Hair Wash', 40, 60);
+    $long->update(['parent_id' => $wash->id, 'size' => 'XL']);
+
+    $services = collect(calendarAs($this->admin)
+        ->getJson($this->world->url('/appointment/calendar/services'))
+        ->assertSuccessful()
+        ->json('data'));
+
+    $family = $services->where('family_id', $wash->id);
+
+    expect($services->pluck('id'))->not->toContain($wash->id)
+        ->and($family->pluck('size')->sort()->values()->all())->toBe(['S', 'XL'])
+        ->and($family->pluck('family_name')->unique()->all())->toBe(['Hair Wash'])
+        ->and($family->firstWhere('size', 'XL')['size_name'])->toBe('Size')
+        ->and($services->firstWhere('id', $this->cut->id)['family_id'])->toBe($this->cut->id);
+});
+
 it('books a slot and ends it after the services', function (): void {
     $response = calendarAs($this->admin)
         ->postJson($this->world->url('/appointment/calendar'), [

@@ -111,6 +111,9 @@ class Variants extends Component
     /** @var array<int, string> the setup's sizes, offered as chips when the original is asked for its own */
     public array $setupSizes = [];
 
+    /** @var array{design?: string, size?: string} the original's design / size taken from the setup, stored on the first save */
+    public array $pendingBase = [];
+
     /** @var array{cost: string, mrp: string, opening_stock: string} */
     public array $bulk = ['cost' => '', 'mrp' => '', 'opening_stock' => ''];
 
@@ -121,6 +124,7 @@ class Variants extends Component
     {
         $this->product_id = $product_id;
         $this->load();
+        $this->prefillFromSetup();
         // A family that already has variants opens on its grid, and so does a new one the
         // variant setup has filled in; any other new one starts by naming its layers.
         $this->step = count($this->existing) > 1 || $this->setupHasValues() ? 2 : 1;
@@ -128,6 +132,7 @@ class Variants extends Component
 
     public function load(): void
     {
+        $this->pendingBase = [];
         $product = Product::find($this->product_id);
         if (! $product) {
             return;
@@ -235,6 +240,47 @@ class Variants extends Component
         }
         $this->coloursOn = $this->coloursOn || $setup['colours'];
         $this->registerAll();
+    }
+
+    /**
+     * A product with no variants whose setup lists values opens ready to create: the
+     * original takes the setup's first design / size (stored on the first save) and
+     * every other value is ticked on the grid.
+     */
+    private function prefillFromSetup(): void
+    {
+        if ($this->isVariant || ! $this->setupHasValues() || $this->existing || $this->head['size'] !== '' || $this->head['design'] !== '') {
+            return;
+        }
+        $layers = $this->baseLayers();
+        $design = in_array('design', $layers, true) ? (string) ($this->setupDesigns[0] ?? '') : '';
+        $size = in_array('size', $layers, true) ? (string) ($this->setupSizes[0] ?? '') : '';
+        $head = Product::find($this->head['id'], ['id', 'barcode_number', 'cost', 'mrp']);
+        if (! $head || ($design === '' && $size === '')) {
+            return;
+        }
+
+        $this->pendingBase = ['design' => $design, 'size' => $size];
+        $this->head['design'] = $design;
+        $this->head['size'] = $size;
+        $this->twoLayers = $this->twoLayers || ($this->designs !== [''] && $this->sizes !== ['']);
+        $this->registerAll();
+
+        $key = $this->cellKey($size, '', $design);
+        $values = [
+            'barcode_number' => (string) $head->barcode_number,
+            'cost' => $this->money($head->cost),
+            'mrp' => $this->money($head->mrp),
+        ];
+        $this->cells[$key] = ['design' => $design, 'size' => $size, 'colour' => ''];
+        $this->existing[$key] = ['id' => $head->id] + $values;
+        $this->edits[$key] = $values;
+
+        foreach ($this->boardKeys() as $cellKey) {
+            if (! isset($this->existing[$cellKey]) && ! isset($this->picked[$cellKey])) {
+                $this->toggle($cellKey);
+            }
+        }
     }
 
     private function setupHasValues(): bool
@@ -727,6 +773,7 @@ class Variants extends Component
     public function cancel(): void
     {
         $this->load();
+        $this->prefillFromSetup();
     }
 
     /**
@@ -758,6 +805,9 @@ class Variants extends Component
 
         try {
             DB::transaction(function () use ($changed, $rows): void {
+                if ($this->pendingBase) {
+                    $this->storePendingBase();
+                }
                 foreach ($changed as $key) {
                     $this->updateMadeVariant($key);
                 }
@@ -785,6 +835,19 @@ class Variants extends Component
         ]);
         $this->load();
         $this->dispatch('success', ['message' => ucfirst(implode(' and ', $parts)).'.']);
+    }
+
+    /** The original's design / size the setup gave it, stored with the first variants. */
+    private function storePendingBase(): void
+    {
+        $this->authorizeEdit();
+        $design = $this->clean((string) ($this->pendingBase['design'] ?? ''));
+        $size = $this->clean((string) ($this->pendingBase['size'] ?? ''));
+        Product::whereKey($this->head['id'])->first()?->update([
+            'variant_value' => $design === '' ? null : $design,
+            'size' => $size === '' ? null : $size,
+            'updated_by' => Auth::id(),
+        ] + $this->layerNames());
     }
 
     /** Push one made variant's edited barcode / cost / MRP through the normal product update. */

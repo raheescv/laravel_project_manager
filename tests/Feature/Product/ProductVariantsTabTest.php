@@ -528,55 +528,79 @@ it('gives a service its own variants: price only, no cost, barcode or stock', fu
         ->and((float) $this->shoe->fresh()->cost)->toBe(55.0);
 
     Livewire::test(\App\Livewire\Service\Table::class)
+        ->assertSee('2 variants')
+        ->assertSee('Gold')
+        ->set('groupVariants', false)
         ->assertSee('Face Mask - Floral')
         ->assertSee('Face Mask - Gold');
 });
 
-it('starts a new family from the variant setup in settings', function (): void {
+it('opens a new family filled in from the variant setup and stores the original on save', function (): void {
     VariantSetup::save(['option' => 'Flavour', 'designs' => [], 'size_option' => 'Size', 'sizes' => ['S', 'M', 'L'], 'colours' => false]);
     $this->shoe->update(['name' => 'Mini Cupcakes', 'size' => null, 'color' => null]);
 
     $tab = Livewire::test(Variants::class, ['product_id' => $this->shoe->id])
-        ->assertSee('Which size is Mini Cupcakes?')
-        ->assertDontSee('Which flavour and size')
-        ->call('pickBase', 'size', 'M')
-        ->assertDispatched('success')
+        ->assertDontSee('Which size is Mini Cupcakes?')
+        ->assertSee('Filled in from the variant setup')
         ->assertSet('step', 2)
-        ->assertSet('sizes', ['M', 'S', 'L'])
+        ->assertSet('sizes', ['S', 'M', 'L'])
+        ->assertSet('pendingBase', ['design' => '', 'size' => 'S'])
         ->assertSet('option', 'Flavour');
 
-    $tab->call('toggle', $tab->instance()->cellKey('S', ''))
-        ->call('save')
-        ->assertDispatched('success');
+    expect(array_values(array_map(fn (string $key) => $tab->instance()->cells[$key]['size'], $tab->instance()->orderedPickedKeys())))->toBe(['M', 'L'])
+        ->and($this->shoe->fresh()->size)->toBeNull();
 
-    expect($this->shoe->fresh()->size)->toBe('M')
+    $tab->call('toggle', $tab->instance()->cellKey('L', ''))
+        ->call('save')
+        ->assertDispatched('success')
+        ->assertSet('pendingBase', []);
+
+    expect($this->shoe->fresh()->size)->toBe('S')
         ->and($this->shoe->fresh()->variant_option)->toBe('Flavour')
-        ->and(Product::where('parent_id', $this->shoe->id)->sole()->only(['size', 'variant_option']))->toBe(['size' => 'S', 'variant_option' => 'Flavour']);
+        ->and(Product::where('parent_id', $this->shoe->id)->sole()->only(['size', 'variant_option']))->toBe(['size' => 'M', 'variant_option' => 'Flavour']);
 });
 
-it('asks for both layers of a two-layer setup and leaves families with variants alone', function (): void {
+it('fills in both layers of a two-layer setup and leaves families with variants alone', function (): void {
     VariantSetup::save(['option' => 'Design', 'designs' => ['Floral', 'Plain'], 'size_option' => 'Size', 'sizes' => ['S', 'M'], 'colours' => true]);
     $this->shoe->update(['name' => 'Summer Dress', 'size' => null, 'color' => null]);
 
-    Livewire::test(Variants::class, ['product_id' => $this->shoe->id])
-        ->assertSee('Which design and size is Summer Dress?')
-        ->call('pickBase', 'design', 'Floral')
-        ->assertSet('baseDesign', 'Floral')
-        ->assertNotDispatched('success')
-        ->call('pickBase', 'size', 'S')
-        ->assertDispatched('success')
+    $tab = Livewire::test(Variants::class, ['product_id' => $this->shoe->id])
+        ->assertDontSee('Which design and size is Summer Dress?')
+        ->assertSet('pendingBase', ['design' => 'Floral', 'size' => 'S'])
         ->assertSet('designs', ['Floral', 'Plain'])
         ->assertSet('sizes', ['S', 'M'])
         ->assertSet('coloursOn', true)
         ->assertSet('twoLayers', true);
+
+    expect(count($tab->instance()->orderedPickedKeys()))->toBe(3);
+
+    $tab->call('save')->assertDispatched('success');
+
+    expect($this->shoe->fresh()->only(['variant_value', 'size']))->toBe(['variant_value' => 'Floral', 'size' => 'S'])
+        ->and(Product::where('parent_id', $this->shoe->id)->count())->toBe(3);
 
     $other = Product::factory()->create(array_merge($this->shoe->fresh()->only(Product::VARIANT_SHARED_FIELDS), ['name' => 'Old Shoe', 'size' => '41', 'variant_value' => null, 'color' => null]));
     Product::factory()->variantOf($other, '42')->create();
 
     Livewire::test(Variants::class, ['product_id' => $other->id])
         ->assertSet('fromSetup', false)
+        ->assertSet('pendingBase', [])
+        ->assertSet('picked', [])
         ->assertSet('sizes', ['41', '42'])
         ->assertSet('designs', ['']);
+});
+
+it('does not store the original when nothing is created', function (): void {
+    VariantSetup::save(['sizes' => ['S', 'M']]);
+    $this->shoe->update(['name' => 'Tote Bag', 'size' => null, 'color' => null]);
+
+    $tab = Livewire::test(Variants::class, ['product_id' => $this->shoe->id]);
+    $tab->call('toggle', $tab->instance()->cellKey('M', ''))
+        ->call('save')
+        ->assertNotDispatched('success');
+
+    expect($this->shoe->fresh()->size)->toBeNull()
+        ->and(Product::where('parent_id', $this->shoe->id)->count())->toBe(0);
 });
 
 it('starts a family from its category setup before the one for all products', function (): void {
@@ -586,11 +610,31 @@ it('starts a family from its category setup before the one for all products', fu
     $this->shoe->update(['name' => 'Full Hair Color', 'size' => null, 'color' => null, 'main_category_id' => $coloring->id]);
 
     Livewire::test(Variants::class, ['product_id' => $this->shoe->id])
-        ->assertSee('Which hair length is Full Hair Color?')
         ->assertSee('Extra Long')
-        ->call('pickBase', 'size', 'Short')
         ->assertSet('sizes', ['Short', 'Medium', 'Long', 'Extra Long'])
-        ->assertSet('sizeOption', 'Hair Length');
+        ->assertSet('pendingBase', ['design' => '', 'size' => 'Short'])
+        ->assertSet('sizeOption', 'Hair Length')
+        ->call('save')
+        ->assertDispatched('success');
 
-    expect($this->shoe->fresh()->variant_size_option)->toBe('Hair Length');
+    expect($this->shoe->fresh()->only(['size', 'variant_size_option']))->toBe(['size' => 'Short', 'variant_size_option' => 'Hair Length'])
+        ->and(Product::where('parent_id', $this->shoe->id)->orderBy('id')->pluck('size')->all())->toBe(['Medium', 'Long', 'Extra Long']);
+});
+
+it('fills in a service from its category setup', function (): void {
+    foreach (['service.edit', 'service.create'] as $permission) {
+        $this->world->user->givePermissionTo(Permission::firstOrCreate(['name' => $permission, 'guard_name' => 'web']));
+    }
+    $styling = \App\Models\Category::create(['name' => 'Hair Styling']);
+    VariantSetup::saveForCategory($styling->id, ['sizes' => ['s', 'm', 'l', 'xl']]);
+    $this->shoe->update(['name' => 'Braids Style', 'type' => 'service', 'size' => null, 'color' => null, 'main_category_id' => $styling->id]);
+
+    Livewire::test(Variants::class, ['product_id' => $this->shoe->id])
+        ->assertDontSee('Which size is Braids Style?')
+        ->assertSet('pendingBase', ['design' => '', 'size' => 's'])
+        ->call('save')
+        ->assertDispatched('success');
+
+    expect($this->shoe->fresh()->size)->toBe('s')
+        ->and(Product::where('parent_id', $this->shoe->id)->where('type', 'service')->orderBy('id')->pluck('size')->all())->toBe(['m', 'l', 'xl']);
 });

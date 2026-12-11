@@ -205,13 +205,7 @@ class Import extends Component
      */
     private function layerColumns(): array
     {
-        $columns = array_map(fn (array $setup) => VariantSetup::columns($setup), [VariantSetup::current(), ...array_values(VariantSetup::categories())]);
-        $design = array_values(array_unique(array_column($columns, 'design')));
-
-        return [
-            'design' => $design,
-            'size' => array_values(array_diff(array_unique(array_column($columns, 'size')), $design)),
-        ];
+        return VariantSetup::importColumns();
     }
 
     private function normalizeHeader(string $value): string

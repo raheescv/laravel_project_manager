@@ -6,6 +6,7 @@ use App\Models\Appointment;
 use App\Models\AppointmentItem;
 use App\Models\Product;
 use App\Models\User;
+use App\Support\ProductColours;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
@@ -151,28 +152,42 @@ class CalendarService
     }
 
     /**
-     * The bookable services. Family heads with variants are left out: their variants are booked instead.
+     * The bookable services. Family heads with variants are left out: their
+     * variants are booked instead, and carry their family and size / design /
+     * colour so the calendar can show one card per family with a size picker.
      *
-     * @return list<array{id: int, name: string, minutes: int, price: ?float, category: ?string}>
+     * @return list<array{id: int, name: string, minutes: int, price: ?float, category: ?string, family_id: int, family_name: string, size: ?string, design: ?string, option_name: string, size_name: string, color: ?string, color_name: ?string, color_hex: ?string}>
      */
     public function services(): array
     {
         $scoped = $this->staffScoped();
+        $palette = ProductColours::palette();
 
         return Product::query()
             ->service()
             ->active()
             ->whereDoesntHave('variants')
-            ->with('mainCategory:id,name')
+            ->with(['mainCategory:id,name', 'parent:id,name'])
             ->orderBy('name')
-            ->get(['id', 'name', 'time', 'mrp', 'main_category_id'])
-            ->map(fn (Product $service): array => [
-                'id' => $service->id,
-                'name' => $service->name,
-                'minutes' => self::minutesFor($service),
-                'price' => $scoped ? null : (float) $service->mrp,
-                'category' => $service->mainCategory?->name,
-            ])
+            ->get(['id', 'parent_id', 'name', 'time', 'mrp', 'main_category_id', 'size', 'color', 'variant_value', 'variant_option', 'variant_size_option'])
+            ->map(function (Product $service) use ($scoped, $palette): array {
+                $color = trim((string) $service->color);
+
+                return [
+                    'id' => $service->id,
+                    'name' => $service->name,
+                    'minutes' => self::minutesFor($service),
+                    'price' => $scoped ? null : (float) $service->mrp,
+                    'category' => $service->mainCategory?->name,
+                    'family_id' => $service->familyHeadId(),
+                    'family_name' => $service->parent?->name ?? $service->name,
+                    'size' => trim((string) $service->size) ?: null,
+                    ...$service->variantLayersPayload(),
+                    'color' => $color === '' ? null : $color,
+                    'color_name' => $color === '' ? null : ProductColours::displayName($color),
+                    'color_hex' => $color === '' ? null : ProductColours::hexFor($color, $palette),
+                ];
+            })
             ->values()
             ->all();
     }

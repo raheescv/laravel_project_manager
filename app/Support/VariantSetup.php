@@ -163,6 +163,24 @@ final class VariantSetup
         return ['design' => $design, 'size' => $size === $design ? 'size' : $size];
     }
 
+    /**
+     * Every spreadsheet column a setup names its layers with ("flavour", "hair_length"…):
+     * the setup for all products and every category's. A name that is a first layer
+     * anywhere is never read as a size.
+     *
+     * @return array{design: array<int, string>, size: array<int, string>}
+     */
+    public static function importColumns(): array
+    {
+        $columns = array_map(fn (array $setup) => self::columns($setup), [self::current(), ...array_values(self::categories())]);
+        $design = array_values(array_unique(array_column($columns, 'design')));
+
+        return [
+            'design' => $design,
+            'size' => array_values(array_diff(array_unique(array_column($columns, 'size')), $design)),
+        ];
+    }
+
     public static function cleanValue(mixed $value): string
     {
         return Str::limit(trim(preg_replace('/[<>"&|]/', '', (string) $value)), 100, '');

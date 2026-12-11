@@ -56,17 +56,18 @@
                         <div v-for="n in 6" :key="n" class="sax-skel tall"></div>
                     </div>
                     <div v-else class="sax-svc-grid">
-                        <button v-for="service in filteredServices" :key="service.id" type="button" class="sax-svc" :class="{ on: chosen.has(service.id) }" @click="toggleService(service)">
+                        <button v-for="card in serviceCards" :key="card.key" type="button" class="sax-svc" :class="{ on: card.chosen }" @click="tapCard(card)">
                             <span class="si"><i class="fa fa-scissors"></i></span>
-                            <b>{{ service.name }}</b>
-                            <em v-if="existingServiceIds.has(service.id)" class="had"><i class="fa fa-check"></i>Booked</em>
+                            <b>{{ card.name }}</b>
+                            <em v-if="card.booked" class="had"><i class="fa fa-check"></i>Booked</em>
                             <span class="meta">
-                                <span><i class="fa fa-clock-o"></i> {{ service.minutes }} min</span>
-                                <strong v-if="service.price !== null">{{ formatMoney(service.price) }}</strong>
+                                <span v-if="card.variants.length > 1"><i class="fa fa-th-large"></i> {{ card.variants.length }} {{ card.layer }}</span>
+                                <span v-else><i class="fa fa-clock-o"></i> {{ card.minutes }} min</span>
+                                <strong v-if="card.price !== null"><template v-if="card.priceFrom">from </template>{{ formatMoney(card.price) }}</strong>
                             </span>
-                            <span class="plus"><i class="fa" :class="chosen.has(service.id) ? 'fa-check' : 'fa-plus'"></i></span>
+                            <span class="plus"><i class="fa" :class="card.chosen && card.variants.length === 1 ? 'fa-check' : card.variants.length > 1 ? 'fa-th-large' : 'fa-plus'"></i></span>
                         </button>
-                        <div v-if="!filteredServices.length" class="sax-empty slim">
+                        <div v-if="!serviceCards.length" class="sax-empty slim">
                             <i class="fa fa-search"></i>
                             <span>{{ services.length ? 'No services match your search.' : 'No services yet. Add products of type “Service” first.' }}</span>
                         </div>
@@ -189,11 +190,15 @@
             </footer>
         </div>
     </div>
+
+    <!-- Sizes / designs of a service family: the POS picker, one tap adds -->
+    <VariantPickerModal :show="!!pickerFamily" :family="pickerFamily" footnote="" @close="pickerFamily = null" @pick="pickVariant" />
 </template>
 
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useToast } from 'vue-toastification'
+import VariantPickerModal from '@/components/VariantPickerModal.vue'
 import { calendarApi, errorMessage, formatMoney } from './api.js'
 import { addDays, appointmentDate, dayLabel, hm, initials, lengthOf, minutesOf, RELEASED, span, staffColour } from './calendar.js'
 
@@ -239,11 +244,16 @@ const title = computed(() => {
     return client.value ? client.value.name : 'Who is it for, and what are they having?'
 })
 
+/** Counted per card: a family of sizes is one card, as at the till. */
 const categories = computed(() => {
-    const counts = new Map()
-    services.value.forEach((service) => counts.set(service.category || 'Other', (counts.get(service.category || 'Other') ?? 0) + 1))
-    const list = [...counts.entries()].sort((a, b) => a[0].localeCompare(b[0])).map(([name, count]) => ({ name, label: name, count }))
-    return [{ name: '', label: 'All', count: services.value.length }, ...(list.length > 1 ? list : [])]
+    const families = new Map()
+    services.value.forEach((service) => {
+        const name = service.category || 'Other'
+        if (!families.has(name)) families.set(name, new Set())
+        families.get(name).add(familyOf(service))
+    })
+    const list = [...families.entries()].sort((a, b) => a[0].localeCompare(b[0])).map(([name, ids]) => ({ name, label: name, count: ids.size }))
+    return [{ name: '', label: 'All', count: new Set(services.value.map(familyOf)).size }, ...(list.length > 1 ? list : [])]
 })
 
 const filteredServices = computed(() => {
@@ -252,6 +262,69 @@ const filteredServices = computed(() => {
         (service) => (!activeCategory.value || (service.category || 'Other') === activeCategory.value) && (!query || service.name.toLowerCase().includes(query))
     )
 })
+
+const familyOf = (service) => service.family_id ?? service.id
+const pluralLower = (word) => {
+    const lower = word.toLowerCase()
+    if (/s$/.test(lower)) return lower
+    return /[^aeiou]y$/.test(lower) ? `${lower.slice(0, -1)}ies` : `${lower}s`
+}
+
+/** What makes one variant differ from its siblings: "Long", "Curly · Long"… */
+const variantLabel = (service) => [service.design, service.size, service.color_name].filter(Boolean).join(' · ')
+
+/**
+ * One card per service family. A family with several sizes or designs opens
+ * the size picker; a single service adds straight away.
+ */
+const serviceCards = computed(() => {
+    const cards = new Map()
+    filteredServices.value.forEach((service) => {
+        const key = familyOf(service)
+        if (!cards.has(key)) cards.set(key, { key, name: service.family_name || service.name, variants: [] })
+        cards.get(key).variants.push(service)
+    })
+    return [...cards.values()].map((card) => {
+        const first = card.variants[0]
+        const prices = card.variants.map((v) => v.price).filter((price) => price !== null)
+        const price = prices.length ? Math.min(...prices) : null
+        const layer = (first.size ? first.size_name : first.design ? first.option_name : '') || 'options'
+        return {
+            ...card,
+            name: card.variants.length > 1 ? card.name : first.family_name && variantLabel(first) ? `${first.family_name} · ${variantLabel(first)}` : first.name,
+            minutes: first.minutes,
+            price,
+            priceFrom: prices.some((p) => p > price),
+            layer: pluralLower(layer),
+            chosen: card.variants.some((v) => chosen.value.has(v.id)),
+            booked: card.variants.some((v) => existingServiceIds.value.has(v.id)),
+        }
+    })
+})
+
+const pickerFamily = ref(null)
+
+function tapCard(card) {
+    if (card.variants.length === 1) {
+        toggleService(card.variants[0])
+        return
+    }
+    const first = card.variants[0]
+    pickerFamily.value = {
+        name: card.name,
+        type: 'service',
+        option_name: first.option_name,
+        size_name: first.size_name,
+        variants: card.variants.map((v) => ({ ...v, mrp: v.price, stock: 0, photo: null })),
+    }
+}
+
+/** A size from the picker joins the lines once; remove it with the line's ×. */
+function pickVariant(variant) {
+    pickerFamily.value = null
+    if (!variant || chosen.value.has(variant.id)) return
+    toggleService(services.value.find((service) => service.id === variant.id) ?? variant)
+}
 
 const chosen = computed(() => new Set(lines.value.map((line) => line.service_id)))
 /** What the appointment already holds (add-services mode): shown beside the new lines and tagged on the service cards. */
@@ -361,7 +434,9 @@ function toggleService(service) {
         lines.value.splice(index, 1)
         return
     }
-    lines.value.push({ service_id: service.id, name: service.name, minutes: service.minutes, price: service.price, employee_id: defaultEmployee() })
+    const label = variantLabel(service)
+    const name = label ? `${service.family_name || service.name} · ${label}` : service.name
+    lines.value.push({ service_id: service.id, name, minutes: service.minutes, price: service.price, employee_id: defaultEmployee() })
 }
 
 let clientTimer = null
@@ -420,7 +495,7 @@ async function save() {
     }
 }
 
-const onKey = (event) => event.key === 'Escape' && !document.querySelector('.modal.show') && emit('close')
+const onKey = (event) => event.key === 'Escape' && !pickerFamily.value && !document.querySelector('.modal.show') && emit('close')
 
 watch(clientQuery, searchClients)
 watch(bookingDate, loadDay)

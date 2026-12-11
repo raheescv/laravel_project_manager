@@ -167,33 +167,57 @@ class Table extends Component
         ];
     }
 
-    public function delete()
+    /**
+     * Deletes the selected products one by one. Variants go before their family
+     * head, so a whole selected family deletes cleanly; any product that cannot
+     * be deleted is skipped (its own work rolled back) without blocking the rest.
+     */
+    public function delete(): void
     {
         abort_unless(auth()->user()?->can('product.delete'), 403);
-        try {
+        if (! count($this->selected)) {
+            $this->dispatch('error', ['message' => 'Please select any item to delete.']);
+
+            return;
+        }
+
+        $orderedIds = Product::query()
+            ->whereIn('id', $this->selected)
+            ->orderByRaw('parent_id IS NULL')
+            ->orderBy('id')
+            ->pluck('id');
+
+        $deletedCount = 0;
+        $skippedMessages = [];
+        foreach ($orderedIds as $id) {
             DB::beginTransaction();
-            if (! count($this->selected)) {
-                throw new \Exception('Please select any item to delete.', 1);
-            }
-            foreach ($this->selected as $id) {
+            try {
                 $response = (new DeleteAction())->execute($id);
                 if (! $response['success']) {
                     throw new \Exception($response['message'], 1);
                 }
+                DB::commit();
+                $deletedCount++;
+            } catch (\Throwable $e) {
+                DB::rollBack();
+                $skippedMessages[] = $e->getMessage();
             }
-            DB::commit();
-            $this->dispatch('success', ['message' => 'Successfully Deleted '.count($this->selected).' items']);
-            if (count($this->selected) > 10) {
-                $this->resetPage();
-            }
-            $this->selected = [];
-
-            $this->selectAll = false;
-            $this->dispatch('RefreshProductTable');
-        } catch (\Exception $e) {
-            DB::rollback();
-            $this->dispatch('error', ['message' => $e->getMessage()]);
         }
+
+        if ($deletedCount) {
+            $this->dispatch('success', ['message' => "Successfully Deleted {$deletedCount} items"]);
+        }
+        if ($skippedMessages) {
+            $preview = implode(' ', array_slice(array_unique($skippedMessages), 0, 3));
+            $this->dispatch($deletedCount ? 'warning' : 'error', ['message' => 'Skipped '.count($skippedMessages).' items: '.$preview]);
+        }
+
+        if ($deletedCount > 10) {
+            $this->resetPage();
+        }
+        $this->selected = [];
+        $this->selectAll = false;
+        $this->dispatch('RefreshProductTable');
     }
 
     public function updateSelling(bool $isSelling): void

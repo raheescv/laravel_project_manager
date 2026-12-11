@@ -392,6 +392,12 @@
                             <span><i class="k" style="background: var(--sunk); border: 1.5px solid var(--line)"></i>Not made, tap to make</span>
                         </span>
                     </div>
+                    @if ($pendingBase)
+                        <div class="pvd-tip mb-2">
+                            <i class="fa fa-magic"></i>
+                            <span class="flex-grow-1">Filled in from the variant setup: <b>{{ $head['name'] }}</b> becomes <b>{{ \App\Models\Product::variantLabel($pendingBase['size'] ?? '', '', $pendingBase['design'] ?? '') }}</b> and the rest are ticked. Untick any you don't sell, then save.</span>
+                        </div>
+                    @endif
                     @if ($colourTabs)
                         <div class="pvd-chips mb-2">
                             @foreach ($colours as $colour)
