@@ -67,6 +67,7 @@ return [
             'mobile_app',
             'product_management',
             'inventory_management',
+            'appointment',
             'sales',
             'reports_sales',
             'simple_purchase_management',
@@ -305,7 +306,6 @@ return [
                 'customer',
                 'customer kyc',
                 'customer type',
-                'appointment',
                 'sale',
                 'coupon',
                 'sales return',
@@ -386,6 +386,16 @@ return [
             'label' => 'Email Templates',
             'permissions' => [
                 'email template',
+            ],
+        ],
+
+        // ── Email Templates ───────────────────────────────────────────────────
+        // Shared by every system that sends templated mail (appointments, parent invites).
+        'appointment' => [
+            'label' => 'Appointments',
+            'permissions' => [
+                'appointment',
+                'employee service staff',
             ],
         ],
 
