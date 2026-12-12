@@ -257,6 +257,7 @@ class SalonService extends Equatable {
     this.color = '',
     this.colorName = '',
     this.colorHex = '',
+    this.staffIds,
   })  : familyId = familyId ?? id,
         familyName = familyName ?? name;
 
@@ -278,6 +279,7 @@ class SalonService extends Equatable {
       color: text('color'),
       colorName: text('color_name'),
       colorHex: text('color_hex'),
+      staffIds: j['staff_ids'] is List ? [for (final v in j['staff_ids'] as List) asNum(v).toInt()] : null,
     );
   }
 
@@ -299,6 +301,11 @@ class SalonService extends Equatable {
   final String colorName;
   final String colorHex;
 
+  /// Who may do it (web Employee → Service Staff, per main category); null = anyone.
+  final List<int>? staffIds;
+
+  bool doneBy(int employeeId) => staffIds == null || staffIds!.contains(employeeId);
+
   /// "Long", "Curly · Long"… — '' for a plain service.
   String get variantLabel => [design, size, colorName].where((e) => e.isNotEmpty).join(' · ');
 
@@ -309,7 +316,7 @@ class SalonService extends Equatable {
   String get displayName => variantLabel.isEmpty ? name : '$familyName · $variantLabel';
 
   @override
-  List<Object?> get props => [id, name, minutes, price, category, familyId, familyName, size, design, optionName, sizeName, color, colorName, colorHex];
+  List<Object?> get props => [id, name, minutes, price, category, familyId, familyName, size, design, optionName, sizeName, color, colorName, colorHex, staffIds];
 }
 
 /// One service in a booking being written, and who does it (null until chosen;

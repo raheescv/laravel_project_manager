@@ -152,11 +152,16 @@ class _BookingScreenState extends State<BookingScreen> {
     });
   }
 
-  int? get _defaultEmployee {
+  /// The branch staff who may do [s] (web Employee → Service Staff).
+  List<CalendarStaff> _staffFor(SalonService s) => [for (final m in widget.day.staff) if (s.doneBy(m.id)) m];
+
+  int? _defaultEmployee(SalonService s) {
     if (_scoped) return widget.day.viewerId;
-    if (widget.staffId != null) return widget.staffId;
-    if (widget.day.staff.length == 1) return widget.day.staff.first.id;
-    if (_lines.isNotEmpty) return _lines.last.employeeId;
+    final staff = _staffFor(s);
+    bool ok(int? id) => id != null && staff.any((m) => m.id == id);
+    if (ok(widget.staffId)) return widget.staffId;
+    if (staff.length == 1) return staff.first.id;
+    if (_lines.isNotEmpty && ok(_lines.last.employeeId)) return _lines.last.employeeId;
     return null;
   }
 
@@ -166,7 +171,7 @@ class _BookingScreenState extends State<BookingScreen> {
       if (i >= 0) {
         _pickingStaff.remove(_lines.removeAt(i));
       } else {
-        _lines.add(BookingLine(service: s, employeeId: _defaultEmployee));
+        _lines.add(BookingLine(service: s, employeeId: _defaultEmployee(s)));
       }
     });
   }
@@ -916,12 +921,16 @@ class _BookingScreenState extends State<BookingScreen> {
             if (!_scoped && l.employeeId != null && !_pickingStaff.contains(l)) ...[
             const SizedBox(height: 8),
             _chosenStaff(l),
+            ] else if (!_scoped && _staffFor(l.service).isEmpty) ...[
+            const SizedBox(height: 8),
+            Text('Nobody in this branch does ${l.service.category.isEmpty ? 'this' : l.service.category} services.',
+                style: ui(size: 11, weight: FontWeight.w700, color: p.warnText)),
             ] else if (!_scoped) ...[
             const SizedBox(height: 8),
             // The till's ticket wraps the staff so nobody sits past the edge;
             // the phone scrolls them in one row.
             _staffRow([
-                for (final s in widget.day.staff)
+                for (final s in _staffFor(l.service))
                   GestureDetector(
                     onTap: () => setState(() {
                       l.employeeId = s.id;

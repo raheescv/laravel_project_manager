@@ -3,6 +3,7 @@
 namespace App\Actions\Appointment\Item;
 
 use App\Models\AppointmentItem;
+use App\Services\Appointment\ServiceStaff;
 
 class UpdateAction
 {
@@ -14,6 +15,9 @@ class UpdateAction
                 throw new \Exception("AppointmentItem not found with the specified ID: $id.", 1);
             }
             validationHelper(AppointmentItem::rules($data, $id), $data);
+            if ((int) $data['service_id'] !== (int) $model->service_id || (int) $data['employee_id'] !== (int) $model->employee_id) {
+                (new ServiceStaff())->ensureCanDo((int) $data['service_id'], (int) $data['employee_id']);
+            }
             $model->update($data);
 
             $return['success'] = true;

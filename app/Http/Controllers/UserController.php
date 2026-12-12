@@ -26,6 +26,11 @@ class UserController extends Controller
         return view('user.employee-commission');
     }
 
+    public function serviceStaff(): View
+    {
+        return view('user.service-staff');
+    }
+
     public function view($id): View
     {
         return view('user.view', compact('id'));

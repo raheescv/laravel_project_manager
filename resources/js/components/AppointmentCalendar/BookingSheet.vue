@@ -115,9 +115,10 @@
                                     <em v-if="busyFor(line.employee_id, clashWindow.from, clashWindow.to)"><i class="fa fa-clock-o"></i>Busy then</em>
                                     <button type="button" class="chg" @click="line.picking = true"><i class="fa fa-pencil"></i>Change</button>
                                 </div>
+                                <div v-else-if="!staffFor(line).length" class="sax-privacy block"><i class="fa fa-user-times"></i>Nobody in this branch does {{ line.category || 'these' }} services (Employee → Service Staff)</div>
                                 <template v-else>
                                     <button
-                                        v-for="member in staff"
+                                        v-for="member in staffFor(line)"
                                         :key="member.id"
                                         type="button"
                                         class="sax-stc"
@@ -374,6 +375,9 @@ function busyFor(employeeId, from, to) {
 
 const lineProblems = computed(() =>
     lines.value.map((line) => {
+        if (!props.viewer.staff && !line.employee_id) {
+            return staffFor(line).length ? 'Choose who does this service.' : 'No one here can take this service.'
+        }
         if (!isNew.value && props.appointment.items.some((item) => item.service_id === line.service_id && item.employee_id === line.employee_id)) {
             return 'This staff member already has this service in the appointment.'
         }
@@ -407,6 +411,7 @@ const hint = computed(() => {
     if (isNew.value && !client.value) return 'Pick a client'
     if (!lines.value.length) return 'Add at least one service'
     if (isNew.value && !startTime.value) return 'Pick a start time'
+    if (!props.viewer.staff && lines.value.some((line) => !line.employee_id)) return 'Choose staff for each service'
     if (lineProblems.value.some(Boolean)) return 'Resolve the clash'
     return ''
 })
@@ -428,13 +433,24 @@ function settleStart() {
     if (free) startTime.value = free.time
 }
 
-function defaultEmployee() {
+/**
+ * Who may do a line's service: the employees Employee → Service Staff lists for
+ * its main category, or everyone when the category lists nobody (staff_ids null).
+ */
+function staffFor(line) {
+    return line.staff_ids == null ? props.staff : props.staff.filter((member) => line.staff_ids.includes(member.id))
+}
+
+function defaultEmployee(line) {
     if (props.viewer.staff) return props.viewer.id
+    const candidates = staffFor(line)
+    if (!candidates.length) return null
+    const allowed = (id) => candidates.some((member) => member.id === id)
     const previous = lines.value.at(-1)?.employee_id ?? props.appointment?.items[0]?.employee_id ?? null
     const from = clashWindow.value.from
     const to = clashWindow.value.to + 30
-    if (previous && !busyFor(previous, from, to)) return previous
-    return (props.staff.find((member) => !busyFor(member.id, from, to)) ?? props.staff[0])?.id ?? props.viewer.id
+    if (previous && allowed(previous) && !busyFor(previous, from, to)) return previous
+    return (candidates.find((member) => !busyFor(member.id, from, to)) ?? candidates[0]).id
 }
 
 const staffName = (id) => props.staff.find((member) => member.id === id)?.name ?? props.viewer.name
@@ -452,7 +468,9 @@ function toggleService(service) {
     }
     const label = variantLabel(service)
     const name = label ? `${service.family_name || service.name} · ${label}` : service.name
-    lines.value.push({ service_id: service.id, name, minutes: service.minutes, price: service.price, employee_id: defaultEmployee() })
+    const line = { service_id: service.id, name, minutes: service.minutes, price: service.price, category: service.category, staff_ids: service.staff_ids ?? null, employee_id: null }
+    line.employee_id = defaultEmployee(line)
+    lines.value.push(line)
 }
 
 let clientTimer = null

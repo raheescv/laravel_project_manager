@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import 'package:invo/features/appointment/domain/models/appointment_models.dart';
 import 'package:invo/features/appointment/domain/repository/appointment_repository.dart';
 import 'package:invo/features/appointment/screens/v3/appointments_screen.dart';
 import 'package:invo/features/appointment/screens/v3/booking_screen.dart';
@@ -128,6 +129,33 @@ void main() {
     expect(repo.booked, hasLength(1));
     expect(repo.booked.single.items.single.service.name, 'Gel Manicure');
     expect(repo.booked.single.items.single.employeeId, 3);
+  });
+
+  testWidgets('a service offers only the staff listed for its category', (tester) async {
+    await pumpAt(tester, tablet);
+
+    await tester.tap(find.text('New booking'));
+    await tester.pumpAndSettle();
+    Finder inForm(String text) => find.descendant(of: find.byType(BookingScreen), matching: find.text(text));
+    await tester.tap(inForm('Bridal Makeup'));
+    await tester.pump();
+    // Sara is the only one listed for Makeup, so she is picked straight away.
+    expect(inForm('Change'), findsOneWidget);
+    await tester.tap(inForm('Change'));
+    await tester.pump();
+    expect(inForm('Sara'), findsOneWidget);
+    expect(inForm('Amira'), findsNothing);
+    expect(inForm('Layla'), findsNothing);
+  });
+
+  test('a service reads who may do it, null meaning anyone', () {
+    final listed = SalonService.fromJson({'id': 1, 'name': 'Manicure', 'minutes': 30, 'staff_ids': [3, '4']});
+    final open = SalonService.fromJson({'id': 2, 'name': 'Haircut', 'minutes': 45, 'staff_ids': null});
+    expect(listed.staffIds, [3, 4]);
+    expect(listed.doneBy(3), isTrue);
+    expect(listed.doneBy(1), isFalse);
+    expect(open.staffIds, isNull);
+    expect(open.doneBy(1), isTrue);
   });
 
   testWidgets('a service family is one tile that asks which size, as the till does', (tester) async {

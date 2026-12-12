@@ -3,6 +3,7 @@
 namespace App\Actions\Appointment\Item;
 
 use App\Models\AppointmentItem;
+use App\Services\Appointment\ServiceStaff;
 
 class CreateAction
 {
@@ -10,6 +11,7 @@ class CreateAction
     {
         try {
             validationHelper(AppointmentItem::rules($data), $data);
+            (new ServiceStaff())->ensureCanDo((int) $data['service_id'], (int) $data['employee_id']);
 
             $model = AppointmentItem::create($data);
 

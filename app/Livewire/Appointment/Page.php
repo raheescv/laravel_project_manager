@@ -9,6 +9,7 @@ use App\Actions\Appointment\UpdateAction;
 use App\Models\Appointment;
 use App\Models\Product;
 use App\Models\User;
+use App\Services\Appointment\ServiceStaff;
 use Exception;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -130,6 +131,11 @@ class Page extends Component
 
         if (! $employee || ! $service) {
             $this->dispatch('error', ['message' => 'Selected employee or service not found']);
+
+            return false;
+        }
+        if (! (new ServiceStaff())->allows($service->main_category_id, (int) $employee->id)) {
+            $this->dispatch('error', ['message' => "{$employee->name} does not do the services of this category (Employee → Service Staff)."]);
 
             return false;
         }

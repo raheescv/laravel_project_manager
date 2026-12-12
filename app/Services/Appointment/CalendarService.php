@@ -155,13 +155,16 @@ class CalendarService
      * The bookable services. Family heads with variants are left out: their
      * variants are booked instead, and carry their family and size / design /
      * colour so the calendar can show one card per family with a size picker.
+     * staff_ids lists who may do the service (Employee → Service Staff), null
+     * meaning anyone; a staff-scoped viewer gets only the services they may do.
      *
-     * @return list<array{id: int, name: string, minutes: int, price: ?float, category: ?string, family_id: int, family_name: string, size: ?string, design: ?string, option_name: string, size_name: string, color: ?string, color_name: ?string, color_hex: ?string}>
+     * @return list<array{id: int, name: string, minutes: int, price: ?float, category: ?string, staff_ids: ?list<int>, family_id: int, family_name: string, size: ?string, design: ?string, option_name: string, size_name: string, color: ?string, color_name: ?string, color_hex: ?string}>
      */
     public function services(): array
     {
         $scoped = $this->staffScoped();
         $palette = ProductColours::palette();
+        $serviceStaff = new ServiceStaff();
 
         return Product::query()
             ->service()
@@ -173,7 +176,8 @@ class CalendarService
             ->with(['mainCategory:id,name', 'parent:id,name'])
             ->orderBy('name')
             ->get(['id', 'parent_id', 'name', 'time', 'mrp', 'main_category_id', 'size', 'color', 'variant_value', 'variant_option', 'variant_size_option'])
-            ->map(function (Product $service) use ($scoped, $palette): array {
+            ->when($scoped, fn ($services) => $services->filter(fn (Product $service): bool => $serviceStaff->allows($service->main_category_id, (int) $this->viewer->id)))
+            ->map(function (Product $service) use ($scoped, $palette, $serviceStaff): array {
                 $color = trim((string) $service->color);
 
                 return [
@@ -182,6 +186,7 @@ class CalendarService
                     'minutes' => self::minutesFor($service),
                     'price' => $scoped ? null : (float) $service->mrp,
                     'category' => $service->mainCategory?->name,
+                    'staff_ids' => $serviceStaff->forCategory($service->main_category_id),
                     'family_id' => $service->familyHeadId(),
                     'family_name' => $service->parent?->name ?? $service->name,
                     'size' => trim((string) $service->size) ?: null,

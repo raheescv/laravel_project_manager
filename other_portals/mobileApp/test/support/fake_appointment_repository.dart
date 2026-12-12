@@ -27,7 +27,7 @@ class FakeAppointmentRepository implements AppointmentRepository {
     SalonService(id: 12, name: 'Root Colour', minutes: 90, price: 260, category: 'Hair'),
     SalonService(id: 13, name: 'Gel Manicure', minutes: 30, price: 90, category: 'Nails'),
     SalonService(id: 14, name: 'Keratin Treatment', minutes: 120, price: 650, category: 'Hair'),
-    SalonService(id: 15, name: 'Bridal Makeup', minutes: 60, price: 900, category: 'Makeup'),
+    SalonService(id: 15, name: 'Bridal Makeup', minutes: 60, price: 900, category: 'Makeup', staffIds: [5]),
     // A family: the head is a size of its own, as the till offers it.
     SalonService(id: 16, name: 'Hair Wash', minutes: 30, price: 50, category: 'Hair', size: 'Short'),
     SalonService(id: 17, name: 'Hair Wash', minutes: 45, price: 70, category: 'Hair', familyId: 16, familyName: 'Hair Wash', size: 'Long'),
