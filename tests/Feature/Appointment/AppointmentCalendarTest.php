@@ -2,8 +2,10 @@
 
 use App\Models\Appointment;
 use App\Models\AppointmentItem;
+use App\Models\Sale;
 use App\Models\User;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Str;
 use Spatie\Permission\Models\Permission;
 use Tests\Support\PosWorld;
 use Tests\Support\SalonCalendar;
@@ -266,4 +268,34 @@ it('narrows the appointment list to the employee\'s own bookings', function (): 
 
     expect(Appointment::query()->visibleTo($this->stylist)->count())->toBe(1)
         ->and(Appointment::query()->visibleTo($this->admin)->count())->toBe(2);
+});
+
+it('checks an appointment out into a draft sale carrying each service\'s unit', function (): void {
+    DB::table('inventories')->insert([
+        'tenant_id' => $this->world->tenant->id,
+        'branch_id' => $this->world->branch->id,
+        'product_id' => $this->cut->id,
+        'quantity' => 0,
+        'batch' => (string) Str::uuid(),
+        'cost' => 0,
+        'barcode_prefix' => '',
+        'barcode_number' => (string) random_int(10000000, 99999999),
+        'created_by' => $this->admin->id,
+        'updated_by' => $this->admin->id,
+        'created_at' => now(),
+        'updated_at' => now(),
+    ]);
+    $appointment = SalonCalendar::appointment($this->world, "{$this->date} 10:00", "{$this->date} 10:45", [[$this->cut, $this->stylist]], 'confirmed');
+
+    calendarAs($this->admin)
+        ->postJson($this->world->url("/appointment/calendar/{$appointment->id}/checkout"))
+        ->assertSuccessful();
+
+    $sale = Sale::find($appointment->fresh()->sale_id);
+
+    expect($sale)->not->toBeNull()
+        ->and($appointment->fresh()->status)->toBe('completed')
+        ->and($sale->items)->toHaveCount(1)
+        ->and($sale->items->first()->unit_id)->toBe($this->cut->unit_id)
+        ->and((float) $sale->items->first()->unit_price)->toBe(80.0);
 });

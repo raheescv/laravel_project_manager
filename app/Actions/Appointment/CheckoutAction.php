@@ -51,6 +51,8 @@ class CheckoutAction
                     'inventory_id' => $inventory_id,
                     'employee_id' => $value->employee_id,
                     'product_id' => $value->service_id,
+                    'unit_id' => $value->service->unit_id,
+                    'conversion_factor' => 1,
                     'unit_price' => $value->service->mrp,
                     'quantity' => 1,
                     'net_amount' => $value->service->mrp * 1,
