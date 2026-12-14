@@ -61,6 +61,18 @@
 .srx-school:has(input:checked){background:var(--accent-soft);box-shadow:0 0 0 2px var(--accent)}
 .srx-school:has(input:checked) .srx-school__mono{background:var(--accent);color:var(--on-accent)}
 .srx-school:has(input:checked) .srx-school__go{background:var(--accent);color:var(--on-accent)}
+/* one school: a single centred, already-picked pass */
+.srx-solo{text-align:center}
+.srx-solo .srx-sub{max-width:420px;margin-inline:auto}
+.srx-schools.srx-schools--one{grid-template-columns:minmax(0,340px);justify-content:center;padding-bottom:6px}
+.srx-schools--one .srx-school{flex-direction:column;align-items:center;gap:12px;min-height:0;padding:28px 22px 24px;text-align:center;cursor:default}
+.srx-schools--one .srx-school:hover{transform:none}
+.srx-schools--one .srx-school__mono{width:64px;height:64px;font-size:26px}
+.srx-schools--one .srx-school__tx{flex:none}
+.srx-schools--one .srx-school__tx b{font-size:22px}
+.srx-schools--one .srx-school__go{position:absolute;inset-block-start:14px;inset-inline-end:14px;width:26px;height:26px;font-size:13px}
+.srx-act.srx-act--solo{justify-content:center}
+.srx .srx-title.is-centred{text-align:center}
 
 /* fields */
 .srx-fields{display:grid;grid-template-columns:minmax(0,1fr);gap:15px}

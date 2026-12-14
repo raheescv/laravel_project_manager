@@ -34,6 +34,8 @@ const schoolName = computed(() => {
   const tile = options.value?.schools.find((school) => school.value === chosenSchool.value)
   return tile?.name || tile?.place || ''
 })
+/** A tenant with a single school: it is picked already, and the first page just confirms it. */
+const onlySchool = computed(() => (options.value?.schools.length === 1 ? options.value.schools[0] : null))
 const parent = reactive({ first_name: '', last_name: '', qid: '', phone: '', email: '', password: '', password_confirmation: '' })
 /** The API keeps one name: first and last joined. */
 const parentName = computed(() => properName(`${parent.first_name} ${parent.last_name}`))
@@ -79,6 +81,7 @@ async function loadForm() {
   loadError.value = ''
   try {
     options.value = await fetchRegistrationForm()
+    if (onlySchool.value) chosenSchool.value = onlySchool.value.value
   } catch (error) {
     loadError.value = error.message
   }
@@ -257,6 +260,10 @@ function undoRemove() {
 }
 
 function next() {
+  if (step.value === 1) {
+    if (chosenSchool.value) goTo(2)
+    return
+  }
   if (step.value === 2) {
     if (!failOn(parentPaths.value)) goTo(3)
     return
@@ -430,10 +437,18 @@ function enterMovesOn(event) {
 
             <section :key="step" ref="panel" class="srx-panel" tabindex="-1">
               <template v-if="step === 1">
-                <h1 class="srx-title">Student Registration</h1>
-                <h2>Which school?</h2>
-                <p class="srx-sub">Tap your child's school to begin. If your children go to different schools, send one form for each school.</p>
-                <div class="srx-schools">
+                <h1 class="srx-title" :class="{ 'is-centred': onlySchool }">Student Registration</h1>
+                <template v-if="onlySchool">
+                  <div class="srx-solo">
+                    <h2>Which school?</h2>
+                    <p class="srx-sub">This form is for the school below. Press Continue to add your details.</p>
+                  </div>
+                </template>
+                <template v-else>
+                  <h2>Which school?</h2>
+                  <p class="srx-sub">Tap your child's school to begin. If your children go to different schools, send one form for each school.</p>
+                </template>
+                <div class="srx-schools" :class="{ 'srx-schools--one': onlySchool }">
                   <label v-for="tile in options.schools" :key="tile.value" class="srx-school">
                     <input type="radio" name="school" :value="tile.value" :checked="chosenSchool === tile.value" @change="pickSchool(tile.value)" />
                     <span class="srx-school__mono">{{ tile.initial }}</span>
@@ -441,7 +456,7 @@ function enterMovesOn(event) {
                       <small v-if="tile.group">{{ tile.group }}</small>
                       <b>{{ tile.place }}</b>
                     </span>
-                    <span class="srx-school__go"><i class="fa fa-angle-right"></i></span>
+                    <span class="srx-school__go"><i class="fa" :class="onlySchool ? 'fa-check' : 'fa-angle-right'"></i></span>
                   </label>
                 </div>
               </template>
@@ -556,8 +571,8 @@ function enterMovesOn(event) {
 
             <div v-if="alert" class="srx-alert" role="alert"><i class="fa fa-exclamation-circle"></i><span>{{ alert }}</span></div>
 
-            <div v-if="step > 1" class="srx-act">
-              <button type="button" class="srx-btn srx-btn--back" aria-label="Back" @click="goTo(step - 1)"><i class="fa fa-angle-left"></i><span>Back</span></button>
+            <div v-if="step > 1 || onlySchool" class="srx-act" :class="{ 'srx-act--solo': step === 1 }">
+              <button v-if="step > 1" type="button" class="srx-btn srx-btn--back" aria-label="Back" @click="goTo(step - 1)"><i class="fa fa-angle-left"></i><span>Back</span></button>
               <button type="button" class="srx-btn srx-btn--go" :disabled="sending" @click="next"><span>{{ goLabel }}</span><i class="fa fa-arrow-right"></i></button>
             </div>
           </form>
