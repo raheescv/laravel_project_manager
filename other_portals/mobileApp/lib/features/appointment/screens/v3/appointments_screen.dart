@@ -469,115 +469,132 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
     final staff = day?.staffScoped ?? false;
     return SafeArea(
       bottom: false,
-      child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Expanded(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(22, 14, 18, 8),
-              // The week strip shares the title's line when the pane is wide
-              // (landscape) and drops to its own below it when it isn't, where
-              // the line overflowed (portrait, beside the summary).
-              child: LayoutBuilder(builder: (context, box) {
-                final inline = box.maxWidth >= 900;
-                final week = _date == null || _staffPeriod
-                    ? null
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        // The head spans the page, over the summary pane too, so nothing in it
+        // moves between Day, Week and Month: the switch is pinned at the right,
+        // the date navigator keeps one width (the week strip's), and the
+        // summary button keeps its place even where it has nothing to open.
+        Padding(
+          padding: const EdgeInsets.fromLTRB(22, 14, 18, 8),
+          child: LayoutBuilder(builder: (context, box) {
+            const navWidth = 380.0;
+            final inline = box.maxWidth >= 1000;
+            final Widget? nav = _date == null
+                ? null
+                : _staffPeriod
+                    ? PeriodNav(label: _periodLabel, onPrev: () => _step(-1), onNext: () => _step(1), expand: true)
                     : WeekStrip(
                         selected: _date!,
                         today: day?.today ?? DateUtils.dateOnly(DateTime.now()),
                         busyDays: day?.busyDays ?? const {},
                         onSelect: _select,
                       );
-                final head = Row(children: [
-                  if (context.canPop()) ...[
-                    TabletIconButton(icon: Icons.chevron_left, tooltip: 'Back', onTap: () => context.pop()),
-                    const SizedBox(width: 10),
-                  ],
-                  Expanded(
-                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text(staff ? 'My appointments' : 'Appointments',
-                          maxLines: 1, overflow: TextOverflow.ellipsis, style: serif(size: 26, color: p.ink)),
-                      Text(_subtitle, maxLines: 1, overflow: TextOverflow.ellipsis,
-                          style: ui(size: 11.5, weight: FontWeight.w600, color: p.textMuted)),
-                    ]),
-                  ),
-                  if (staff) ...[
-                    StaffSpanSwitch(value: _span, onChanged: _setSpan),
-                    const SizedBox(width: 12),
-                  ],
-                  if (_staffPeriod) PeriodNav(label: _periodLabel, onPrev: () => _step(-1), onNext: () => _step(1)),
-                  if (inline && week != null) SizedBox(width: 380, child: week),
-                  const SizedBox(width: 12),
-                  if (day != null && !_staffPeriod)
-                    _summaryButton(tablet: true, onTap: () => setState(() => _summaryOpen = !_summaryOpen)),
-                  if (day?.canCreate ?? false) ...[
-                    const SizedBox(width: 8),
-                    TabletActionButton(label: 'New booking', icon: Icons.add, primary: true, onTap: () => _book()),
-                  ],
-                ]);
-                if (inline || week == null) return head;
-                return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [head, const SizedBox(height: 10), week]);
-              }),
-            ),
-            if (!staff && day != null)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(22, 0, 18, 10),
-                child: StatusLegend(
-                  counts: _counts,
-                  hidden: _hidden,
-                  onToggle: _toggleStatus,
-                  trailing: Text(
-                    day.canCreate ? 'Tap an empty slot to book it' : '',
-                    style: ui(size: 11, weight: FontWeight.w600, color: p.textMuted),
-                  ),
-                ),
+            final head = Row(children: [
+              if (context.canPop()) ...[
+                TabletIconButton(icon: Icons.chevron_left, tooltip: 'Back', onTap: () => context.pop()),
+                const SizedBox(width: 10),
+              ],
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(staff ? 'My appointments' : 'Appointments',
+                      maxLines: 1, overflow: TextOverflow.ellipsis, style: serif(size: 26, color: p.ink)),
+                  Text(_subtitle, maxLines: 1, overflow: TextOverflow.ellipsis,
+                      style: ui(size: 11.5, weight: FontWeight.w600, color: p.textMuted)),
+                ]),
               ),
-            Expanded(
-              child: _body(
-                grid: (day) => Padding(
-                  padding: const EdgeInsets.fromLTRB(18, 0, 18, 18),
-                  child: DayGrid(
-                    date: _date!,
-                    staff: day.staff,
-                    appointments: _shown,
-                    now: day.now,
-                    onOpen: _open,
-                    onSlot: day.canCreate ? (s, t) => _book(staff: s, start: t) : null,
-                    minColumn: 120,
-                    hourHeight: 60,
-                  ),
+              if (inline && nav != null) ...[SizedBox(width: navWidth, child: nav), const SizedBox(width: 12)],
+              if (day != null)
+                Visibility(
+                  visible: !_staffPeriod,
+                  maintainSize: true,
+                  maintainAnimation: true,
+                  maintainState: true,
+                  child: _summaryButton(tablet: true, onTap: () => setState(() => _summaryOpen = !_summaryOpen)),
                 ),
-                agenda: (day) => RefreshIndicator(
-                  onRefresh: _load,
-                  child: _staffPeriod
-                      ? _periodView(day, padding: const EdgeInsets.fromLTRB(22, 6, 22, 40))
-                      : Align(
-                    alignment: Alignment.topLeft,
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 760),
-                      child: StaffAgenda(
-                        day: day.onlyOn(_date!),
+              if (day?.canCreate ?? false) ...[
+                const SizedBox(width: 8),
+                TabletActionButton(label: 'New booking', icon: Icons.add, primary: true, onTap: () => _book()),
+              ],
+              if (staff) ...[
+                const SizedBox(width: 12),
+                StaffSpanSwitch(value: _span, onChanged: _setSpan),
+              ],
+            ]);
+            if (inline || nav == null) return head;
+            // Narrow (portrait): the navigator takes its own line, right under the switch.
+            return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              head,
+              const SizedBox(height: 10),
+              Align(alignment: Alignment.centerRight, child: SizedBox(width: navWidth, child: nav)),
+            ]);
+          }),
+        ),
+        Expanded(
+          child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                if (!staff && day != null)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(22, 0, 18, 10),
+                    child: StatusLegend(
+                      counts: _counts,
+                      hidden: _hidden,
+                      onToggle: _toggleStatus,
+                      trailing: Text(
+                        day.canCreate ? 'Tap an empty slot to book it' : '',
+                        style: ui(size: 11, weight: FontWeight.w600, color: p.textMuted),
+                      ),
+                    ),
+                  ),
+                Expanded(
+                  child: _body(
+                    grid: (day) => Padding(
+                      padding: const EdgeInsets.fromLTRB(18, 0, 18, 18),
+                      child: DayGrid(
                         date: _date!,
-                        busyId: _advancing,
+                        staff: day.staff,
+                        appointments: _shown,
+                        now: day.now,
                         onOpen: _open,
-                        onAdvance: _advance,
-                        padding: const EdgeInsets.fromLTRB(22, 6, 22, 40),
+                        onSlot: day.canCreate ? (s, t) => _book(staff: s, start: t) : null,
+                        minColumn: 120,
+                        hourHeight: 60,
+                      ),
+                    ),
+                    agenda: (day) => RefreshIndicator(
+                      onRefresh: _load,
+                      child: _staffPeriod
+                          ? _periodView(day, padding: const EdgeInsets.fromLTRB(22, 6, 22, 40))
+                          : Align(
+                        alignment: Alignment.topLeft,
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 760),
+                          child: StaffAgenda(
+                            day: day.onlyOn(_date!),
+                            date: _date!,
+                            busyId: _advancing,
+                            onOpen: _open,
+                            onAdvance: _advance,
+                            padding: const EdgeInsets.fromLTRB(22, 6, 22, 40),
+                          ),
+                        ),
                       ),
                     ),
                   ),
                 ),
-              ),
+              ]),
             ),
+            if (day != null && _summaryOpen && !_staffPeriod)
+              TabletPane(
+                width: 300,
+                edge: PaneEdge.left,
+                child: ListView(
+                  padding: const EdgeInsets.fromLTRB(14, 16, 14, 24),
+                  children: _summaryCards(onPick: _select, onOpen: _open),
+                ),
+              ),
           ]),
         ),
-        if (day != null && _summaryOpen && !_staffPeriod)
-          TabletPane(
-            width: 300,
-            edge: PaneEdge.left,
-            child: ListView(
-              padding: const EdgeInsets.fromLTRB(14, 16, 14, 24),
-              children: _summaryCards(onPick: _select, onOpen: _open),
-            ),
-          ),
       ]),
     );
   }

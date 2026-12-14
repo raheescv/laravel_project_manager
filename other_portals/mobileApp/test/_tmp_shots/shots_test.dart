@@ -44,15 +44,15 @@ void main() {
     return repo;
   }
 
-  const phone = Size(402, 874);
-  const tablet = Size(1194, 834);
-  for (final (name, size) in [('phone', phone), ('tablet', tablet)]) {
-    for (final span in ['Week', 'Month']) {
+  for (final (name, size) in [('land', const Size(1194, 834)), ('port', const Size(834, 1194))]) {
+    for (final span in ['Day', 'Week', 'Month']) {
       testWidgets('shot $name $span', (tester) async {
         await pumpAt(tester, size, staff: true);
-        await tester.tap(find.text(span));
-        await tester.pump();
-        await tester.pump(const Duration(milliseconds: 400));
+        if (span != 'Day') {
+          await tester.tap(find.text(span));
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 400));
+        }
         await expectLater(find.byType(AppointmentsScreen), matchesGoldenFile('$name-$span.png'));
       });
     }
