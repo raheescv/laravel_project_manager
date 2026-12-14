@@ -85,6 +85,8 @@ final class StudentSettings
         public readonly string $preOrderTerms = '',
         /** The caterer's logo on every parent portal page (a path on the public disk). Empty = the logo bundled with the portal. */
         public readonly ?string $portalLogo = null,
+        /** The photo behind the public registration form (a path on the public disk). Empty = the photo bundled with the portal. */
+        public readonly ?string $registrationPhoto = null,
     ) {}
 
     public static function current(): self
@@ -124,6 +126,7 @@ final class StudentSettings
             preOrderUserId: ((int) ($config['pre_order_user_id'] ?? 0)) ?: null,
             preOrderTerms: RichText::isBlank((string) ($config['pre_order_terms'] ?? '')) ? '' : RichText::sanitize((string) $config['pre_order_terms']),
             portalLogo: trim((string) ($config['portal_logo'] ?? '')) ?: null,
+            registrationPhoto: trim((string) ($config['registration_photo'] ?? '')) ?: null,
         );
     }
 
@@ -171,6 +174,7 @@ final class StudentSettings
             'topup_max' => $this->topupMax,
             'portal_url' => $this->portalUrl,
             'portal_logo' => $this->portalLogo,
+            'registration_photo' => $this->registrationPhoto,
             'pre_orders_enabled' => $this->preOrdersEnabled,
             'pre_order_category_ids' => $this->preOrderCategoryIds,
             'pre_order_cutoff' => $this->preOrderCutoff,
@@ -202,6 +206,12 @@ final class StudentSettings
     public function portalLogoUrl(): ?string
     {
         return $this->portalLogo ? url('storage/'.ltrim($this->portalLogo, '/')) : null;
+    }
+
+    /** The registration background photo as an absolute address, or null when none is uploaded. */
+    public function registrationPhotoUrl(): ?string
+    {
+        return $this->registrationPhoto ? url('storage/'.ltrim($this->registrationPhoto, '/')) : null;
     }
 
     /**

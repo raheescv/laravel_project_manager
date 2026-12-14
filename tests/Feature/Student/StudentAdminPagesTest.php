@@ -451,8 +451,7 @@ it('stores, replaces and removes the parent portal logo', function (): void {
     $component = Livewire::test(StudentConfiguration::class)
         ->set('portal_logo_file', UploadedFile::fake()->image('caterer.png', 400, 120))
         ->call('save')
-        ->assertHasNoErrors()
-        ->assertDispatched('student-status', fn (string $event, array $params): bool => $params['statuses']['portal'] === ['text' => 'Own logo', 'tone' => 'info']);
+        ->assertHasNoErrors();
 
     $first = StudentSettings::current()->portalLogo;
     expect($first)->toStartWith('parent_portal/')
@@ -488,6 +487,63 @@ it('keeps the parent portal logo when other settings are saved', function (): vo
     Storage::disk('public')->assertExists($logo);
 });
 
+it('stores, replaces and removes the registration background photo', function (): void {
+    Storage::fake('public');
+
+    $component = Livewire::test(StudentConfiguration::class)
+        ->set('registration_photo_file', UploadedFile::fake()->image('cafe.jpg', 1920, 1080))
+        ->call('save')
+        ->assertHasNoErrors();
+
+    $first = StudentSettings::current()->registrationPhoto;
+    expect($first)->toStartWith('parent_portal/')
+        ->and($component->get('registration_photo'))->toBe($first)
+        ->and(StudentSettings::current()->registrationPhotoUrl())->toEndWith('/storage/'.$first)
+        ->and(StudentSettings::current()->portalLogo)->toBeNull();
+    Storage::disk('public')->assertExists($first);
+
+    $component->set('registration_photo_file', UploadedFile::fake()->image('cafe-2.jpg', 1920, 1080))->call('save')->assertHasNoErrors();
+    $second = StudentSettings::current()->registrationPhoto;
+    expect($second)->not->toBe($first);
+    Storage::disk('public')->assertMissing($first);
+    Storage::disk('public')->assertExists($second);
+
+    $component->call('removeRegistrationPhoto')->call('save')->assertHasNoErrors();
+    expect(StudentSettings::current()->registrationPhoto)->toBeNull();
+    Storage::disk('public')->assertMissing($second);
+});
+
+it('keeps the logo when only the registration background changes', function (): void {
+    Storage::fake('public');
+
+    $component = Livewire::test(StudentConfiguration::class)
+        ->set('portal_logo_file', UploadedFile::fake()->image('caterer.png', 400, 120))
+        ->call('save');
+    $logo = StudentSettings::current()->portalLogo;
+
+    $component->set('registration_photo_file', UploadedFile::fake()->image('cafe.jpg', 1920, 1080))->call('save')->assertHasNoErrors();
+
+    expect(StudentSettings::current()->portalLogo)->toBe($logo)
+        ->and(StudentSettings::current()->registrationPhoto)->not->toBeNull();
+    Storage::disk('public')->assertExists($logo);
+});
+
+it('rejects a registration background that is not an image or is too large', function (): void {
+    Storage::fake('public');
+
+    Livewire::test(StudentConfiguration::class)
+        ->set('registration_photo_file', UploadedFile::fake()->create('cafe.pdf', 10, 'application/pdf'))
+        ->call('save')
+        ->assertHasErrors(['registration_photo_file']);
+
+    Livewire::test(StudentConfiguration::class)
+        ->set('registration_photo_file', UploadedFile::fake()->image('huge.jpg')->size(5000))
+        ->call('save')
+        ->assertHasErrors(['registration_photo_file' => 'max']);
+
+    expect(StudentSettings::current()->registrationPhoto)->toBeNull();
+});
+
 it('rejects a parent portal logo that is not an image', function (): void {
     Storage::fake('public');
 
@@ -509,9 +565,8 @@ it('saves the student card and QPay settings', function (): void {
         ->assertDispatched('success')
         ->assertDispatched('student-status', statuses: [
             'card' => ['text' => 'Top-up 20–500', 'tone' => 'info'],
-            'portal' => ['text' => 'Default logo', 'tone' => 'info'],
+            'portal' => ['text' => 'Registration closed', 'tone' => 'off'],
             'canteen' => ['text' => 'Off', 'tone' => 'off'],
-            'registration' => ['text' => 'Closed', 'tone' => 'off'],
         ]);
 
     expect(StudentSettings::current()->overdraftLimit)->toBe(25.0)

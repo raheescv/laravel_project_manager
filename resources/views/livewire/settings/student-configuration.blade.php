@@ -38,12 +38,40 @@
             </div>
         </div>
 
-        {{-- Parent portal --}}
+        {{-- Parent portal: address, branding and the public registration form --}}
         <div class="scx-body" x-show="pane === 'portal'" x-cloak>
+            <style>
+                .ppx-divide {
+                    margin-top: 1.5rem;
+                    padding-top: 1.25rem;
+                    border-top: 1px solid var(--scx-line-soft);
+                }
+
+                .ppx-photo {
+                    position: relative;
+                    display: grid;
+                    place-items: center;
+                    flex: none;
+                    width: 220px;
+                    aspect-ratio: 16 / 9;
+                    overflow: hidden;
+                    border: 1px solid var(--bs-border-color);
+                    border-radius: .5rem;
+                    background: var(--bs-tertiary-bg);
+                }
+
+                .ppx-photo img {
+                    position: absolute;
+                    inset: 0;
+                    width: 100%;
+                    height: 100%;
+                    object-fit: cover;
+                }
+            </style>
             <div class="sct-pane-head">
                 <div>
                     <h6>Parent portal</h6>
-                    <p>Where the portal is published and the logo parents see on every page.</p>
+                    <p>Where the portal is published, how it looks, and the form new parents register on.</p>
                 </div>
             </div>
             <div class="row g-3">
@@ -58,7 +86,7 @@
                         <div class="text-danger small">{{ $message }}</div>
                     @enderror
                 </div>
-                <div class="col-12">
+                <div class="col-lg-6">
                     <span class="form-label d-block">Portal logo</span>
                     <div class="d-flex flex-wrap align-items-center gap-3">
                         <div class="d-flex align-items-center justify-content-center border rounded-3 bg-white px-3" style="width: 220px; height: 76px;">
@@ -83,16 +111,43 @@
                             <span wire:loading wire:target="portal_logo_file" class="small text-body-secondary"><i class="fa fa-spinner fa-spin me-1"></i>Uploading…</span>
                         </div>
                     </div>
-                    <div class="form-text">Shown at the top of every portal page and on each child's card. A wide PNG with a transparent background works best · max 2 MB. Empty = the logo the portal was built with. Changes apply when you Save.</div>
+                    <div class="form-text">Shown at the top of every portal page and on each child's card. A wide PNG with a transparent background works best · max 2 MB. Empty = the logo the portal was built with.</div>
                     @error('portal_logo_file')
                         <div class="text-danger small">{{ $message }}</div>
                     @enderror
                 </div>
+                <div class="col-lg-6">
+                    <span class="form-label d-block">Registration background</span>
+                    <div class="d-flex flex-wrap align-items-center gap-3">
+                        <div class="ppx-photo">
+                            @if ($registration_photo_file?->isPreviewable() && ! $errors->has('registration_photo_file'))
+                                <img src="{{ $registration_photo_file->temporaryUrl() }}" alt="New registration background">
+                            @elseif ($registration_photo)
+                                <img src="{{ url('storage/' . $registration_photo) }}" alt="Registration background">
+                            @else
+                                <span class="small text-body-secondary text-center">No photo · plain page</span>
+                            @endif
+                        </div>
+                        <div class="d-flex flex-column gap-2">
+                            <div class="d-flex flex-wrap gap-2">
+                                <label class="btn btn-outline-primary btn-sm mb-0" for="sc_registration_photo_file">
+                                    <i class="fa fa-upload me-1"></i>{{ $registration_photo || $registration_photo_file ? 'Replace photo' : 'Upload photo' }}
+                                </label>
+                                <input type="file" id="sc_registration_photo_file" class="d-none" wire:model="registration_photo_file" accept="image/png,image/jpeg,image/webp">
+                                @if ($registration_photo || $registration_photo_file)
+                                    <button type="button" class="btn btn-outline-danger btn-sm" wire:click="removeRegistrationPhoto"><i class="fa fa-trash-o me-1"></i>Remove</button>
+                                @endif
+                            </div>
+                            <span wire:loading wire:target="registration_photo_file" class="small text-body-secondary"><i class="fa fa-spinner fa-spin me-1"></i>Uploading…</span>
+                        </div>
+                    </div>
+                    <div class="form-text">Fills the page behind the registration form. A wide landscape photo (about 1920 × 1080 JPG) works best · max 4 MB. Empty = a plain page with no photo.</div>
+                    @error('registration_photo_file')
+                        <div class="text-danger small">{{ $message }}</div>
+                    @enderror
+                </div>
             </div>
-        </div>
 
-        {{-- Public registration page --}}
-        <div class="scx-body" x-show="pane === 'registration'" x-cloak>
             <style>
                 .rsx-stack {
                     display: flex;
@@ -313,7 +368,7 @@
                 ];
             @endphp
 
-            <div class="sct-pane-head">
+            <div class="sct-pane-head ppx-divide">
                 <div>
                     <h6>Public registration page</h6>
                     <p>Parents register their children from the parent portal, without signing in.</p>
@@ -689,13 +744,10 @@
 
         @php
             $cardErrors = $errors->hasAny(['overdraft_limit', 'topup_min', 'topup_max']);
-            $portalErrors = $errors->hasAny(['portal_url', 'portal_logo_file']);
+            $portalErrors = $errors->hasAny(['portal_url', 'portal_logo_file', 'registration_photo_file', 'registration_classes', 'registration_divisions']);
             $canteenErrors = $errors->hasAny(['school_days', 'school_days.*', 'pre_order_cutoff', 'pre_order_cutoff_day_before', 'pre_order_summary_emails', 'pre_order_category_ids', 'pre_order_category_ids.*', 'pre_order_branch_id', 'pre_order_user_id', 'pre_order_terms']);
         @endphp
-        <div class="scx-foot" x-show="pane === 'card' || pane === 'portal' || pane === 'canteen' || pane === 'registration'">
-            @if ($errors->hasAny(['registration_classes', 'registration_divisions']))
-                <button type="button" class="btn btn-link btn-sm text-danger p-0 me-auto" x-show="pane !== 'registration'" x-on:click="pane = 'registration'"><i class="fa fa-exclamation-circle me-1"></i>Fix Registration</button>
-            @endif
+        <div class="scx-foot" x-show="pane === 'card' || pane === 'portal' || pane === 'canteen'">
             @if ($cardErrors)
                 <button type="button" class="btn btn-link btn-sm text-danger p-0 me-auto" x-show="pane !== 'card'" x-on:click="pane = 'card'"><i class="fa fa-exclamation-circle me-1"></i>Fix Card</button>
             @endif
@@ -705,7 +757,7 @@
             @if ($canteenErrors)
                 <button type="button" class="btn btn-link btn-sm text-danger p-0 me-auto" x-show="pane !== 'canteen'" x-on:click="pane = 'canteen'"><i class="fa fa-exclamation-circle me-1"></i>Fix Canteen</button>
             @endif
-            <span class="scx-foot-note">Card, Parent Portal, Canteen and Registration save together.</span>
+            <span class="scx-foot-note">Card, Parent Portal and Canteen save together.</span>
             <button type="submit" class="btn btn-primary" wire:loading.attr="disabled" wire:target="save">
                 <span wire:loading.remove wire:target="save"><i class="fa fa-save me-1"></i> Save</span>
                 <span wire:loading wire:target="save"><i class="fa fa-spinner fa-spin me-1"></i> Saving…</span>

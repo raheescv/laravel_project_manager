@@ -231,8 +231,8 @@
   .srx *,.srx *::before,.srx *::after{animation:none!important;transition:none!important}
 }
 
-/* ---- Caterer branding (src/brand.js) ----
- * Every step of the form: the café photo behind a glass card. */
+/* ---- Background photo (Settings → Parent Portal, else VITE_BRAND_REGISTRATION_PHOTO) ----
+ * Every step of the form: the photo behind a glass card. No photo = the plain page above. */
 .srx--photo .srx-page{
   background:
     linear-gradient(180deg,color-mix(in oklab,var(--bg) 18%,transparent),color-mix(in oklab,var(--bg) 42%,transparent)),

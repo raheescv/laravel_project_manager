@@ -69,7 +69,8 @@ class ParentPortalController extends Controller
      *
      * Public. The school's name, logo, theme colour and currency — what the portal
      * paints before anyone signs in. `portal_logo` is the caterer's logo from
-     * Student Settings → Parent Portal (null = the portal's bundled one).
+     * Student Settings → Parent Portal (null = the portal's bundled one), and
+     * `registration_photo` the photo behind the registration form (null = bundled).
      * `registration_open` says whether new parents can register their children yet.
      * `terms` is the school's terms for parents (sanitised HTML, null = none), which
      * the portal asks a parent to agree to every time they sign in.
@@ -83,6 +84,7 @@ class ParentPortalController extends Controller
             'name' => tenant_cache('company_name', '') ?: config('app.name'),
             'logo' => tenant_cache('logo', null) ?: null,
             'portal_logo' => $settings->portalLogoUrl(),
+            'registration_photo' => $settings->registrationPhotoUrl(),
             'accent' => EmailTemplateRenderer::accent(),
             'currency' => [
                 'code' => $base['code'] ?? 'QAR',

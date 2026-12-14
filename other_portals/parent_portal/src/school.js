@@ -1,6 +1,7 @@
 import { reactive } from 'vue'
 
 import { fetchSchool } from '@/api/parent'
+import { brand } from '@/brand'
 
 /**
  * The school the portal belongs to: name, logo and currency, from the API.
@@ -25,6 +26,8 @@ export const school = reactive({
   logo: null,
   /** The caterer's logo uploaded in Student Settings → Parent Portal; wins over the bundled one (brand.js). */
   portalLogo: null,
+  /** The photo behind the registration form uploaded in Student Settings → Parent Portal; wins over the bundled one. */
+  registrationPhoto: null,
   currency: { code: 'QAR', decimals: 2 },
   contact: { mobile: null, email: null },
   registrationOpen: false,
@@ -39,11 +42,15 @@ function apply(data) {
     name: data.name || '',
     logo: data.logo || null,
     portalLogo: data.portal_logo || null,
+    registrationPhoto: data.registration_photo || null,
     currency: { code: data.currency?.code || 'QAR', decimals: Number.isInteger(data.currency?.decimals) ? data.currency.decimals : 2 },
     contact: { mobile: data.contact?.mobile || null, email: data.contact?.email || null },
     registrationOpen: Boolean(data.registration_open),
     terms: data.terms || null,
   })
+  const photo = school.registrationPhoto || brand.registrationPhoto
+  if (photo) document.documentElement.style.setProperty('--brand-photo', `url("${photo}")`)
+  else document.documentElement.style.removeProperty('--brand-photo')
   if (school.name) document.title = `${school.name} · Parent Portal`
   if (school.logo) document.querySelector('link[rel="icon"]')?.setAttribute('href', school.logo)
 }

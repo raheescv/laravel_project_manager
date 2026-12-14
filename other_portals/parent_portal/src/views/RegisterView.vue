@@ -6,6 +6,8 @@ import '@/assets/register.css'
 import BrandLogo from '@/components/BrandLogo.vue'
 import RegisterField from '@/components/RegisterField.vue'
 import ThemeToggle from '@/components/ThemeToggle.vue'
+import { brand } from '@/brand'
+import { school } from '@/school'
 import { session } from '@/session'
 
 /**
@@ -24,6 +26,8 @@ const blankStudent = () => ({ first_name: '', last_name: '', qid: '', class: '',
 const studentName = (student) => `${student.first_name} ${student.last_name}`.trim()
 
 const options = ref(null)
+/** A background photo from Settings (or the build); without one the form sits on the plain page. */
+const hasPhoto = computed(() => Boolean(school.registrationPhoto || brand.registrationPhoto))
 const loadError = ref('')
 
 const step = ref(1)
@@ -347,7 +351,7 @@ function enterMovesOn(event) {
 </script>
 
 <template>
-  <div class="srx srx--photo">
+  <div class="srx" :class="{ 'srx--photo': hasPhoto }">
     <div class="srx-page">
       <header class="srx-head">
         <div class="srx-brand">

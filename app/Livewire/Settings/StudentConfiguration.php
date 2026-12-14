@@ -17,8 +17,9 @@ use Livewire\WithFileUploads;
 
 /**
  * Settings → Student Cards: the school-wide overdraft limit, the top-up range
- * parents may pay online, where the parent portal app is published and the logo
- * it wears, and the canteen pre-orders parents can set up there.
+ * parents may pay online, the parent portal (where it is published, the logo and
+ * registration photo it wears, and its public registration form), and the
+ * canteen pre-orders parents can set up there.
  */
 class StudentConfiguration extends Component
 {
@@ -40,6 +41,13 @@ class StudentConfiguration extends Component
 
     /** A new portal logo picked in the Parent Portal pane. */
     public $portal_logo_file;
+
+    /** The saved registration background photo (a public-disk path); emptied by removeRegistrationPhoto() until Save. */
+    #[Locked]
+    public $registration_photo = '';
+
+    /** A new registration background photo picked in the Parent Portal pane. */
+    public $registration_photo_file;
 
     public $pre_orders_enabled = false;
 
@@ -88,6 +96,7 @@ class StudentConfiguration extends Component
         $this->topup_max = $settings->topupMax;
         $this->portal_url = (string) $settings->portalUrl;
         $this->portal_logo = (string) $settings->portalLogo;
+        $this->registration_photo = (string) $settings->registrationPhoto;
         $this->pre_orders_enabled = $settings->preOrdersEnabled;
         $this->school_days = array_map('strval', $settings->schoolDays);
         $this->pre_order_cutoff = $settings->preOrderCutoff;
@@ -113,6 +122,13 @@ class StudentConfiguration extends Component
         $this->portal_logo = '';
     }
 
+    /** Drops the picked or saved registration photo; the form falls back to its bundled one once saved. */
+    public function removeRegistrationPhoto(): void
+    {
+        $this->registration_photo_file = null;
+        $this->registration_photo = '';
+    }
+
     public function save(): void
     {
         abort_unless(auth()->user()?->can('student settings.edit'), 403);
@@ -123,6 +139,7 @@ class StudentConfiguration extends Component
             'topup_max' => ['required', 'numeric', 'gte:topup_min', 'max:1000000'],
             'portal_url' => ['nullable', 'url:http,https', 'max:255'],
             'portal_logo_file' => ['nullable', 'image', 'mimes:png,jpg,jpeg,webp', 'max:2048'],
+            'registration_photo_file' => ['nullable', 'image', 'mimes:png,jpg,jpeg,webp', 'max:4096'],
             'pre_orders_enabled' => ['boolean'],
             'school_days' => ['required', 'array', 'min:1'],
             'school_days.*' => ['integer', 'between:1,7'],
@@ -157,6 +174,9 @@ class StudentConfiguration extends Component
             'portal_logo_file.image' => 'The logo must be an image (PNG, JPG or WebP).',
             'portal_logo_file.mimes' => 'The logo must be an image (PNG, JPG or WebP).',
             'portal_logo_file.max' => 'The logo must be 2 MB or smaller.',
+            'registration_photo_file.image' => 'The background must be an image (JPG, PNG or WebP).',
+            'registration_photo_file.mimes' => 'The background must be an image (JPG, PNG or WebP).',
+            'registration_photo_file.max' => 'The background must be 4 MB or smaller.',
             'school_days.required' => 'Pick the days the canteen is open.',
             'school_days.min' => 'Pick the days the canteen is open.',
             'pre_order_cutoff.date_format' => 'Enter a time like 07:30.',
@@ -164,19 +184,22 @@ class StudentConfiguration extends Component
             'pre_order_category_ids.min' => 'Pick at least one category for the pre-order menu, or switch pre-orders off.',
         ]);
 
-        $previousLogo = StudentSettings::current()->portalLogo;
+        $previous = StudentSettings::current();
         $uploadedLogo = null;
+        $uploadedPhoto = null;
 
         try {
             DB::beginTransaction();
             (new EnsureAccountsAction())->execute();
             $uploadedLogo = $this->portal_logo_file?->store('parent_portal', 'public');
+            $uploadedPhoto = $this->registration_photo_file?->store('parent_portal', 'public');
             $settings = StudentSettings::fromArray([
                 'overdraft_limit' => $this->overdraft_limit,
                 'topup_min' => $this->topup_min,
                 'topup_max' => $this->topup_max,
                 'portal_url' => $this->portal_url,
                 'portal_logo' => $uploadedLogo ?: $this->portal_logo,
+                'registration_photo' => $uploadedPhoto ?: $this->registration_photo,
                 'pre_orders_enabled' => (bool) $this->pre_orders_enabled,
                 'school_days' => $this->school_days,
                 'pre_order_cutoff' => $this->pre_order_cutoff,
@@ -197,25 +220,28 @@ class StudentConfiguration extends Component
             Configuration::updateOrCreate(['key' => StudentSettings::KEY], ['value' => json_encode($settings->toArray())]);
             DB::commit();
 
-            if ($previousLogo && $previousLogo !== $settings->portalLogo) {
-                Storage::disk('public')->delete($previousLogo);
+            foreach ([[$previous->portalLogo, $settings->portalLogo], [$previous->registrationPhoto, $settings->registrationPhoto]] as [$old, $new]) {
+                if ($old && $old !== $new) {
+                    Storage::disk('public')->delete($old);
+                }
             }
             $this->portal_logo = (string) $settings->portalLogo;
             $this->portal_logo_file = null;
+            $this->registration_photo = (string) $settings->registrationPhoto;
+            $this->registration_photo_file = null;
 
             $this->dispatch('success', ['message' => 'Student card settings saved']);
             $this->dispatch('student-status', statuses: self::railStatus($settings));
         } catch (\Throwable $th) {
             DB::rollBack();
-            if ($uploadedLogo) {
-                Storage::disk('public')->delete($uploadedLogo);
-            }
+            Storage::disk('public')->delete(array_filter([$uploadedLogo, $uploadedPhoto]));
             $this->dispatch('error', ['message' => $th->getMessage()]);
         }
     }
 
     /**
-     * What the Student Cards tab rail shows for the Card, Parent Portal, Canteen and Registration panes.
+     * What the Student Cards tab rail shows for the Card, Parent Portal and Canteen panes.
+     * Parent Portal holds the registration form too, so it reads its open/closed state.
      *
      * @return array<string, array{text: string, tone: string}>
      */
@@ -226,13 +252,12 @@ class StudentConfiguration extends Component
 
         return [
             'card' => ['text' => 'Top-up '.$amount($settings->topupMin).'–'.$amount($settings->topupMax), 'tone' => 'info'],
-            'portal' => ['text' => $settings->portalLogo ? 'Own logo' : 'Default logo', 'tone' => 'info'],
+            'portal' => $settings->registrationAvailable()
+                ? ['text' => 'Registration open', 'tone' => 'live']
+                : ['text' => 'Registration closed', 'tone' => 'off'],
             'canteen' => $settings->preOrdersEnabled
                 ? ['text' => 'On · '.count($settings->schoolDays).' days', 'tone' => 'live']
                 : ['text' => 'Off', 'tone' => 'off'],
-            'registration' => $settings->registrationAvailable()
-                ? ['text' => 'Open · '.StudentSettings::registrationBranches()->count().' schools', 'tone' => 'live']
-                : ['text' => 'Closed', 'tone' => 'off'],
         ];
     }
 

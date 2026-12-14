@@ -1,5 +1,5 @@
 {{--
-    Settings → Student Cards: one panel, six panes. The rail lives here, outside
+    Settings → Student Cards: one panel, five panes. The rail lives here, outside
     the three Livewire forms, so their re-renders never reset it; each form marks
     its panes with x-show="pane === '…'" and reports its status back through the
     `student-status` browser event after a save.
@@ -9,7 +9,6 @@
         ['key' => 'card', 'icon' => 'fa-sliders', 'label' => 'Card'],
         ['key' => 'portal', 'icon' => 'fa-picture-o', 'label' => 'Parent Portal'],
         ['key' => 'canteen', 'icon' => 'fa-cutlery', 'label' => 'Canteen'],
-        ['key' => 'registration', 'icon' => 'fa-pencil-square-o', 'label' => 'Registration'],
         ['key' => 'qpay', 'icon' => 'fa-globe', 'label' => 'Debit · QPay'],
         ['key' => 'mpgs', 'icon' => 'fa-credit-card', 'label' => 'Credit · MPGS'],
     ];
@@ -79,7 +78,7 @@
 
         .sct-rail {
             display: grid;
-            grid-template-columns: repeat(4, minmax(0, 1fr));
+            grid-template-columns: repeat(5, minmax(0, 1fr));
             gap: 4px;
             width: 100%;
             padding: 4px;
@@ -212,6 +211,12 @@
 
         .sct .form-label {
             margin-bottom: .25rem;
+        }
+
+        @media (max-width: 1199.98px) {
+            .sct-rail {
+                grid-template-columns: repeat(3, minmax(0, 1fr));
+            }
         }
 
         @media (max-width: 767.98px) {

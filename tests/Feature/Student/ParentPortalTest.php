@@ -66,6 +66,21 @@ it('serves the parent portal logo from Student Settings, or null for the bundled
         ->toEndWith('/storage/parent_portal/caterer.png');
 });
 
+it('serves the registration background photo from Student Settings, or null for the bundled one', function (): void {
+    portalJson($this, 'GET', 'school')
+        ->assertOk()
+        ->assertJsonPath('data.registration_photo', null);
+
+    Configuration::updateOrCreate(
+        ['tenant_id' => $this->world->tenant->id, 'key' => StudentSettings::KEY],
+        ['value' => json_encode(['registration_photo' => 'parent_portal/cafe.jpg'])],
+    );
+
+    expect(portalJson($this, 'GET', 'school')->assertOk()->json('data.registration_photo'))
+        ->toStartWith('http')
+        ->toEndWith('/storage/parent_portal/cafe.jpg');
+});
+
 it('says registration is closed until the school lists a school', function (): void {
     portalJson($this, 'GET', 'school')
         ->assertOk()
