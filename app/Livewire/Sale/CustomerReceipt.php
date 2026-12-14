@@ -62,7 +62,8 @@ class CustomerReceipt extends Component
             'balance' => 0,
         ];
         if ($this->customer_id) {
-            $data = Sale::where('balance', '>', 0)
+            $data = Sale::where('sales.status', 'completed')
+                ->where('sales.balance', '>', 0)
                 ->when($this->search ?? '', function ($query, $value) {
                     return $query->where(function ($q) use ($value): void {
                         $value = trim($value);

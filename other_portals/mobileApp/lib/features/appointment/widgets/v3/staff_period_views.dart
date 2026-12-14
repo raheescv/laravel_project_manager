@@ -66,12 +66,15 @@ class StaffSpanSwitch extends StatelessWidget {
 
 /// ‹ 13 – 19 Dec › / ‹ December 2026 › — steps a week or a month at a time.
 class PeriodNav extends StatelessWidget {
-  const PeriodNav({super.key, required this.label, required this.onPrev, required this.onNext, this.onDark = false});
+  const PeriodNav({super.key, required this.label, required this.onPrev, required this.onNext, this.onDark = false, this.expand = false});
 
   final String label;
   final VoidCallback onPrev;
   final VoidCallback onNext;
   final bool onDark;
+
+  /// Fill the width given, arrows at its ends — where the week strip's sit.
+  final bool expand;
 
   @override
   Widget build(BuildContext context) {
@@ -91,13 +94,11 @@ class PeriodNav extends StatelessWidget {
             child: Icon(icon, size: 20, color: onDark ? Colors.white : p.textSecondary),
           ),
         );
-    return Row(mainAxisSize: MainAxisSize.min, children: [
+    final text = Text(label, textAlign: TextAlign.center, maxLines: 1, overflow: TextOverflow.ellipsis,
+        style: ui(size: 14, weight: FontWeight.w800, color: ink));
+    return Row(mainAxisSize: expand ? MainAxisSize.max : MainAxisSize.min, children: [
       arrow(Icons.chevron_left_rounded, onPrev),
-      SizedBox(
-        width: 136,
-        child: Text(label, textAlign: TextAlign.center, maxLines: 1, overflow: TextOverflow.ellipsis,
-            style: ui(size: 14, weight: FontWeight.w800, color: ink)),
-      ),
+      if (expand) Expanded(child: text) else SizedBox(width: 136, child: text),
       arrow(Icons.chevron_right_rounded, onNext),
     ]);
   }

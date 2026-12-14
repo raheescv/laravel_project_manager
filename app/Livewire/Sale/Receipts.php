@@ -84,7 +84,8 @@ class Receipts extends Component
             ->when($this->to_date ?? '', function ($query, $value) {
                 return $query->whereDate('date', '<=', date('Y-m-d', strtotime($value)));
             })
-            ->where('balance', '>', 0);
+            ->where('sales.status', 'completed')
+            ->where('sales.balance', '>', 0);
         $totalRow = clone $data;
         $data = $data
             ->select('accounts.name', 'sales.account_id')
