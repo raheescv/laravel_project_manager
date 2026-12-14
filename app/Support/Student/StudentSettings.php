@@ -63,6 +63,16 @@ final class StudentSettings
          * waits for the office.
          */
         public readonly bool $registrationAutoApprove = true,
+        /** The registration forms insist on each child's QID. Off = a child's QID may be left blank (11 digits when given). */
+        public readonly bool $registrationQidRequired = true,
+        /** The public registration form insists on the parent's QID. Off = it may be left blank (11 digits when given). */
+        public readonly bool $registrationParentQidRequired = true,
+        /**
+         * A new parent chooses their portal password on the registration form instead of
+         * from an emailed link. Approved on the spot, they are signed straight in; a form
+         * that waits for the office keeps the password for when it is approved.
+         */
+        public readonly bool $registrationPasswordOnForm = false,
         /** The cut-off falls on the day before the meal (18:00 the evening before), not on the day. */
         public readonly bool $preOrderCutoffDayBefore = false,
         /** Who gets the list of the next day's pre-orders once its cut-off passes. */
@@ -105,6 +115,9 @@ final class StudentSettings
             registrationClasses: self::listFrom($config['registration_classes'] ?? []) ?: self::DEFAULT_REGISTRATION_CLASSES,
             registrationDivisions: self::listFrom($config['registration_divisions'] ?? []) ?: self::DEFAULT_REGISTRATION_DIVISIONS,
             registrationAutoApprove: (bool) ($config['registration_auto_approve'] ?? true),
+            registrationQidRequired: (bool) ($config['registration_qid_required'] ?? true),
+            registrationParentQidRequired: (bool) ($config['registration_parent_qid_required'] ?? true),
+            registrationPasswordOnForm: (bool) ($config['registration_password_on_form'] ?? false),
             preOrderCutoffDayBefore: (bool) ($config['pre_order_cutoff_day_before'] ?? false),
             preOrderSummaryEmails: self::emailsFrom($config['pre_order_summary_emails'] ?? []),
             preOrderBranchId: ((int) ($config['pre_order_branch_id'] ?? 0)) ?: null,
@@ -150,6 +163,9 @@ final class StudentSettings
             'registration_classes' => $this->registrationClasses,
             'registration_divisions' => $this->registrationDivisions,
             'registration_auto_approve' => $this->registrationAutoApprove,
+            'registration_qid_required' => $this->registrationQidRequired,
+            'registration_parent_qid_required' => $this->registrationParentQidRequired,
+            'registration_password_on_form' => $this->registrationPasswordOnForm,
             'overdraft_limit' => $this->overdraftLimit,
             'topup_min' => $this->topupMin,
             'topup_max' => $this->topupMax,

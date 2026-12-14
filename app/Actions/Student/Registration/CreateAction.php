@@ -34,10 +34,16 @@ use Illuminate\Support\Str;
  * `existing_parent` is true when the form waits because the number belongs to
  * another parent, so the portal can say so without showing whose it is.
  *
+ * A `parent.password` (Settings: password on the form) is saved only on a parent
+ * this form creates, never on an existing one, so a form cannot take over another
+ * family's login. `password_set` comes back true then: approved on the spot, the
+ * caller signs the parent in instead of emailing a link (so no portal address is
+ * needed); waiting, the parent signs in with it once the office approves.
+ *
  * `school` is the id of the branch picked (a showcase branch): the child is
  * attached to it, which is their school.
  *
- * @param  array{school: string|int, parent: array{name: string, qid: string, phone: string, email: string}, students: array<int, array{name: string, qid: string, class: string, div: string, reg: string}>}  $data
+ * @param  array{school: string|int, parent: array{name: string, qid: ?string, phone: string, email: string, password?: string}, students: array<int, array{name: string, qid: ?string, class: string, div: string, reg: string}>}  $data
  */
 class CreateAction
 {
@@ -49,19 +55,21 @@ class CreateAction
                     'name' => self::properName($data['parent']['name']),
                     'mobile' => SyncAction::normalizeMobile($data['parent']['phone']),
                     'email' => trim($data['parent']['email']),
-                    'id_no' => $data['parent']['qid'],
+                    'id_no' => trim((string) ($data['parent']['qid'] ?? '')) ?: null,
                 ];
 
                 $branch = Branch::query()->findOrFail((int) $data['school']);
                 $existing = Guardian::where('mobile', $typed['mobile'])->first();
-                $guardian = $existing ?? $this->newPendingParent($typed);
+                $password = (string) ($data['parent']['password'] ?? '');
+                $passwordSet = ! $existing && $password !== '';
+                $guardian = $existing ?? $this->newPendingParent($typed, $passwordSet ? $password : null);
                 $ownFamily = $existing && $signedInGuardianId === $existing->id;
-                $note = $existing && ! $ownFamily ? Str::limit("Registered online. Parent entered: {$typed['name']}, QID {$typed['id_no']}, {$typed['email']}", 250) : null;
+                $note = $existing && ! $ownFamily ? Str::limit("Registered online. Parent entered: {$typed['name']}".($typed['id_no'] ? ", QID {$typed['id_no']}" : '').", {$typed['email']}", 250) : null;
 
                 foreach ($data['students'] as $student) {
                     $response = (new StudentCreateAction())->execute([
                         'name' => self::properName($student['name']),
-                        'id_no' => $student['qid'],
+                        'id_no' => trim((string) ($student['qid'] ?? '')) ?: null,
                         'grade' => $student['class'],
                         'section' => $student['div'],
                         'admission_no' => trim($student['reg']),
@@ -77,7 +85,7 @@ class CreateAction
 
                 $approved = $ownFamily
                     ? StudentSettings::current()->registrationAutoApprove
-                    : ! $existing && $this->approvesOnTheSpot();
+                    : ! $existing && $this->approvesOnTheSpot($passwordSet);
                 if ($approved) {
                     $response = (new ApproveAction())->execute($guardian->id, null);
                     if (! $response['success']) {
@@ -92,6 +100,7 @@ class CreateAction
                     'data' => $guardian,
                     'approved' => $approved,
                     'existing_parent' => $existing && ! $ownFamily,
+                    'password_set' => $passwordSet,
                 ];
             });
         } catch (\Throwable $th) {
@@ -113,18 +122,19 @@ class CreateAction
         return in_array($name, [mb_strtolower($name), mb_strtoupper($name)], true) ? mb_convert_case(mb_strtolower($name), MB_CASE_TITLE) : $name;
     }
 
-    private function approvesOnTheSpot(): bool
+    /** A parent who chose a password needs no emailed link, so no portal address either. */
+    private function approvesOnTheSpot(bool $passwordSet): bool
     {
         $settings = StudentSettings::current();
 
-        return $settings->registrationAutoApprove && $settings->portalLink() !== null;
+        return $settings->registrationAutoApprove && ($passwordSet || $settings->portalLink() !== null);
     }
 
-    private function newPendingParent(array $typed): Guardian
+    private function newPendingParent(array $typed, ?string $password): Guardian
     {
         $row = $typed + ['status' => Guardian::PENDING];
         validationHelper(Guardian::rules(), $row);
 
-        return Guardian::create($row);
+        return Guardian::create($password !== null ? $row + ['password' => $password] : $row);
     }
 }

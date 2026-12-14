@@ -14,7 +14,7 @@ use Illuminate\Support\Str;
 class GetRegistrationFormAction
 {
     /**
-     * @return array{schools: list<array{value: string, name: string, group: string, place: string, initial: string}>, classes: list<string>, divisions: list<string>}
+     * @return array{schools: list<array{value: string, name: string, group: string, place: string, initial: string}>, classes: list<string>, divisions: list<string>, qid_required: bool, parent_qid_required: bool, password_on_form: bool}
      */
     public function execute(): array
     {
@@ -24,6 +24,9 @@ class GetRegistrationFormAction
             'schools' => $settings->registrationOpen ? StudentSettings::registrationBranches()->map($this->schoolTile(...))->values()->all() : [],
             'classes' => $settings->registrationClasses,
             'divisions' => $settings->registrationDivisions,
+            'qid_required' => $settings->registrationQidRequired,
+            'parent_qid_required' => $settings->registrationParentQidRequired,
+            'password_on_form' => $settings->registrationPasswordOnForm,
         ];
     }
 

@@ -28,6 +28,8 @@ const alert = ref('')
 const result = ref(null)
 
 const schools = computed(() => options.value?.schools || [])
+/** Settings can make a child's QID optional: blank is then fine, but a QID typed in still needs 11 digits. */
+const qidRequired = computed(() => options.value?.qid_required !== false)
 /** "thameem rahman" → "Thameem Rahman"; a name typed with its own capitals is kept. */
 function properName(value) {
   const name = String(value || '').trim().replace(/\s+/g, ' ')
@@ -42,7 +44,7 @@ function problem(field) {
   const value = String(form[field] || '').trim()
   if (field === 'first_name') return value.length >= 2 ? '' : "Enter your child's first name."
   if (field === 'last_name') return value ? '' : "Enter your child's last name."
-  if (field === 'qid') return value.length === 11 ? '' : value ? `A QID has 11 digits. This one has ${value.length}.` : 'Enter the QID number.'
+  if (field === 'qid') return value.length === 11 || (!value && !qidRequired.value) ? '' : value ? `A QID has 11 digits. This one has ${value.length}.` : 'Enter the QID number.'
   if (field === 'reg') return value ? '' : 'Enter the registration number.'
   if (field === 'class') return value ? '' : 'Choose a grade.'
   return value ? '' : 'Choose a class.'
@@ -198,7 +200,7 @@ onMounted(load)
           <div v-for="field in [
               { key: 'first_name', label: 'First name', autocomplete: 'off', max: 50 },
               { key: 'last_name', label: 'Last name', autocomplete: 'off', max: 49 },
-              { key: 'qid', label: 'QID number', inputmode: 'numeric', max: 20, dir: 'ltr', placeholder: '11 digits' },
+              { key: 'qid', label: qidRequired ? 'QID number' : 'QID number (optional)', inputmode: 'numeric', max: 20, dir: 'ltr', placeholder: '11 digits' },
               { key: 'reg', label: 'Registration number', max: 30, dir: 'ltr', placeholder: 'From the school' },
             ]"
             :key="field.key"

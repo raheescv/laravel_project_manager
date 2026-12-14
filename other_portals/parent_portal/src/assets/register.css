@@ -75,6 +75,10 @@
 .srx-end .fa{display:none;color:var(--pos);font-size:15px}
 .srx-f.is-ok .srx-end .fa{display:inline-block}
 .srx-f.is-ok .srx-count{display:none}
+.srx-eye{display:grid;place-items:center;width:34px;height:34px;margin-inline-end:-6px;border:0;border-radius:50%;background:none;color:var(--ink-2);cursor:pointer}
+.srx-eye:hover{color:var(--ink);background:var(--line)}
+.srx-eye:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.srx-end .srx-eye .fa{display:inline-block;color:inherit;font-size:16px}
 .srx-f.is-bad .srx-ctl{box-shadow:inset 0 0 0 1.5px var(--neg);background:var(--neg-soft)}
 .srx-help{margin:5px 0 0;font-size:12.5px;color:var(--ink-2)}
 .srx-err{display:none;align-items:flex-start;gap:6px;margin:6px 0 0;font-size:13px;font-weight:700;color:var(--neg)}

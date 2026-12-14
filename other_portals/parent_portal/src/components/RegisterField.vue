@@ -1,9 +1,15 @@
 <script setup>
+import { ref, useAttrs } from 'vue'
+
 /**
  * One boxed text field on the registration form. Anything else passed to it
- * (inputmode, maxlength, placeholder…) goes on the input.
+ * (inputmode, maxlength, placeholder…) goes on the input. `revealable` makes it a
+ * password box with an eye button that shows or hides what was typed.
  */
 defineOptions({ inheritAttrs: false })
+
+const attrs = useAttrs()
+const shown = ref(false)
 
 defineProps({
   id: { type: String, required: true },
@@ -16,6 +22,7 @@ defineProps({
   count: { type: String, default: '' },
   help: { type: String, default: '' },
   wide: { type: Boolean, default: false },
+  revealable: { type: Boolean, default: false },
 })
 
 defineEmits(['edit', 'leave'])
@@ -32,12 +39,16 @@ defineEmits(['edit', 'leave'])
         :value="value"
         :data-path="path"
         :aria-invalid="error ? 'true' : 'false'"
+        :type="revealable ? (shown ? 'text' : 'password') : attrs.type"
         @input="$emit('edit', $event)"
         @blur="$emit('leave')"
       />
       <span class="srx-end">
         <span v-if="count" class="srx-count">{{ count }}</span>
         <i class="fa fa-check"></i>
+        <button v-if="revealable" class="srx-eye" type="button" :aria-label="shown ? 'Hide password' : 'Show password'" :aria-pressed="shown" :aria-controls="id" @click="shown = !shown">
+          <i :class="['fa', shown ? 'fa-eye-slash' : 'fa-eye']" aria-hidden="true"></i>
+        </button>
       </span>
     </div>
     <p v-if="help" class="srx-help">{{ help }}</p>

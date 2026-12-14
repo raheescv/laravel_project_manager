@@ -93,60 +93,339 @@
 
         {{-- Public registration page --}}
         <div class="scx-body" x-show="pane === 'registration'" x-cloak>
+            <style>
+                .rgx-stack {
+                    display: flex;
+                    flex-direction: column;
+                    gap: .85rem;
+                    transition: opacity .15s;
+                }
+
+                .rgx-stack.is-off {
+                    opacity: .5;
+                }
+
+                .rgx-card {
+                    padding: .95rem 1rem 1rem;
+                    border: 1px solid var(--scx-line-soft);
+                    border-radius: 14px;
+                }
+
+                .rgx-card-head {
+                    display: flex;
+                    align-items: center;
+                    gap: .55rem;
+                    margin-bottom: .35rem;
+                    font-weight: 700;
+                    color: var(--bs-emphasis-color);
+                }
+
+                .rgx-card-head .scx-ic {
+                    width: 28px;
+                    height: 28px;
+                    border-radius: 8px;
+                    font-size: .8rem;
+                }
+
+                .rgx-card-head small {
+                    margin-inline-start: auto;
+                    font-weight: 500;
+                    font-size: .72rem;
+                    color: var(--bs-secondary-color);
+                }
+
+                .rgx-rule {
+                    display: flex;
+                    align-items: center;
+                    gap: 1rem;
+                    padding: .75rem 0;
+                }
+
+                .rgx-rule + .rgx-rule {
+                    border-top: 1px solid var(--scx-line-soft);
+                }
+
+                .rgx-rule-text {
+                    flex: 1;
+                    min-width: 0;
+                }
+
+                .rgx-rule-text b {
+                    display: block;
+                    font-size: .8rem;
+                    font-weight: 600;
+                    color: var(--bs-emphasis-color);
+                }
+
+                .rgx-rule-text span {
+                    font-size: .74rem;
+                    color: var(--bs-secondary-color);
+                }
+
+                .rgx-seg {
+                    display: grid;
+                    grid-template-columns: 1fr 1fr;
+                    flex: none;
+                    width: 15.5rem;
+                    padding: 3px;
+                    border: 1px solid var(--scx-line-soft);
+                    border-radius: 10px;
+                    background: var(--bs-tertiary-bg);
+                }
+
+                .rgx-seg label {
+                    margin: 0;
+                    padding: .36rem .5rem;
+                    border-radius: 8px;
+                    font-size: .74rem;
+                    font-weight: 600;
+                    text-align: center;
+                    white-space: nowrap;
+                    color: var(--bs-secondary-color);
+                    cursor: pointer;
+                    user-select: none;
+                    transition: background .15s, color .15s, box-shadow .15s;
+                }
+
+                .rgx-seg label:hover {
+                    color: var(--bs-emphasis-color);
+                }
+
+                .rgx-seg .btn-check:checked + label {
+                    background: var(--scx-surface);
+                    color: var(--scx-acc);
+                    box-shadow: 0 1px 2px rgba(16, 24, 40, .12);
+                }
+
+                .rgx-seg .btn-check:focus-visible + label {
+                    outline: 2px solid var(--scx-acc);
+                    outline-offset: 1px;
+                }
+
+                .rgx-flow {
+                    display: grid;
+                    grid-template-columns: repeat(3, minmax(0, 1fr));
+                    gap: .5rem;
+                    margin-top: .6rem;
+                }
+
+                .rgx-step {
+                    --tone: var(--scx-acc);
+                    display: flex;
+                    gap: .6rem;
+                    padding: .7rem .75rem;
+                    border-radius: 12px;
+                    background: color-mix(in srgb, var(--tone) 7%, transparent);
+                }
+
+                .rgx-step.is-wait {
+                    --tone: var(--bs-warning);
+                }
+
+                .rgx-step.is-done {
+                    --tone: var(--bs-success);
+                }
+
+                .rgx-step i {
+                    display: grid;
+                    place-items: center;
+                    flex: none;
+                    width: 26px;
+                    height: 26px;
+                    border-radius: 50%;
+                    background: color-mix(in srgb, var(--tone) 16%, transparent);
+                    color: var(--tone);
+                    font-size: .75rem;
+                }
+
+                .rgx-step b {
+                    display: block;
+                    font-size: .78rem;
+                    color: var(--bs-emphasis-color);
+                }
+
+                .rgx-step span {
+                    font-size: .72rem;
+                    color: var(--bs-secondary-color);
+                }
+
+                .rgx-note {
+                    display: flex;
+                    gap: .45rem;
+                    margin-top: .6rem;
+                    font-size: .72rem;
+                    color: var(--bs-secondary-color);
+                }
+
+                .rgx-schools {
+                    display: flex;
+                    flex-wrap: wrap;
+                    align-content: flex-start;
+                    gap: .35rem;
+                    min-height: 9.5rem;
+                    padding: .6rem;
+                    border: 1px solid var(--scx-line);
+                    border-radius: var(--bs-border-radius);
+                }
+
+                @media (max-width: 767.98px) {
+                    .rgx-rule {
+                        flex-wrap: wrap;
+                    }
+
+                    .rgx-seg {
+                        width: 100%;
+                    }
+
+                    .rgx-flow {
+                        grid-template-columns: 1fr;
+                    }
+                }
+            </style>
+            @php
+                $autoApprove = (bool) $registration_auto_approve;
+                $passwordOnForm = (bool) $registration_password_on_form;
+                $registrationRules = [
+                    [
+                        'model' => 'registration_auto_approve', 'icon' => 'fa-check-square-o', 'title' => 'Approval of new families',
+                        'on' => 'Automatic', 'off' => 'Office review',
+                        'on_text' => "A new parent's children are added as soon as the form is sent.",
+                        'off_text' => 'Every form waits under Students → Registrations until you approve it.',
+                    ],
+                    [
+                        'model' => 'registration_password_on_form', 'icon' => 'fa-key', 'title' => 'Parent portal password',
+                        'on' => 'Set on the form', 'off' => 'Email a link',
+                        'on_text' => 'The parent chooses a password while registering. No email is needed.',
+                        'off_text' => 'After approval, the parent is emailed a link to set their password.',
+                    ],
+                    [
+                        'model' => 'registration_parent_qid_required', 'icon' => 'fa-user', 'title' => "Parent's QID",
+                        'on' => 'Required', 'off' => 'Optional',
+                        'on_text' => 'The parent must enter their 11-digit QID.',
+                        'off_text' => 'The parent may leave their QID blank.',
+                    ],
+                    [
+                        'model' => 'registration_qid_required', 'icon' => 'fa-child', 'title' => "Student's QID",
+                        'on' => 'Required', 'off' => 'Optional',
+                        'on_text' => "An 11-digit QID is needed for each child.",
+                        'off_text' => "A child's QID may be left blank.",
+                    ],
+                ];
+            @endphp
+
             <div class="sct-pane-head">
                 <div>
                     <h6>Public registration page</h6>
                     <p>Parents register their children from the parent portal, without signing in.</p>
                 </div>
-                <label class="form-switch scx-switch" for="sc_registration_auto_approve">
-                    {{ $registration_auto_approve ? 'Approve automatically' : 'Office approves' }}
-                    <input class="form-check-input" type="checkbox" role="switch" id="sc_registration_auto_approve" wire:model.live="registration_auto_approve">
+                <label class="form-switch scx-switch" for="sc_registration_enabled">
+                    {{ $registration_enabled ? 'Open' : 'Closed' }}
+                    <input class="form-check-input" type="checkbox" role="switch" id="sc_registration_enabled" wire:model.live="registration_enabled">
                 </label>
             </div>
-            <div class="alert alert-light border small py-2 mb-3">
-                <i class="fa fa-info-circle me-1"></i>
-                @if ($registration_auto_approve)
-                    A new parent's children are added at once and the parent is emailed a link to set their portal password. A form that uses the mobile number of a parent you already have still waits under Students → Registrations, so nobody can add a child to another family.
-                @else
-                    Each form waits under Students → Registrations until you approve it. The parent gets their portal link after that.
-                @endif
-            </div>
-            <div class="row g-3">
-                <div class="col-md-6">
-                    <div class="d-flex align-items-center justify-content-between mb-1">
-                        <span class="form-label mb-0">Schools</span>
-                        <label class="form-check form-switch mb-0" for="sc_registration_enabled">
-                            <input class="form-check-input" type="checkbox" role="switch" id="sc_registration_enabled" wire:model.live="registration_enabled">
-                            <span class="form-check-label small">{{ $registration_enabled ? 'Page open' : 'Page closed' }}</span>
-                        </label>
+
+            <div @class(['rgx-stack', 'is-off' => ! $registration_enabled])>
+                <section class="rgx-card">
+                    <div class="rgx-card-head">
+                        <span class="scx-ic"><i class="fa fa-sliders"></i></span>
+                        Registration rules
                     </div>
-                    <div class="border rounded p-2" style="min-height: 9.5rem;">
-                        @forelse ($registrationBranches as $branch)
-                            <span class="badge bg-light text-dark border me-1 mb-1 fw-semibold"><i class="fa fa-building-o me-1"></i>{{ $branch->name }}</span>
-                        @empty
-                            <span class="text-body-secondary small">No branch is on the showcase yet, so the page offers no school.</span>
-                        @endforelse
+                    @foreach ($registrationRules as $rule)
+                        <div class="rgx-rule">
+                            <div class="rgx-rule-text">
+                                <b>{{ $rule['title'] }}</b>
+                                <span>{{ $this->{$rule['model']} ? $rule['on_text'] : $rule['off_text'] }}</span>
+                            </div>
+                            <div class="rgx-seg" role="radiogroup" aria-label="{{ $rule['title'] }}">
+                                <input type="radio" class="btn-check" id="sc_{{ $rule['model'] }}_on" value="1" wire:model.live="{{ $rule['model'] }}" autocomplete="off">
+                                <label for="sc_{{ $rule['model'] }}_on">{{ $rule['on'] }}</label>
+                                <input type="radio" class="btn-check" id="sc_{{ $rule['model'] }}_off" value="0" wire:model.live="{{ $rule['model'] }}" autocomplete="off">
+                                <label for="sc_{{ $rule['model'] }}_off">{{ $rule['off'] }}</label>
+                            </div>
+                        </div>
+                    @endforeach
+                    <div class="rgx-note">
+                        <i class="fa fa-info-circle mt-1"></i>
+                        <span>An optional QID can be left blank, but one that is entered must have 11 digits.</span>
                     </div>
-                    <div class="form-text">
-                        The branches shown on the showcase, from Settings → Branches. A registered child is attached to the branch picked, and their pre-orders are sold there.
+                </section>
+
+                <section class="rgx-card">
+                    <div class="rgx-card-head">
+                        <span class="scx-ic"><i class="fa fa-road"></i></span>
+                        What happens after a new parent submits
+                        <small>Updates as you change the rules</small>
                     </div>
-                </div>
-                <div class="col-6 col-md-3">
-                    <label class="form-label" for="sc_registration_classes">Classes</label>
-                    <textarea id="sc_registration_classes" class="form-control" rows="7" wire:model="registration_classes"></textarea>
-                    <div class="form-text">One per line.</div>
-                    @error('registration_classes')
-                        <div class="text-danger small">{{ $message }}</div>
-                    @enderror
-                </div>
-                <div class="col-6 col-md-3">
-                    <label class="form-label" for="sc_registration_divisions">Divisions</label>
-                    <textarea id="sc_registration_divisions" class="form-control" rows="7" wire:model="registration_divisions"></textarea>
-                    <div class="form-text">One per line.</div>
-                    @error('registration_divisions')
-                        <div class="text-danger small">{{ $message }}</div>
-                    @enderror
-                </div>
+                    <div class="rgx-flow">
+                        <div class="rgx-step">
+                            <i class="fa fa-pencil"></i>
+                            <div>
+                                <b>1. Fills in the form</b>
+                                <span>School, parent details{{ $passwordOnForm ? ', a password' : '' }} and each child.</span>
+                            </div>
+                        </div>
+                        <div @class(['rgx-step', 'is-done' => $autoApprove, 'is-wait' => ! $autoApprove])>
+                            <i @class(['fa', 'fa-check' => $autoApprove, 'fa-clock-o' => ! $autoApprove])></i>
+                            <div>
+                                <b>2. {{ $autoApprove ? 'Added at once' : 'Waits for the office' }}</b>
+                                <span>{{ $autoApprove ? 'The children appear on the parent portal straight away.' : 'You approve or reject it under Students → Registrations.' }}</span>
+                            </div>
+                        </div>
+                        <div class="rgx-step is-done">
+                            <i @class(['fa', 'fa-sign-in' => $passwordOnForm, 'fa-envelope' => ! $passwordOnForm])></i>
+                            <div>
+                                <b>3. {{ $passwordOnForm ? ($autoApprove ? 'Signed straight in' : 'Signs in after approval') : 'Gets a password link' }}</b>
+                                <span>
+                                    @if ($passwordOnForm)
+                                        With their mobile number and the password they chose.
+                                    @else
+                                        An email {{ $autoApprove ? 'right away' : 'once you approve' }}, to set the portal password.
+                                    @endif
+                                </span>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="rgx-note">
+                        <i class="fa fa-shield mt-1"></i>
+                        <span>A form that uses the mobile number of a parent you already have always waits for the office, and never changes that parent's password, so nobody can add a child to another family.</span>
+                    </div>
+                </section>
+
+                <section class="rgx-card">
+                    <div class="rgx-card-head">
+                        <span class="scx-ic"><i class="fa fa-list-ul"></i></span>
+                        Form choices
+                    </div>
+                    <div class="row g-3 mt-0">
+                        <div class="col-md-6">
+                            <span class="form-label d-block">Schools</span>
+                            <div class="rgx-schools">
+                                @forelse ($registrationBranches as $branch)
+                                    <span class="badge bg-body-tertiary text-body border fw-semibold py-2 px-2"><i class="fa fa-building-o me-1"></i>{{ $branch->name }}</span>
+                                @empty
+                                    <span class="text-body-secondary small">No branch is on the showcase yet, so the page offers no school.</span>
+                                @endforelse
+                            </div>
+                            <div class="form-text">The branches shown on the showcase (Settings → Branches). A child belongs to the branch the parent picks, and their pre-orders are sold there.</div>
+                        </div>
+                        <div class="col-6 col-md-3">
+                            <label class="form-label" for="sc_registration_classes">Grades</label>
+                            <textarea id="sc_registration_classes" class="form-control" rows="7" wire:model="registration_classes"></textarea>
+                            <div class="form-text">One per line, e.g. KG1, 1, 2.</div>
+                            @error('registration_classes')
+                                <div class="text-danger small">{{ $message }}</div>
+                            @enderror
+                        </div>
+                        <div class="col-6 col-md-3">
+                            <label class="form-label" for="sc_registration_divisions">Classes</label>
+                            <textarea id="sc_registration_divisions" class="form-control" rows="7" wire:model="registration_divisions"></textarea>
+                            <div class="form-text">One per line, e.g. A, B, C.</div>
+                            @error('registration_divisions')
+                                <div class="text-danger small">{{ $message }}</div>
+                            @enderror
+                        </div>
+                    </div>
+                </section>
             </div>
         </div>
 

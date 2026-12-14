@@ -675,3 +675,198 @@ it('moves each saved school onto the matching branch before the school column go
         ->and($branchOf($unknown))->toBeNull()
         ->and(Illuminate\Support\Facades\Schema::hasColumn('student_details', 'school'))->toBeFalse();
 });
+
+it('insists on a QID by default and tells the portal so', function (): void {
+    $this->getJson($this->formUrl)->assertSuccessful()->assertJsonPath('data.qid_required', true);
+
+    $this->postJson($this->storeUrl, registrationPayload(['parent' => ['qid' => ''], 'students' => [0 => ['qid' => '']]]))
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors(['parent.qid', 'students.0.qid']);
+});
+
+it('takes children without QIDs when settings make the student QID optional', function (): void {
+    Configuration::where('key', StudentSettings::KEY)->update(['value' => json_encode(['registration_enabled' => true, 'registration_auto_approve' => false, 'registration_qid_required' => false])]);
+
+    $this->getJson($this->formUrl)->assertSuccessful()->assertJsonPath('data.qid_required', false);
+
+    $this->postJson($this->storeUrl, registrationPayload(['students' => [0 => ['qid' => ''], 1 => ['qid' => null]]]))
+        ->assertCreated();
+
+    expect(Guardian::where('mobile', '55123344')->sole()->id_no)->toBe('28463401234')
+        ->and(Account::whereIn('name', ['Aisha Rahman', 'Yusuf Rahman'])->pluck('id_no')->all())->toBe([null, null]);
+});
+
+it('keeps the parent QID required on its own switch and still checks a child QID that is given when the student QID is optional', function (): void {
+    Configuration::where('key', StudentSettings::KEY)->update(['value' => json_encode(['registration_enabled' => true, 'registration_qid_required' => false])]);
+
+    $this->postJson($this->storeUrl, registrationPayload(['parent' => ['qid' => ''], 'students' => [0 => ['qid' => '123'], 1 => ['qid' => '']]]))
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors(['parent.qid', 'students.0.qid'])
+        ->assertJsonMissingValidationErrors(['students.1.qid']);
+});
+
+it('saves the QID required switch from settings', function (): void {
+    $this->world->user->givePermissionTo(Permission::firstOrCreate(['name' => 'student settings.edit', 'guard_name' => 'web']));
+
+    Livewire::actingAs($this->world->user)->test(StudentConfiguration::class)
+        ->assertSet('registration_qid_required', true)
+        ->set('registration_qid_required', false)
+        ->call('save')
+        ->assertHasNoErrors();
+
+    expect(StudentSettings::current()->registrationQidRequired)->toBeFalse();
+});
+
+it('takes a parent without a QID when settings make the parent QID optional', function (): void {
+    Configuration::where('key', StudentSettings::KEY)->update(['value' => json_encode(['registration_enabled' => true, 'registration_auto_approve' => false, 'registration_parent_qid_required' => false])]);
+
+    $this->getJson($this->formUrl)->assertSuccessful()
+        ->assertJsonPath('data.parent_qid_required', false)
+        ->assertJsonPath('data.qid_required', true);
+
+    $this->postJson($this->storeUrl, registrationPayload(['students' => [0 => ['qid' => '']]]))
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors(['students.0.qid'])
+        ->assertJsonMissingValidationErrors(['parent.qid']);
+
+    $this->postJson($this->storeUrl, registrationPayload(['parent' => ['qid' => '123']]))
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors(['parent.qid']);
+
+    $this->postJson($this->storeUrl, registrationPayload(['parent' => ['qid' => '']]))->assertCreated();
+
+    expect(Guardian::where('mobile', '55123344')->sole()->id_no)->toBeNull();
+});
+
+it('saves the parent QID required switch from settings', function (): void {
+    $this->world->user->givePermissionTo(Permission::firstOrCreate(['name' => 'student settings.edit', 'guard_name' => 'web']));
+
+    Livewire::actingAs($this->world->user)->test(StudentConfiguration::class)
+        ->assertSet('registration_parent_qid_required', true)
+        ->set('registration_parent_qid_required', false)
+        ->call('save')
+        ->assertHasNoErrors()
+        ->assertSee('The parent may leave their QID blank.');
+
+    expect(StudentSettings::current()->registrationParentQidRequired)->toBeFalse()
+        ->and(StudentSettings::current()->registrationQidRequired)->toBeTrue();
+});
+
+function passwordOnForm(PosWorld $world, bool $autoApprove = true): void
+{
+    Configuration::updateOrCreate(
+        ['tenant_id' => $world->tenant->id, 'key' => StudentSettings::KEY],
+        ['value' => json_encode(['registration_enabled' => true, 'registration_auto_approve' => $autoApprove, 'registration_password_on_form' => true])],
+    );
+}
+
+it('asks for the parent password on the form only when settings say so', function (): void {
+    $this->getJson($this->formUrl)->assertSuccessful()->assertJsonPath('data.password_on_form', false);
+
+    passwordOnForm($this->world);
+
+    $this->getJson($this->formUrl)->assertSuccessful()->assertJsonPath('data.password_on_form', true);
+    $this->postJson($this->storeUrl, registrationPayload())
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors(['parent.password' => 'Choose a password for the parent portal.']);
+    $this->postJson($this->storeUrl, registrationPayload(['parent' => ['password' => 'short', 'password_confirmation' => 'short']]))
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors(['parent.password' => 'Use at least 8 characters.']);
+    $this->postJson($this->storeUrl, registrationPayload(['parent' => ['password' => 'family-pass-1', 'password_confirmation' => 'family-pass-2']]))
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors(['parent.password' => 'The two passwords do not match.']);
+});
+
+it('ignores a password sent while settings email the link instead', function (): void {
+    Mail::fake();
+    approveAutomatically($this->world);
+
+    $this->postJson($this->storeUrl, registrationPayload(['parent' => ['password' => 'family-pass-1', 'password_confirmation' => 'family-pass-1']]))
+        ->assertCreated()
+        ->assertJsonPath('data.password_set', false)
+        ->assertJsonPath('data.session', null)
+        ->assertJsonPath('data.email', 'mohammed@example.com');
+
+    expect(Guardian::where('mobile', '55123344')->sole()->password)->toBeNull();
+});
+
+it('signs a new parent straight in with the password from the form and sends no email', function (): void {
+    Mail::fake();
+    passwordOnForm($this->world);
+    config(['services.parent_portal.url' => null]);
+
+    $response = $this->postJson($this->storeUrl, registrationPayload(['parent' => ['password' => 'family-pass-1', 'password_confirmation' => 'family-pass-1']]))
+        ->assertCreated()
+        ->assertJsonPath('data.approved', true)
+        ->assertJsonPath('data.email', null)
+        ->assertJsonPath('data.password_set', true)
+        ->assertJsonPath('data.session.parent.mobile', '55123344');
+
+    $parent = Guardian::where('mobile', '55123344')->sole();
+    expect($response->json('data.session.token'))->toBeString()->not->toBeEmpty()
+        ->and($parent->status)->toBe(Guardian::ACTIVE)
+        ->and($parent->isPendingInvite())->toBeFalse()
+        ->and($parent->invite_token_hash)->toBeNull()
+        ->and(StudentDetail::where('status', 'active')->count())->toBe(2);
+    Mail::assertNothingSent();
+
+    $this->withoutToken()->postJson($this->world->url('/api/v1/parent/login'), ['login' => '55123344', 'password' => 'family-pass-1'])->assertSuccessful();
+});
+
+it('keeps the chosen password for a parent whose form waits for the office', function (): void {
+    Mail::fake();
+    passwordOnForm($this->world, autoApprove: false);
+    $login = fn () => $this->withoutToken()->postJson($this->world->url('/api/v1/parent/login'), ['login' => '55123344', 'password' => 'family-pass-1']);
+
+    $this->postJson($this->storeUrl, registrationPayload(['parent' => ['password' => 'family-pass-1', 'password_confirmation' => 'family-pass-1']]))
+        ->assertCreated()
+        ->assertJsonPath('data.approved', false)
+        ->assertJsonPath('data.password_set', true)
+        ->assertJsonPath('data.session', null);
+
+    $login()->assertUnprocessable()->assertJsonPath('message', 'Your registration is waiting for the school office. You can sign in once they approve it.');
+
+    allowRegistrations($this->world);
+    $parent = Guardian::where('mobile', '55123344')->sole();
+    Livewire::actingAs($this->world->user)->test(RegistrationTable::class)->call('approve', $parent->id);
+
+    Mail::assertNothingSent();
+    $login()->assertSuccessful();
+});
+
+it('never sets a password on an existing parent from the public form', function (): void {
+    Mail::fake();
+    passwordOnForm($this->world);
+    $existing = Guardian::create([
+        'name' => 'Real Parent', 'mobile' => '55123344', 'email' => 'real@example.com', 'id_no' => '11111111111',
+        'password' => 'secret-password', 'status' => 'active',
+    ]);
+
+    $this->postJson($this->storeUrl, registrationPayload(['parent' => ['password' => 'taken-over-1', 'password_confirmation' => 'taken-over-1']]))
+        ->assertCreated()
+        ->assertJsonPath('data.approved', false)
+        ->assertJsonPath('data.password_set', false)
+        ->assertJsonPath('data.session', null);
+
+    $this->withoutToken()->postJson($this->world->url('/api/v1/parent/login'), ['login' => '55123344', 'password' => 'secret-password'])->assertSuccessful();
+    $this->withoutToken()->postJson($this->world->url('/api/v1/parent/login'), ['login' => '55123344', 'password' => 'taken-over-1'])->assertUnprocessable();
+});
+
+it('saves the password on the form switch from settings', function (): void {
+    $this->world->user->givePermissionTo(Permission::firstOrCreate(['name' => 'student settings.edit', 'guard_name' => 'web']));
+
+    Livewire::actingAs($this->world->user)->test(StudentConfiguration::class)
+        ->assertSet('registration_password_on_form', false)
+        ->set('registration_password_on_form', true)
+        ->call('save')
+        ->assertHasNoErrors()
+        ->assertSee('The parent chooses a password while registering. No email is needed.')->assertSee('Signs in after approval');
+
+    expect(StudentSettings::current()->registrationPasswordOnForm)->toBeTrue();
+});
+
+it('signs a parent in by mobile with or without the country code', function (string $typed): void {
+    Guardian::create(['name' => 'Coded Parent', 'mobile' => '55123344', 'email' => 'coded@example.com', 'password' => 'family-pass-1', 'status' => 'active']);
+
+    $this->withoutToken()->postJson($this->world->url('/api/v1/parent/login'), ['login' => $typed, 'password' => 'family-pass-1'])->assertSuccessful();
+})->with(['55123344', '5512 3344', '+974 5512 3344', '+97455123344', '0097455123344', 'coded@example.com']);

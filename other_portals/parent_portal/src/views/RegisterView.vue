@@ -10,10 +10,12 @@ import { session } from '@/session'
 
 /**
  * The public form a new parent fills in: school, their own details, then each
- * child. Nothing here signs anyone in. Every child waits for the office to
- * approve them, and the parent's portal link comes after that.
+ * child. Usually nothing here signs anyone in: the parent's portal link comes by
+ * email. When the school lets parents choose their password on the form, a new
+ * parent approved on the spot gets a sign-in back and lands in the portal.
  */
 const PARENT_FIELDS = ['first_name', 'last_name', 'qid', 'phone', 'email']
+const PASSWORD_FIELDS = ['password', 'password_confirmation']
 const STUDENT_FIELDS = ['first_name', 'last_name', 'qid', 'class', 'div', 'reg']
 const ORDINALS = ['First', 'Second', 'Third', 'Fourth', 'Fifth', 'Sixth']
 
@@ -32,7 +34,7 @@ const schoolName = computed(() => {
   const tile = options.value?.schools.find((school) => school.value === chosenSchool.value)
   return tile?.name || tile?.place || ''
 })
-const parent = reactive({ first_name: '', last_name: '', qid: '', phone: '', email: '' })
+const parent = reactive({ first_name: '', last_name: '', qid: '', phone: '', email: '', password: '', password_confirmation: '' })
 /** The API keeps one name: first and last joined. */
 const parentName = computed(() => properName(`${parent.first_name} ${parent.last_name}`))
 const students = ref([blankStudent()])
@@ -43,13 +45,15 @@ const serverErrors = ref({})
 const sending = ref(false)
 const alert = ref('')
 const done = ref(false)
-/** What the API said about the form: { approved, email }. Approved = the set-password email is on its way. */
+/** What the API said about the form: { approved, email, existing_parent, password_set, session }. */
 const result = ref(null)
 const botField = ref('')
 const panel = ref(null)
 const doneCard = ref(null)
 
-const parentPaths = PARENT_FIELDS.map((field) => `parent.${field}`)
+/** Settings can let a new parent choose their portal password here; a signed-in parent already has one. */
+const asksPassword = computed(() => Boolean(options.value?.password_on_form) && !session.signedIn)
+const parentPaths = computed(() => [...PARENT_FIELDS, ...(asksPassword.value ? PASSWORD_FIELDS : [])].map((field) => `parent.${field}`))
 const studentPaths = (index) => STUDENT_FIELDS.map((field) => `s.${index}.${field}`)
 
 const goLabel = computed(() => {
@@ -93,20 +97,28 @@ function write(path, value) {
   else students.value[+key][field] = value
 }
 
-function checkQid(value) {
-  if (!value) return 'Enter the QID number.'
+/** Settings can make the parent's and each child's QID optional: blank is then fine, but a QID typed in still needs 11 digits. */
+const parentQidRequired = computed(() => options.value?.parent_qid_required !== false)
+const studentQidRequired = computed(() => options.value?.qid_required !== false)
+const parentQidLabel = computed(() => (parentQidRequired.value ? 'QID number' : 'QID number (optional)'))
+const studentQidLabel = computed(() => (studentQidRequired.value ? 'QID number' : 'QID number (optional)'))
+
+function checkQid(value, required = true) {
+  if (!value) return required ? 'Enter the QID number.' : ''
   return value.length === 11 ? '' : `A QID has 11 digits. This one has ${value.length}.`
 }
 
 function problem(path) {
   if (serverErrors.value[path]) return serverErrors.value[path]
-  const value = String(read(path) ?? '').trim()
   const [group, key, field] = path.split('.')
+  if (group === 'parent' && key === 'password') return String(parent.password).length >= 8 ? '' : 'Use at least 8 characters.'
+  if (group === 'parent' && key === 'password_confirmation') return parent.password_confirmation === parent.password ? '' : 'The two passwords do not match.'
+  const value = String(read(path) ?? '').trim()
 
   if (group === 'parent') {
     if (key === 'first_name') return value.length >= 2 ? '' : 'Enter your first name.'
     if (key === 'last_name') return value ? '' : 'Enter your last name.'
-    if (key === 'qid') return checkQid(value)
+    if (key === 'qid') return checkQid(value, parentQidRequired.value)
     if (key === 'phone') return /^\d{8}$/.test(value) ? '' : 'Enter your 8-digit mobile number.'
     return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value) ? '' : 'Enter a full email, like name@example.com.'
   }
@@ -115,7 +127,7 @@ function problem(path) {
   const twin = (name) => students.value.some((student, i) => i !== index && String(student[name]).trim() === value)
   if (field === 'first_name') return value.length >= 2 ? '' : "Enter your child's first name."
   if (field === 'last_name') return value ? '' : "Enter your child's last name."
-  if (field === 'qid') return checkQid(value) || (twin('qid') ? 'You already added a child with this QID.' : '')
+  if (field === 'qid') return checkQid(value, studentQidRequired.value) || (value && twin('qid') ? 'You already added a child with this QID.' : '')
   if (field === 'class') return value ? '' : 'Choose a grade.'
   if (field === 'div') return value ? '' : 'Choose a class.'
   if (!value) return 'Enter the registration number.'
@@ -171,12 +183,14 @@ function edit(path, event) {
   if (path.endsWith('.phone')) input.value = localMobile(digitsOf(input.value))
   write(path, input.value)
   clearServerError(path)
+  if (path === 'parent.password_confirmation') clearServerError('parent.password')
   if (path.endsWith('.qid') && input.value.length === 11) touched.add(path)
   if (path.endsWith('.phone') && input.value.length === 8) touched.add(path)
 }
 
 function leave(path) {
   if (String(read(path)).trim() !== '') touched.add(path)
+  if (path === 'parent.password' && parent.password_confirmation) touched.add('parent.password_confirmation')
 }
 
 function choose(path, value) {
@@ -244,7 +258,7 @@ function undoRemove() {
 
 function next() {
   if (step.value === 2) {
-    if (!failOn(parentPaths)) goTo(3)
+    if (!failOn(parentPaths.value)) goTo(3)
     return
   }
   if (failOn(studentPaths(open.value))) return
@@ -262,12 +276,14 @@ async function send() {
   sending.value = true
   alert.value = ''
   try {
+    const password = asksPassword.value ? { password: parent.password, password_confirmation: parent.password_confirmation } : {}
     result.value = await submitRegistration({
       school: chosenSchool.value,
-      parent: { name: parentName.value, qid: parent.qid, phone: parent.phone, email: parent.email },
+      parent: { name: parentName.value, qid: parent.qid, phone: parent.phone, email: parent.email, ...password },
       students: students.value.map(({ first_name, last_name, ...student }) => ({ ...student, name: properName(`${first_name} ${last_name}`) })),
       contact_ref: botField.value,
     })
+    if (result.value?.session) session.start(result.value.session, true)
     done.value = true
     window.scrollTo({ top: 0 })
     nextTick(() => doneCard.value?.focus({ preventScroll: true }))
@@ -376,7 +392,11 @@ function enterMovesOn(event) {
               <span>{{ classText(student) }}</span><b>{{ properName(studentName(student)) }}</b>
             </div>
           </div>
-          <p v-if="result?.approved && result.email" class="srx-next srx-next--sent">
+          <p v-if="result?.session" class="srx-next srx-next--sent">
+            <i class="fa fa-check-circle"></i>
+            <span>Your parent portal is ready and you are signed in. Next time, sign in with your mobile number <b dir="ltr">{{ parent.phone }}</b> or your email <b dir="ltr">{{ parent.email }}</b>, and the password you chose.</span>
+          </p>
+          <p v-else-if="result?.approved && result.email" class="srx-next srx-next--sent">
             <i class="fa fa-envelope"></i>
             <span>Confirmation mail has been sent to <b>{{ result.email }}</b>. Please follow the link in it to set your password.</span>
           </p>
@@ -388,12 +408,16 @@ function enterMovesOn(event) {
             <i class="fa fa-info-circle"></i>
             <span>This mobile number already has a parent portal account. The office will check the registration and add the {{ students.length > 1 ? 'children' : 'child' }} to that account. Sign in with its existing password; no new link is sent.</span>
           </p>
+          <p v-else-if="result?.password_set" class="srx-next">
+            <i class="fa fa-info-circle"></i>
+            <span>Once the office has checked them, you can sign in with your mobile number <b dir="ltr">{{ parent.phone }}</b> or your email <b dir="ltr">{{ parent.email }}</b>, and the password you chose.</span>
+          </p>
           <p v-else class="srx-next">
             <i class="fa fa-info-circle"></i>
             <span>Once the office has checked them, we'll email <b>{{ parent.email }}</b> a link to set your parent portal password.</span>
           </p>
           <RouterLink class="srx-btn srx-btn--go srx-done__link" :to="{ name: session.signedIn ? 'home' : 'login' }">
-            <span>{{ session.signedIn ? 'Back to my children' : 'Go to sign in' }}</span><i class="fa fa-arrow-right"></i>
+            <span>{{ result?.session ? 'Go to my parent portal' : session.signedIn ? 'Back to my children' : 'Go to sign in' }}</span><i class="fa fa-arrow-right"></i>
           </RouterLink>
         </div>
 
@@ -428,9 +452,13 @@ function enterMovesOn(event) {
                 <div class="srx-fields srx-fields--two">
                   <RegisterField id="p_first_name" path="parent.first_name" label="First name" :value="parent.first_name" :error="errorFor('parent.first_name')" :ok="isOk('parent.first_name')" autocomplete="given-name" enterkeyhint="next" maxlength="50" placeholder="As on your QID" @edit="edit('parent.first_name', $event)" @leave="leave('parent.first_name')" />
                   <RegisterField id="p_last_name" path="parent.last_name" label="Last name" :value="parent.last_name" :error="errorFor('parent.last_name')" :ok="isOk('parent.last_name')" autocomplete="family-name" enterkeyhint="next" maxlength="49" placeholder="As on your QID" @edit="edit('parent.last_name', $event)" @leave="leave('parent.last_name')" />
-                  <RegisterField id="p_qid" path="parent.qid" label="QID number" dir="ltr" :value="parent.qid" :error="errorFor('parent.qid')" :ok="isOk('parent.qid')" :count="countFor('parent.qid')" inputmode="numeric" autocomplete="off" enterkeyhint="next" maxlength="20" placeholder="11 digits" @edit="edit('parent.qid', $event)" @leave="leave('parent.qid')" />
+                  <RegisterField id="p_qid" path="parent.qid" :label="parentQidLabel" dir="ltr" :value="parent.qid" :error="errorFor('parent.qid')" :ok="isOk('parent.qid')" :count="countFor('parent.qid')" inputmode="numeric" autocomplete="off" enterkeyhint="next" maxlength="20" placeholder="11 digits" @edit="edit('parent.qid', $event)" @leave="leave('parent.qid')" />
                   <RegisterField id="p_phone" path="parent.phone" label="Mobile number" prefix="+974" :value="parent.phone" :error="errorFor('parent.phone')" :ok="isOk('parent.phone')" type="tel" inputmode="numeric" autocomplete="tel-national" enterkeyhint="next" maxlength="16" placeholder="5512 3456" @edit="edit('parent.phone', $event)" @leave="leave('parent.phone')" />
-                  <RegisterField id="p_email" path="parent.email" label="Email" dir="ltr" wide help="We'll send your portal sign-in link here." :value="parent.email" :error="errorFor('parent.email')" :ok="isOk('parent.email')" type="email" inputmode="email" autocomplete="email" autocapitalize="none" enterkeyhint="done" maxlength="150" placeholder="name@example.com" @edit="edit('parent.email', $event)" @leave="leave('parent.email')" />
+                  <RegisterField id="p_email" path="parent.email" label="Email" dir="ltr" wide :help="asksPassword ? 'For messages from the school, and a link if you forget your password.' : 'We\'ll send your portal sign-in link here.'" :value="parent.email" :error="errorFor('parent.email')" :ok="isOk('parent.email')" type="email" inputmode="email" autocomplete="email" autocapitalize="none" :enterkeyhint="asksPassword ? 'next' : 'done'" maxlength="150" placeholder="name@example.com" @edit="edit('parent.email', $event)" @leave="leave('parent.email')" />
+                  <template v-if="asksPassword">
+                    <RegisterField id="p_password" path="parent.password" label="Choose a password" dir="ltr" help="At least 8 characters. You'll use it with your mobile number to sign in." :value="parent.password" :error="errorFor('parent.password')" :ok="isOk('parent.password')" revealable autocomplete="new-password" autocapitalize="none" enterkeyhint="next" maxlength="100" @edit="edit('parent.password', $event)" @leave="leave('parent.password')" />
+                    <RegisterField id="p_password_confirmation" path="parent.password_confirmation" label="Type it again" dir="ltr" :value="parent.password_confirmation" :error="errorFor('parent.password_confirmation')" :ok="isOk('parent.password_confirmation')" revealable autocomplete="new-password" autocapitalize="none" enterkeyhint="done" maxlength="100" @edit="edit('parent.password_confirmation', $event)" @leave="leave('parent.password_confirmation')" />
+                  </template>
                 </div>
               </template>
 
@@ -470,7 +498,7 @@ function enterMovesOn(event) {
                         <div class="srx-fields srx-fields--two">
                           <RegisterField :id="`s_first_name_${index}`" :path="`s.${index}.first_name`" label="First name" :value="student.first_name" :error="errorFor(`s.${index}.first_name`)" :ok="isOk(`s.${index}.first_name`)" autocomplete="off" enterkeyhint="next" maxlength="50" placeholder="As on the QID" @edit="edit(`s.${index}.first_name`, $event)" @leave="leave(`s.${index}.first_name`)" />
                           <RegisterField :id="`s_last_name_${index}`" :path="`s.${index}.last_name`" label="Last name" :value="student.last_name" :error="errorFor(`s.${index}.last_name`)" :ok="isOk(`s.${index}.last_name`)" autocomplete="off" enterkeyhint="next" maxlength="49" placeholder="As on the QID" @edit="edit(`s.${index}.last_name`, $event)" @leave="leave(`s.${index}.last_name`)" />
-                          <RegisterField :id="`s_qid_${index}`" :path="`s.${index}.qid`" label="QID number" dir="ltr" :value="student.qid" :error="errorFor(`s.${index}.qid`)" :ok="isOk(`s.${index}.qid`)" :count="countFor(`s.${index}.qid`)" inputmode="numeric" autocomplete="off" enterkeyhint="next" maxlength="20" placeholder="11 digits" @edit="edit(`s.${index}.qid`, $event)" @leave="leave(`s.${index}.qid`)" />
+                          <RegisterField :id="`s_qid_${index}`" :path="`s.${index}.qid`" :label="studentQidLabel" dir="ltr" :value="student.qid" :error="errorFor(`s.${index}.qid`)" :ok="isOk(`s.${index}.qid`)" :count="countFor(`s.${index}.qid`)" inputmode="numeric" autocomplete="off" enterkeyhint="next" maxlength="20" placeholder="11 digits" @edit="edit(`s.${index}.qid`, $event)" @leave="leave(`s.${index}.qid`)" />
                           <RegisterField :id="`s_reg_${index}`" :path="`s.${index}.reg`" label="Registration number" dir="ltr" help="The number the school gave your child." :value="student.reg" :error="errorFor(`s.${index}.reg`)" :ok="isOk(`s.${index}.reg`)" autocomplete="off" autocapitalize="characters" enterkeyhint="done" maxlength="30" placeholder="From the school" @edit="edit(`s.${index}.reg`, $event)" @leave="leave(`s.${index}.reg`)" />
 
                           <div class="srx-f" :class="{ 'is-bad': errorFor(`s.${index}.class`), 'is-ok': isOk(`s.${index}.class`) }" :data-field="`s.${index}.class`">

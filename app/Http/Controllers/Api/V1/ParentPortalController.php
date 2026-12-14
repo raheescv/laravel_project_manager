@@ -21,6 +21,7 @@ use App\Actions\V1\Parent\ForgotPasswordAction;
 use App\Actions\V1\Parent\GetRegistrationFormAction;
 use App\Actions\V1\Parent\GetStudentAction;
 use App\Actions\V1\Parent\GetTopupAction;
+use App\Actions\V1\Parent\IssueTokenAction;
 use App\Actions\V1\Parent\LoginAction;
 use App\Actions\V1\Parent\SetPasswordAction;
 use App\Actions\V1\Parent\StartTopupAction;
@@ -118,6 +119,11 @@ class ParentPortalController extends Controller
      * `existing_parent` = the mobile belongs to another parent, so the office checks.
      * A signed-in parent may leave `parent` out (the portal's Add a child form): their
      * own record is used.
+     *
+     * With "password on the form" on, a new parent sends `parent.password` (and its
+     * confirmation). Approved on the spot, no email goes out and `session` signs them
+     * straight in (same shape as Sign in); otherwise `session` is null and
+     * `password_set` says they can sign in with it once the office approves.
      */
     public function register(StoreRegistrationRequest $request, RegistrationCreateAction $action): JsonResponse
     {
@@ -142,10 +148,14 @@ class ParentPortalController extends Controller
             app()->terminating(fn () => (new SendInviteAction())->execute($guardian->id));
         }
 
+        $signedIn = $response['approved'] && $response['password_set'];
+
         return $this->sendSuccess([
             'approved' => $response['approved'],
             'email' => $invited ? $guardian->email : null,
             'existing_parent' => $response['existing_parent'],
+            'password_set' => $response['password_set'],
+            'session' => $signedIn ? (new IssueTokenAction())->execute($guardian, true) : null,
         ], $response['message'], Response::HTTP_CREATED);
     }
 

@@ -64,6 +64,15 @@ class StudentConfiguration extends Component
 
     public $registration_auto_approve = true;
 
+    /** The registration forms insist on each child's QID. */
+    public $registration_qid_required = true;
+
+    /** The public registration form insists on the parent's QID. */
+    public $registration_parent_qid_required = true;
+
+    /** A new parent chooses their portal password on the registration form (no set-password email). */
+    public $registration_password_on_form = false;
+
     /** The public registration page takes forms; its schools are the showcase branches. */
     public $registration_enabled = false;
 
@@ -89,6 +98,9 @@ class StudentConfiguration extends Component
         $this->pre_order_user_id = (string) ($settings->preOrderUserId ?? '');
         $this->pre_order_terms = $settings->preOrderTerms;
         $this->registration_auto_approve = $settings->registrationAutoApprove;
+        $this->registration_qid_required = $settings->registrationQidRequired;
+        $this->registration_parent_qid_required = $settings->registrationParentQidRequired;
+        $this->registration_password_on_form = $settings->registrationPasswordOnForm;
         $this->registration_enabled = $settings->registrationOpen;
         $this->registration_classes = implode("\n", $settings->registrationClasses);
         $this->registration_divisions = implode("\n", $settings->registrationDivisions);
@@ -134,9 +146,12 @@ class StudentConfiguration extends Component
             'registration_classes' => ['required', 'string', 'max:1000'],
             'registration_divisions' => ['required', 'string', 'max:500'],
             'registration_auto_approve' => ['boolean'],
+            'registration_qid_required' => ['boolean'],
+            'registration_parent_qid_required' => ['boolean'],
+            'registration_password_on_form' => ['boolean'],
         ], [
-            'registration_classes.required' => 'List at least one class.',
-            'registration_divisions.required' => 'List at least one division.',
+            'registration_classes.required' => 'List at least one grade.',
+            'registration_divisions.required' => 'List at least one class.',
             'topup_max.gte' => 'The largest top-up must be at least the smallest top-up.',
             'portal_url.url' => 'Enter the full address, starting with https://',
             'portal_logo_file.image' => 'The logo must be an image (PNG, JPG or WebP).',
@@ -175,6 +190,9 @@ class StudentConfiguration extends Component
                 'registration_classes' => (string) $this->registration_classes,
                 'registration_divisions' => (string) $this->registration_divisions,
                 'registration_auto_approve' => (bool) $this->registration_auto_approve,
+                'registration_qid_required' => (bool) $this->registration_qid_required,
+                'registration_parent_qid_required' => (bool) $this->registration_parent_qid_required,
+                'registration_password_on_form' => (bool) $this->registration_password_on_form,
             ]);
             Configuration::updateOrCreate(['key' => StudentSettings::KEY], ['value' => json_encode($settings->toArray())]);
             DB::commit();
