@@ -106,6 +106,7 @@ class _DashboardScreenState extends State<DashboardScreen> with RouteAware {
   void _openStockCheck() => _open(kStockCheckTab, Routes.stockCheck);
   void _openProfile() => _open(kProfileTab, Routes.profile);
   void _openToken() => _open(kTokenTab, Routes.token);
+  void _openAppointments() => _open(kAppointmentsTab, Routes.appointments);
 
   @override
   Widget build(BuildContext context) {
@@ -138,7 +139,9 @@ class _DashboardScreenState extends State<DashboardScreen> with RouteAware {
                       ],
                       _quickActions(),
                       SizedBox(height: context.isTablet ? 20 : 16),
-                      if (admin.dashboard != null) ...[
+                      if (!_showSalesFigures) ...[
+                        // Nothing below is theirs to read — the insights are all takings.
+                      ] else if (admin.dashboard != null) ...[
                         if (_showPeriodCards)
                           Padding(
                             padding: const EdgeInsets.only(left: 4, bottom: 8),
@@ -229,8 +232,10 @@ class _DashboardScreenState extends State<DashboardScreen> with RouteAware {
             _heroAvatar(user),
           ],
         ),
-        const SizedBox(height: 18),
-        _heroFigures(admin, revenueSize: 34),
+        if (_showSalesFigures) ...[
+          const SizedBox(height: 18),
+          _heroFigures(admin, revenueSize: 34),
+        ],
         const SizedBox(height: 14),
         // Both chips stretch so the row spans the band edge to edge.
         Row(
@@ -257,7 +262,7 @@ class _DashboardScreenState extends State<DashboardScreen> with RouteAware {
             margin: const EdgeInsets.symmetric(horizontal: 20),
             color: Colors.white.withValues(alpha: 0.18),
           ),
-          Expanded(flex: 3, child: _heroFigures(admin, revenueSize: 30)),
+          Expanded(flex: 3, child: _showSalesFigures ? _heroFigures(admin, revenueSize: 30) : const SizedBox.shrink()),
           const SizedBox(width: 16),
           Flexible(
             flex: 2,
@@ -508,6 +513,16 @@ class _DashboardScreenState extends State<DashboardScreen> with RouteAware {
     );
   }
 
+  /// Today's takings, the insight cards and the session payments are sales
+  /// figures: shown only to an account with a sales permission — one that only
+  /// books appointments, say, gets the greeting, the day pill and its tiles.
+  bool get _showSalesFigures {
+    final auth = context.read<AuthCubit>();
+    return auth.hasPermission(PermissionSlug.saleCreate) ||
+        auth.hasPermission(PermissionSlug.saleView) ||
+        auth.hasPermission(PermissionSlug.report);
+  }
+
   // ---- WEEK / MONTH comparison ----
   /// The week and month takings are the business's running totals — a
   /// manager's read, not a till's — so a rank-and-file employee doesn't get
@@ -574,23 +589,29 @@ class _DashboardScreenState extends State<DashboardScreen> with RouteAware {
   // ---- QUICK ACTIONS (module launcher) ----
   /// The editorial launcher grid. Mirrors the drawer's module set and the exact
   /// same permission gates and destinations: tab items switch the shell, the
-  /// rest push their route. Tiles reflow as gates hide them (a cashier sees the
-  /// three ungated ones).
+  /// rest push their route. Every tile is permission-gated, and the tiles
+  /// reflow as gates hide them.
   Widget _quickActions() {
     final auth = context.read<AuthCubit>();
     final tiles = <Widget>[
-      _launchTile('New Sale', Icons.add_shopping_cart, () => context.push(Routes.sale), gold: true),
-      _launchTile('Sales', Icons.receipt_long, () => widget.onSelectTab?.call(1)),
+      if (auth.hasPermission(PermissionSlug.saleCreate))
+        _launchTile('New Sale', Icons.add_shopping_cart, () => context.push(Routes.sale), gold: true),
+      if (auth.hasPermission(PermissionSlug.saleView))
+        _launchTile('Sales', Icons.receipt_long, () => widget.onSelectTab?.call(1)),
+      if (auth.hasPermission(PermissionSlug.appointmentView))
+        _launchTile('Appointments', Icons.calendar_month_outlined, _openAppointments),
       if (auth.hasPermission(PermissionSlug.saleReturnView))
         _launchTile('Returns', Icons.assignment_return_outlined, _openReturns),
       if (auth.hasPermission(PermissionSlug.stockCheck))
         _launchTile('Stock Check', Icons.fact_check_outlined, _openStockCheck),
-      _launchTile('Reports', Icons.bar_chart, () => widget.onSelectTab?.call(2)),
+      if (auth.hasPermission(PermissionSlug.report))
+        _launchTile('Reports', Icons.bar_chart, () => widget.onSelectTab?.call(2)),
       if (auth.hasPermission(PermissionSlug.daySession))
         _launchTile('Day Session', Icons.schedule, _openDaySession),
       if (auth.hasPermission(PermissionSlug.tokenIssue))
         _launchTile('Token', Icons.confirmation_number_outlined, _openToken),
     ];
+    if (tiles.isEmpty) return const SizedBox.shrink();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [

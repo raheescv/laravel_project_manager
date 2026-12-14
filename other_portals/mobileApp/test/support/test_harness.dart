@@ -74,8 +74,10 @@ class TestHarness {
   late PosSettingsCubit posSettings;
   late TokenCubit token;
 
-  /// Register everything and seed a signed-in admin user.
-  Future<void> init({bool admin = true}) async {
+  /// Register everything and seed a signed-in admin user. [permissions]
+  /// replaces the persona's default set (every mobile slug for an admin, none
+  /// for staff).
+  Future<void> init({bool admin = true, List<String>? permissions}) async {
     SharedPreferences.setMockInitialValues({});
     await serviceLocator.reset();
 
@@ -123,7 +125,7 @@ class TestHarness {
       // server checks the same way, so a harness "admin" needs every slug the
       // app gates on, same as a real Admin role, or every permission-guarded
       // screen and nav item would render as if signed in with none.
-      permissions: admin ? mobilePermissions.map((m) => m.slug).toList() : const [],
+      permissions: permissions ?? (admin ? mobilePermissions.map((m) => m.slug).toList() : const []),
     ));
     // DaySessionCubit resolves AuthCubit from the locator.
     serviceLocator.registerSingleton<AuthCubit>(authCubit);

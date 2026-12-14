@@ -45,6 +45,23 @@ it('every mobile app permission is seeded from config/permissions.php', function
     expect(array_diff(MobileAppPermissions::NAMES, $seeded))->toBeEmpty();
 });
 
+it('covers every permission the mobile app gates on', function (): void {
+    $source = file_get_contents(base_path('other_portals/mobileApp/lib/shared/domain/constants/mobile_permissions.dart'));
+    preg_match_all("/static const \\w+ = '([^']+)';/", $source, $matches);
+
+    expect($matches[1])->not->toBeEmpty()
+        ->and(array_values(array_diff($matches[1], MobileAppPermissions::NAMES)))->toBeEmpty();
+});
+
+it('lists the appointment permissions under the Mobile App filter', function (): void {
+    $listed = listedAbilities(
+        Livewire::test(Permissions::class, ['role_id' => $this->role->id])->set('platform', 'mobile')
+    );
+
+    expect($listed)->toContain('appointment.view', 'appointment.view all', 'appointment.create', 'appointment.edit')
+        ->and($listed)->not->toContain('appointment.delete', 'appointment.dashboard');
+});
+
 it('lists only the mobile app permissions under the Mobile App filter', function (): void {
     $component = Livewire::test(Permissions::class, ['role_id' => $this->role->id]);
 

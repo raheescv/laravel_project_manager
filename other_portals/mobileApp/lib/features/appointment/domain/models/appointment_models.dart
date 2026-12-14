@@ -236,6 +236,22 @@ class CalendarDay extends Equatable {
         busyDays: busyDays,
       );
 
+  /// The same calendar with only [date]'s bookings — the Day view of a week or
+  /// month already loaded.
+  CalendarDay onlyOn(DateTime date) => CalendarDay(
+        today: today,
+        now: now,
+        branchName: branchName,
+        viewerId: viewerId,
+        viewerName: viewerName,
+        staffScoped: staffScoped,
+        canCreate: canCreate,
+        canEdit: canEdit,
+        staff: staff,
+        appointments: [for (final a in appointments) if (DateUtils.isSameDay(a.start, date)) a],
+        busyDays: busyDays,
+      );
+
   @override
   List<Object?> get props => [today, now, branchName, viewerId, staffScoped, canCreate, canEdit, staff, appointments, busyDays];
 }

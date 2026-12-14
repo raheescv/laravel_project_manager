@@ -18,6 +18,7 @@ import '../../widgets/v3/appointment_sheet.dart';
 import '../../widgets/v3/appointment_widgets.dart';
 import '../../widgets/v3/day_grid.dart';
 import '../../widgets/v3/staff_agenda.dart';
+import '../../widgets/v3/staff_period_views.dart';
 import 'booking_screen.dart';
 
 /// The salon appointment calendar — direction A, "Atelier Grid".
@@ -30,6 +31,10 @@ import 'booking_screen.dart';
 /// Phone: the week strip rides in the header, the grid scrolls sideways, and
 /// the Summary (month, up next, service totals) opens as a sheet. Tablet: every
 /// column fits, and the Summary stays docked on the right until folded away.
+///
+/// "My appointments" also switches Day · Week · Month (direction C, "Load
+/// map"): a week as one lane per day, a month as a heat calendar of hours
+/// booked beside the picked day's list.
 class AppointmentsScreen extends StatefulWidget {
   const AppointmentsScreen({super.key});
 
@@ -48,6 +53,7 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
   int _req = 0;
   int? _advancing;
   bool _summaryOpen = true;
+  StaffSpan _span = StaffSpan.day;
   final Set<String> _hidden = {...AppointmentStatus.released};
   StreamSubscription<int>? _branchSub;
 
@@ -75,7 +81,8 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
       _error = null;
     });
     final date = _date ?? DateUtils.dateOnly(DateTime.now());
-    final day = await _cubit.calendar(from: date, to: date, month: _month ?? date);
+    final (from, to) = _range(date);
+    final day = await _cubit.calendar(from: from, to: to, month: _span == StaffSpan.month ? date : (_month ?? date));
     if (!mounted || req != _req) return;
     // The first load opens on the branch's today, not the device's.
     if (day != null && _date == null && !DateUtils.isSameDay(day.today, date)) {
@@ -92,6 +99,72 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
       _date = date;
       _day = day;
     });
+  }
+
+  /// The days the current span loads around [date].
+  (DateTime, DateTime) _range(DateTime date) {
+    switch (_span) {
+      case StaffSpan.day:
+        return (date, date);
+      case StaffSpan.week:
+        final start = weekStartOf(date);
+        return (start, DateUtils.addDaysToDate(start, 6));
+      case StaffSpan.month:
+        return (DateTime(date.year, date.month), DateTime(date.year, date.month, DateUtils.getDaysInMonth(date.year, date.month)));
+    }
+  }
+
+  void _setSpan(StaffSpan s) {
+    if (s == _span) return;
+    setState(() => _span = s);
+    _load();
+  }
+
+  /// A week or a month back ([dir] -1) or on (+1). A month opens on its first
+  /// day, or on today when it is this month.
+  void _step(int dir) {
+    final date = _date;
+    if (date == null) return;
+    final today = _day?.today ?? DateUtils.dateOnly(DateTime.now());
+    final next = _span == StaffSpan.week
+        ? DateUtils.addDaysToDate(date, 7 * dir)
+        : DateTime(date.year, date.month + dir);
+    setState(() {
+      _date = _span == StaffSpan.month && next.year == today.year && next.month == today.month ? today : next;
+      _month = _date;
+    });
+    _load();
+  }
+
+  /// From a week lane or the month's picked day straight into its Day view.
+  void _openDay(DateTime d) {
+    setState(() {
+      _span = StaffSpan.day;
+      _date = DateUtils.dateOnly(d);
+      _month = _date;
+    });
+    _load();
+  }
+
+  String get _periodLabel {
+    final date = _date;
+    if (date == null) return '';
+    if (_span == StaffSpan.month) return DateFormat('MMMM y').format(date);
+    final start = weekStartOf(date), end = DateUtils.addDaysToDate(start, 6);
+    return start.month == end.month
+        ? '${start.day} – ${DateFormat('d MMM').format(end)}'
+        : '${DateFormat('d MMM').format(start)} – ${DateFormat('d MMM').format(end)}';
+  }
+
+  bool get _staffPeriod => (_day?.staffScoped ?? false) && _span != StaffSpan.day;
+
+  /// The bookings of the span on show.
+  List<SalonAppointment> get _periodAppointments {
+    final date = _date, day = _day;
+    if (date == null || day == null) return const [];
+    final (from, to) = _range(date);
+    final end = DateUtils.addDaysToDate(to, 1);
+    return [for (final a in day.appointments) if (!a.start.isBefore(from) && a.start.isBefore(end)) a];
   }
 
   void _select(DateTime d) {
@@ -149,7 +222,9 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
     if (day == null || !day.canCreate) return;
     final saved = await BookingScreen.open(context, day: day, date: _date!, staffId: staff?.id, start: start);
     if (!mounted || saved == null) return;
-    if (!DateUtils.isSameDay(saved.start, _date)) {
+    if (_staffPeriod) {
+      unawaited(_load());
+    } else if (!DateUtils.isSameDay(saved.start, _date)) {
       _select(saved.start);
     } else {
       _replace(saved);
@@ -188,7 +263,10 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
     final date = _date;
     final branch = _day?.branchName ?? '';
     if (date == null) return 'Loading…';
-    return [DateFormat('EEEE, d MMMM').format(date), if (branch.isNotEmpty) branch].join(' · ');
+    final when = !_staffPeriod
+        ? DateFormat('EEEE, d MMMM').format(date)
+        : (_span == StaffSpan.week ? 'Week of ${DateFormat('d MMMM').format(weekStartOf(date))}' : DateFormat('MMMM y').format(date));
+    return [when, if (branch.isNotEmpty) branch].join(' · ');
   }
 
   @override
@@ -216,16 +294,25 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
         title: staff ? 'My appointments' : 'Appointments',
         subtitle: _subtitle,
         leading: context.canPop() ? HeaderIconButton(icon: Icons.arrow_back_ios_new, onTap: () => context.pop()) : null,
-        trailing: day == null ? null : _summaryButton(onTap: _openSummarySheet),
+        trailing: day == null || _staffPeriod ? null : _summaryButton(onTap: _openSummarySheet),
         bottom: _date == null
             ? null
-            : WeekStrip(
-                selected: _date!,
-                today: day?.today ?? DateUtils.dateOnly(DateTime.now()),
-                busyDays: day?.busyDays ?? const {},
-                onSelect: _select,
-                onDark: true,
-              ),
+            : Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                if (staff) ...[
+                  Center(child: StaffSpanSwitch(value: _span, onChanged: _setSpan, onDark: true)),
+                  const SizedBox(height: 8),
+                ],
+                if (_staffPeriod)
+                  Center(child: PeriodNav(label: _periodLabel, onPrev: () => _step(-1), onNext: () => _step(1), onDark: true))
+                else
+                  WeekStrip(
+                    selected: _date!,
+                    today: day?.today ?? DateUtils.dateOnly(DateTime.now()),
+                    busyDays: day?.busyDays ?? const {},
+                    onSelect: _select,
+                    onDark: true,
+                  ),
+              ]),
       ),
       if (!staff && day != null)
         Padding(
@@ -247,10 +334,62 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
           ),
           agenda: (day) => RefreshIndicator(
             onRefresh: _load,
-            child: StaffAgenda(day: day, date: _date!, busyId: _advancing, onOpen: _open, onAdvance: _advance),
+            child: _staffPeriod
+                ? _periodView(day, padding: const EdgeInsets.fromLTRB(12, 12, 12, 120))
+                : StaffAgenda(day: day.onlyOn(_date!), date: _date!, busyId: _advancing, onOpen: _open, onAdvance: _advance),
           ),
         ),
       ),
+    ]);
+  }
+
+  /// Week lanes or the month heat calendar, with the span's counts on top.
+  Widget _periodView(CalendarDay day, {required EdgeInsets padding}) {
+    final tablet = context.isTablet;
+    final list = _periodAppointments;
+    final kpis = StaffPeriodKpis(appointments: list, showHours: tablet);
+    if (_span == StaffSpan.week) {
+      return ListView(padding: padding, children: [
+        kpis,
+        const SizedBox(height: 12),
+        StaffWeekLanes(
+          start: weekStartOf(_date!),
+          appointments: list,
+          today: day.today,
+          now: day.now,
+          onOpen: _open,
+          onDay: _openDay,
+          compact: !tablet,
+        ),
+      ]);
+    }
+    final heat = StaffMonthHeat(
+      month: _date!,
+      appointments: list,
+      today: day.today,
+      selected: _date!,
+      onSelect: (d) => setState(() => _date = d),
+      compact: !tablet,
+    );
+    final picked = StaffDayList(date: _date!, appointments: list, today: day.today, onOpen: _open, onOpenDay: () => _openDay(_date!));
+    if (!tablet) {
+      return ListView(padding: padding, children: [kpis, const SizedBox(height: 12), heat, const SizedBox(height: 14), picked]);
+    }
+    return ListView(padding: padding, children: [
+      kpis,
+      const SizedBox(height: 14),
+      Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Expanded(flex: 3, child: heat),
+        const SizedBox(width: 16),
+        Expanded(
+          flex: 2,
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            picked,
+            const SizedBox(height: 14),
+            ServicesTodayCard(appointments: [for (final a in list) if (!a.released) a], title: 'My services this month'),
+          ]),
+        ),
+      ]),
     ]);
   }
 
@@ -303,8 +442,9 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
   }
 
   List<Widget> _summaryCards({required ValueChanged<DateTime> onPick, required ValueChanged<SalonAppointment> onOpen}) {
-    final day = _day;
-    if (day == null || _date == null) return const [];
+    final loaded = _day;
+    if (loaded == null || _date == null) return const [];
+    final day = loaded.onlyOn(_date!);
     return [
       MiniMonth(
         month: _month ?? _date!,
@@ -339,7 +479,7 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
               // the line overflowed (portrait, beside the summary).
               child: LayoutBuilder(builder: (context, box) {
                 final inline = box.maxWidth >= 900;
-                final week = _date == null
+                final week = _date == null || _staffPeriod
                     ? null
                     : WeekStrip(
                         selected: _date!,
@@ -360,9 +500,15 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
                           style: ui(size: 11.5, weight: FontWeight.w600, color: p.textMuted)),
                     ]),
                   ),
+                  if (staff) ...[
+                    StaffSpanSwitch(value: _span, onChanged: _setSpan),
+                    const SizedBox(width: 12),
+                  ],
+                  if (_staffPeriod) PeriodNav(label: _periodLabel, onPrev: () => _step(-1), onNext: () => _step(1)),
                   if (inline && week != null) SizedBox(width: 380, child: week),
                   const SizedBox(width: 12),
-                  if (day != null) _summaryButton(tablet: true, onTap: () => setState(() => _summaryOpen = !_summaryOpen)),
+                  if (day != null && !_staffPeriod)
+                    _summaryButton(tablet: true, onTap: () => setState(() => _summaryOpen = !_summaryOpen)),
                   if (day?.canCreate ?? false) ...[
                     const SizedBox(width: 8),
                     TabletActionButton(label: 'New booking', icon: Icons.add, primary: true, onTap: () => _book()),
@@ -402,12 +548,14 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
                 ),
                 agenda: (day) => RefreshIndicator(
                   onRefresh: _load,
-                  child: Align(
+                  child: _staffPeriod
+                      ? _periodView(day, padding: const EdgeInsets.fromLTRB(22, 6, 22, 40))
+                      : Align(
                     alignment: Alignment.topLeft,
                     child: ConstrainedBox(
                       constraints: const BoxConstraints(maxWidth: 760),
                       child: StaffAgenda(
-                        day: day,
+                        day: day.onlyOn(_date!),
                         date: _date!,
                         busyId: _advancing,
                         onOpen: _open,
@@ -421,7 +569,7 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
             ),
           ]),
         ),
-        if (day != null && _summaryOpen)
+        if (day != null && _summaryOpen && !_staffPeriod)
           TabletPane(
             width: 300,
             edge: PaneEdge.left,

@@ -5,7 +5,7 @@ namespace App\Http\Requests\V1\Appointment;
 use Illuminate\Foundation\Http\FormRequest;
 
 /**
- * The days the app's calendar shows (at most a week), and the month whose busy
+ * The days the app's calendar shows (at most six weeks — a month view), and the month whose busy
  * days dot the date picker.
  */
 class CalendarRequest extends FormRequest

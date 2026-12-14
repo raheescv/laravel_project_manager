@@ -233,11 +233,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final permCount = shownMobilePermissions.where((m) => auth.hasPermission(m.slug)).length;
     final sel = branch.selected;
     final lists = [for (final type in CatalogType.values) if (auth.hasPermission(type.viewPermission)) type.plural];
+    // Sale Configuration and Printer & receipt are how this till rings and
+    // prints a sale — only an account that may ring one up gets them.
+    final sells = auth.hasPermission(PermissionSlug.saleCreate);
     return [
       // One category for the whole selling flow — opening the ticket, laying
       // the catalog out, and what the till does once the sale is charged.
-      (cat: _Cat.sale, icon: Icons.point_of_sale_outlined, title: 'Sale Configuration',
-          sub: '${pos.askClientOnNewSale ? 'Asks for client' : 'No client prompt'} · ${_tipShown(context) ? 'tip on' : 'tip off'} · ${pos.lockAfterSale ? 'locks after sale' : 'stays unlocked'}'),
+      if (sells)
+        (cat: _Cat.sale, icon: Icons.point_of_sale_outlined, title: 'Sale Configuration',
+            sub: '${pos.askClientOnNewSale ? 'Asks for client' : 'No client prompt'} · ${_tipShown(context) ? 'tip on' : 'tip off'} · ${pos.lockAfterSale ? 'locks after sale' : 'stays unlocked'}'),
       // Its own category, not a link inside Catalog: these are settings, and a
       // till sets them where it sets everything else.
       if (auth.hasPermission(PermissionSlug.settings))
@@ -245,8 +249,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
             sub: 'Barcode type, prefix and out-of-stock items'),
       if (lists.isNotEmpty)
         (cat: _Cat.catalog, icon: Icons.inventory_2_outlined, title: 'Catalog', sub: lists.join(' · ')),
-      (cat: _Cat.printer, icon: Icons.receipt_long_outlined, title: 'Printer & receipt',
-          sub: '${print.style.label} · ${print.width.label}'),
+      if (sells)
+        (cat: _Cat.printer, icon: Icons.receipt_long_outlined, title: 'Printer & receipt',
+            sub: '${print.style.label} · ${print.width.label}'),
       // Preset, brightness and typeface are one subject — how the app looks —
       // so they are one category with sections, not three entries.
       (cat: _Cat.appearance, icon: Icons.palette_outlined, title: 'Appearance',

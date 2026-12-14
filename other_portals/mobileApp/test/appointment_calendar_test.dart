@@ -97,6 +97,72 @@ void main() {
     expect(find.textContaining('5550'), findsNothing);
   });
 
+  testWidgets('a staff phone switches to the week lanes and the month heat calendar', (tester) async {
+    final repo = await pumpAt(tester, phone, staff: true);
+
+    await tester.tap(find.text('Week'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(tester.takeException(), isNull);
+    // Sunday to Saturday around the 11th.
+    expect(repo.ranges.last, (DateTime(2026, 12, 6), DateTime(2026, 12, 12)));
+    expect(find.text('6 – 12 Dec'), findsOneWidget);
+    // Only the bookings with the viewer on them — Salma's (id 6) is a colleague's.
+    expect(find.byKey(const ValueKey('lane-5')), findsOneWidget);
+    expect(find.byKey(const ValueKey('lane-6')), findsNothing);
+    // Cancelled ones stay off the lanes.
+    expect(find.byKey(const ValueKey('lane-4')), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('lane-5')));
+    await tester.pumpAndSettle();
+    expect(find.text('Dana Haddad'), findsWidgets);
+    Navigator.of(tester.element(find.text('Dana Haddad').first)).pop();
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byIcon(Icons.chevron_right_rounded));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(repo.ranges.last, (DateTime(2026, 12, 13), DateTime(2026, 12, 19)));
+
+    await tester.tap(find.text('Month'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(tester.takeException(), isNull);
+    expect(repo.ranges.last, (DateTime(2026, 12, 1), DateTime(2026, 12, 31)));
+    expect(find.text('December 2026'), findsOneWidget);
+    expect(find.text('More hours booked'), findsOneWidget);
+
+    // The 11th's bookings under the calendar; Open day leads back to Day.
+    await tester.tap(find.text('11'));
+    await tester.pump();
+    await tester.scrollUntilVisible(find.text('Open day'), 200, scrollable: find.byType(Scrollable).last);
+    expect(find.text('Dana Haddad'), findsOneWidget);
+    await tester.tap(find.text('Open day'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(repo.ranges.last, (DateTime(2026, 12, 11), DateTime(2026, 12, 11)));
+    expect(find.text('Client phone numbers are hidden in your view'), findsOneWidget);
+  });
+
+  testWidgets('a staff tablet month puts the picked day and the services beside the calendar', (tester) async {
+    await pumpAt(tester, tablet, staff: true);
+
+    await tester.tap(find.text('Month'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(tester.takeException(), isNull);
+    expect(find.text('MY SERVICES THIS MONTH'), findsOneWidget);
+    expect(find.text('Dana Haddad'), findsOneWidget);
+    // The day summary pane belongs to the Day view.
+    expect(find.text('UP NEXT'), findsNothing);
+    expect(find.text('HOURS'), findsOneWidget);
+  });
+
+  testWidgets('an admin keeps the staff grid, without the Day / Week / Month switch', (tester) async {
+    await pumpAt(tester, phone);
+    expect(find.text('Week'), findsNothing);
+    expect(find.text('Month'), findsNothing);
+  });
+
   testWidgets('a new booking is saved with its services and staff', (tester) async {
     final repo = await pumpAt(tester, tablet);
 

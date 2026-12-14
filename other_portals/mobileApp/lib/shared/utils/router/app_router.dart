@@ -39,6 +39,7 @@ import 'package:invo/features/settings/screens/v3/print_settings_screen.dart';
 import 'package:invo/features/shell/screens/v3/home_shell.dart';
 import 'package:invo/features/token/screens/v3/token_screen.dart';
 import 'package:invo/features/token/screens/v3/token_settings_screen.dart';
+import 'package:invo/shared/widgets/astra_bottom_nav.dart';
 import 'package:invo/shared/widgets/astra_side_rail.dart';
 import 'package:invo/shared/domain/constants/global_variables.dart';
 import 'package:invo/shared/domain/constants/mobile_permissions.dart';
@@ -74,59 +75,84 @@ GoRouter createRouter(AuthCubit auth) {
       // Landing after sign-in (and after an unlock, which comes back through
       // the login route the same way) is the till's own choice — see
       // [StartScreen], saved per user. The dashboard is open to every
-      // signed-in user (the server scopes its figures to the account); only
-      // Reports needs a permission, and falls back to the dashboard without it.
-      // A user signing in on this device for the first time picks it first.
+      // signed-in user (the server scopes its figures to the account); every
+      // other option needs its own permission and falls back to the dashboard
+      // without it. A user signing in on this device for the first time picks
+      // it first — unless the dashboard is the only place they may land.
       final pos = serviceLocator<PosSettingsCubit>();
       final atChooser = state.matchedLocation == Routes.chooseStartScreen;
-      final mustChoose = pos.needsStartScreenFor(auth.user?.id);
+      final mustChoose = pos.needsStartScreenFor(auth.user?.id) &&
+          StartScreen.optionsFor(auth.hasPermission).length > 1;
       if (atChooser && mustChoose) return null;
       if (atLogin || atBranchPicker || atChooser) {
         if (mustChoose) return Routes.chooseStartScreen;
-        return pos
-            .startScreenFor(auth.user?.id)
-            .resolve(canViewReports: auth.hasPermission(PermissionSlug.report));
+        return pos.startScreenFor(auth.user?.id).resolve(auth.hasPermission);
       }
+      // Where a page the account may not open sends it instead: New Sale for
+      // whoever may ring one up, the dashboard for everyone else.
+      final fallback = auth.hasPermission(PermissionSlug.saleCreate) ? Routes.sale : Routes.home;
       if (state.matchedLocation == Routes.daySession &&
           !auth.hasPermission(PermissionSlug.daySession)) {
-        return Routes.sale;
+        return fallback;
       }
       final loc = state.matchedLocation;
+      // The sale flow — New Sale is also where an existing sale is edited.
+      if (DayGate.guards(loc) &&
+          !auth.hasPermission(PermissionSlug.saleCreate) &&
+          !auth.hasPermission(PermissionSlug.saleEdit)) {
+        return Routes.home;
+      }
+      // The Sales list needs `sale.view`. An invoice and the parked/queued
+      // tickets are also where a just-rung sale lands, so `sale.create` opens
+      // them too.
+      if (loc == Routes.sales && !auth.hasPermission(PermissionSlug.saleView)) return Routes.home;
+      if ((loc == Routes.invoice || loc == Routes.pendingSales) &&
+          !auth.hasPermission(PermissionSlug.saleView) &&
+          !auth.hasPermission(PermissionSlug.saleCreate)) {
+        return Routes.home;
+      }
+      // A primary tab deep-linked by index (`/home?tab=N`) keeps its gate.
+      if (loc == Routes.home) {
+        final tab = int.tryParse(state.uri.queryParameters['tab'] ?? '');
+        if (tab != null && !astraTabAllowed(auth, tab)) return Routes.home;
+      }
       // A closed day holds the whole sale flow — see [DayGate]. Every fallback
       // above lands on `/sale`, so they all come through here too.
       if (DayGate.guards(loc)) {
         final gate = DayGate.redirectFor(auth);
         if (gate != null) return gate;
       }
-      if (loc == Routes.dayClosed && (auth.user?.dayOpen ?? false)) return Routes.sale;
+      if (loc == Routes.dayClosed && (auth.user?.dayOpen ?? false)) return fallback;
       // Sale-return module: viewing the list needs `.view`; the authoring flow
       // (pick/compose/review, shared by create AND edit) needs create OR edit.
       if (loc == Routes.salesReturns && !auth.hasPermission(PermissionSlug.saleReturnView)) {
-        return Routes.sale;
+        return fallback;
       }
       final canAuthorReturn = auth.hasPermission(PermissionSlug.saleReturnCreate) ||
           auth.hasPermission(PermissionSlug.saleReturnEdit);
       if (loc.startsWith(Routes.saleReturn) && !canAuthorReturn) {
-        return Routes.sale;
+        return fallback;
       }
       // Stock Check module — gated on the same permission as the web feature.
       if (loc.startsWith(Routes.stockCheck) && !auth.hasPermission(PermissionSlug.stockCheck)) {
-        return Routes.sale;
+        return fallback;
       }
       // Stock Transfer — viewing needs `.view`; raising one needs `.create`.
       if (loc.startsWith(Routes.stockTransfer)) {
-        if (!auth.hasPermission(PermissionSlug.transferView)) return Routes.sale;
+        if (!auth.hasPermission(PermissionSlug.transferView)) return fallback;
         if (loc.startsWith(Routes.stockTransferNew) && !auth.hasPermission(PermissionSlug.transferCreate)) {
           return Routes.stockTransfer;
         }
       }
       // Salon appointments — the calendar's own gate, as on the web.
       if (loc.startsWith(Routes.appointments) && !auth.hasPermission(PermissionSlug.appointmentView)) {
-        return Routes.sale;
+        return fallback;
       }
+      // Printer & receipt belongs to selling, like the Sale Configuration.
+      if (loc == Routes.printSettings && !auth.hasPermission(PermissionSlug.saleCreate)) return Routes.home;
       // Queue tokens — the screen and its settings share one gate.
       if (loc.startsWith(Routes.token) && !auth.hasPermission(PermissionSlug.tokenIssue)) {
-        return Routes.sale;
+        return fallback;
       }
       // Settings → Catalog: each type is gated on its own web permissions, and
       // adding one needs `.create` on top of `.view`.
@@ -141,17 +167,17 @@ GoRouter createRouter(AuthCubit auth) {
       if (loc == Routes.linkStudentCard &&
           (!serviceLocator<LocalStorageService>().schoolEnabled ||
               !auth.hasPermission(PermissionSlug.studentCardAssign))) {
-        return Routes.sale;
+        return fallback;
       }
       if (loc.startsWith(Routes.students) &&
           (!serviceLocator<LocalStorageService>().schoolEnabled ||
               !auth.hasPermission(PermissionSlug.studentView))) {
-        return Routes.sale;
+        return fallback;
       }
       if (loc == Routes.studentRegistrations &&
           (!serviceLocator<LocalStorageService>().schoolEnabled ||
               !auth.hasPermission(PermissionSlug.studentRegistrationView))) {
-        return Routes.sale;
+        return fallback;
       }
       if (loc == Routes.studentNew && !auth.hasPermission(PermissionSlug.studentCreate)) return Routes.students;
       if (loc.startsWith(Routes.students) && loc.endsWith('/edit') && !auth.hasPermission(PermissionSlug.studentEdit)) {

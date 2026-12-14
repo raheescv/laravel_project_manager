@@ -1,3 +1,5 @@
+import 'package:invo/shared/domain/constants/mobile_permissions.dart';
+
 /// Every route path in the app, in one place. `createRouter` declares its
 /// `GoRoute`s from these and every `context.go` / `context.push` call site
 /// navigates by constant — so renaming a path is a single edit the compiler
@@ -117,18 +119,24 @@ class Routes {
 /// it on the server would make two devices fight over one value.
 enum StartScreen {
   home('home', 'Dashboard', 'Today\'s figures and the module tiles', Routes.home),
-  sale('sale', 'New Sale', 'Straight into the POS, ready to ring a ticket', Routes.sale),
+  sale('sale', 'New Sale', 'Straight into the POS, ready to ring a ticket', Routes.sale,
+      PermissionSlug.saleCreate),
   // The Sales tab *inside* the shell, not the standalone `/sales` route: landed
   // on directly that one has no bottom nav and nothing to go back to, which
   // strands the user on the screen they chose to start from.
   sales('sales', 'Sales', 'The invoice list, with the rest of the app around it',
-      '${Routes.home}?tab=1'),
+      '${Routes.home}?tab=1', PermissionSlug.saleView),
   // The shell's Reports tab, for the same reason. It opens on whichever report
   // (Overview / Breakdown) the user last looked at.
   reports('reports', 'Reports', 'Sales reports, on the tab you left them',
-      '${Routes.home}?tab=2');
+      '${Routes.home}?tab=2', PermissionSlug.report),
+  // The shell's Appointments page (`kAppointmentsTab`): the tablet shows it in
+  // place beside the rail; a phone opens the dashboard with the calendar pushed
+  // over it, so Back leads home (see HomeShell).
+  appointments('appointments', 'Appointments', 'The salon calendar, on today',
+      '${Routes.home}?tab=19', PermissionSlug.appointmentView);
 
-  const StartScreen(this.key, this.label, this.blurb, this.location);
+  const StartScreen(this.key, this.label, this.blurb, this.location, [this.permission]);
 
   /// Stored in local storage — never rename a value, older installs hold them.
   final String key;
@@ -138,17 +146,22 @@ enum StartScreen {
   /// The route this option lands on.
   final String location;
 
+  /// What an account needs to land here; null = every signed-in user.
+  final String? permission;
+
   static StartScreen fromKey(String? k) =>
       StartScreen.values.firstWhere((s) => s.key == k, orElse: () => StartScreen.home);
 
-  /// The options an account can actually land on — Reports needs the report
-  /// permission, everything else is open to every signed-in user.
-  static List<StartScreen> optionsFor({required bool canViewReports}) =>
-      [for (final s in values) if (s != reports || canViewReports) s];
+  /// Whether an account holding the permissions [can] answers for may land here.
+  bool allowedFor(bool Function(String permission) can) => permission == null || can(permission!);
 
-  /// Where this option lands for an account: one that has lost the report
-  /// permission since picking Reports opens on the dashboard instead of a
+  /// The options an account can actually land on — each behind its own
+  /// permission; the dashboard is open to every signed-in user.
+  static List<StartScreen> optionsFor(bool Function(String permission) can) =>
+      [for (final s in values) if (s.allowedFor(can)) s];
+
+  /// Where this option lands for an account: one that has lost the option's
+  /// permission since picking it opens on the dashboard instead of a
   /// "restricted" page.
-  String resolve({required bool canViewReports}) =>
-      this == reports && !canViewReports ? home.location : location;
+  String resolve(bool Function(String permission) can) => allowedFor(can) ? location : home.location;
 }

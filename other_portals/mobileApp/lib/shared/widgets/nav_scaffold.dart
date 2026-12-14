@@ -1,5 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:provider/provider.dart';
+
+import 'package:invo/features/auth/logic/auth_cubit/auth_cubit.dart';
+import 'package:invo/shared/domain/constants/mobile_permissions.dart';
 
 import 'package:invo/features/shell/screens/v3/home_shell.dart';
 import 'package:invo/shared/domain/helpers/responsive.dart';
@@ -44,7 +48,9 @@ class NavScaffold extends StatelessWidget {
         extendBody: true,
         body: child,
         floatingActionButtonLocation: FloatingActionButtonLocation.centerDocked,
-        floatingActionButton: AstraNavFab(onTap: () => context.push(Routes.sale)),
+        floatingActionButton: context.read<AuthCubit>().hasPermission(PermissionSlug.saleCreate)
+            ? AstraNavFab(onTap: () => context.push(Routes.sale))
+            : null,
         bottomNavigationBar: AstraNavBar(activeIndex: activeTab, onTap: (i) => _goTo(context, i)),
       ),
     );

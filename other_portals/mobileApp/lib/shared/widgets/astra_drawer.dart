@@ -82,12 +82,13 @@ class AstraDrawer extends StatelessWidget {
                           label: 'Dashboard',
                           active: activeTab == 0,
                           onTap: () => _toTab(context, 0)),
-                      _item(context, p,
-                          icon: Icons.bar_chart,
-                          label: 'Reports',
-                          subtitle: 'Item wise · employee wise',
-                          active: activeTab == 2,
-                          onTap: () => _toTab(context, 2)),
+                      if (auth.hasPermission(PermissionSlug.report))
+                        _item(context, p,
+                            icon: Icons.bar_chart,
+                            label: 'Reports',
+                            subtitle: 'Item wise · employee wise',
+                            active: activeTab == 2,
+                            onTap: () => _toTab(context, 2)),
                       if (auth.hasPermission(PermissionSlug.daySession))
                         _item(context, p,
                             icon: Icons.schedule,
@@ -97,17 +98,22 @@ class AstraDrawer extends StatelessWidget {
                             onTap: () => context.isTablet
                                 ? _toTab(context, kDaySessionTab)
                                 : _toRoute(context, Routes.daySession)),
-                      _section(p, 'SALES'),
-                      _item(context, p,
-                          icon: Icons.add,
-                          label: 'New Sale',
-                          onTap: () => _toRoute(context, Routes.sale)),
-                      _item(context, p,
-                          icon: Icons.receipt_long,
-                          label: 'Sales',
-                          subtitle: 'Invoices & history',
-                          active: activeTab == 1,
-                          onTap: () => _toTab(context, 1)),
+                      if (auth.hasPermission(PermissionSlug.saleCreate) ||
+                          auth.hasPermission(PermissionSlug.saleView) ||
+                          auth.hasPermission(PermissionSlug.saleReturnView))
+                        _section(p, 'SALES'),
+                      if (auth.hasPermission(PermissionSlug.saleCreate))
+                        _item(context, p,
+                            icon: Icons.add,
+                            label: 'New Sale',
+                            onTap: () => _toRoute(context, Routes.sale)),
+                      if (auth.hasPermission(PermissionSlug.saleView))
+                        _item(context, p,
+                            icon: Icons.receipt_long,
+                            label: 'Sales',
+                            subtitle: 'Invoices & history',
+                            active: activeTab == 1,
+                            onTap: () => _toTab(context, 1)),
                       if (auth.hasPermission(PermissionSlug.saleReturnView))
                         _item(context, p,
                             icon: Icons.assignment_return_outlined,
@@ -225,10 +231,11 @@ class AstraDrawer extends StatelessWidget {
                           onTap: () => context.isTablet
                               ? _toTab(context, kProfileTab)
                               : _toRoute(context, Routes.profile)),
-                      _item(context, p,
-                          icon: Icons.print_outlined,
-                          label: 'Print Settings',
-                          onTap: () => _toRoute(context, Routes.printSettings)),
+                      if (auth.hasPermission(PermissionSlug.saleCreate))
+                        _item(context, p,
+                            icon: Icons.print_outlined,
+                            label: 'Print Settings',
+                            onTap: () => _toRoute(context, Routes.printSettings)),
                       _item(context, p,
                           icon: Icons.settings_outlined,
                           label: 'Settings',

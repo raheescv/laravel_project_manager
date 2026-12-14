@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:invo/shared/domain/constants/mobile_permissions.dart';
 import 'package:invo/shared/domain/models/index.dart';
 import 'package:invo/features/settings/logic/pos_settings_cubit/pos_settings_cubit.dart';
 import 'package:invo/features/settings/screens/v3/settings_screen.dart';
 import 'package:invo/shared/utils/router/routes.dart';
+import 'package:invo/shared/widgets/astra_side_rail.dart';
 
 import 'support/test_harness.dart';
 
@@ -21,20 +23,33 @@ void main() {
       expect(StartScreen.fromKey('stock'), StartScreen.home);
       expect(StartScreen.fromKey('sale'), StartScreen.sale);
       expect(StartScreen.fromKey('reports'), StartScreen.reports);
+      expect(StartScreen.fromKey('appointments'), StartScreen.appointments);
     });
 
-    test('Reports lands on the shell tab, or the dashboard without the permission', () {
-      expect(StartScreen.reports.resolve(canViewReports: true), Routes.homeTab(2));
-      expect(StartScreen.reports.resolve(canViewReports: false), Routes.home);
-      // Everything else is open to every signed-in user.
-      expect(StartScreen.sale.resolve(canViewReports: false), Routes.sale);
-      expect(StartScreen.sales.resolve(canViewReports: false), Routes.homeTab(1));
+    bool all(String _) => true;
+    bool none(String _) => false;
+
+    test('each option lands on its route, or the dashboard without its permission', () {
+      expect(StartScreen.reports.resolve(all), Routes.homeTab(2));
+      expect(StartScreen.sale.resolve(all), Routes.sale);
+      expect(StartScreen.sales.resolve(all), Routes.homeTab(1));
+      expect(StartScreen.appointments.resolve(all), Routes.homeTab(kAppointmentsTab));
+      expect(StartScreen.appointments.resolve(none), Routes.home);
+      // Permission removed since the user picked it.
+      expect(StartScreen.reports.resolve(none), Routes.home);
+      expect(StartScreen.sale.resolve(none), Routes.home);
+      expect(StartScreen.sales.resolve(none), Routes.home);
+      expect(StartScreen.home.resolve(none), Routes.home);
     });
 
-    test('offers Reports only to an account that can view it', () {
-      expect(StartScreen.optionsFor(canViewReports: true), StartScreen.values);
-      expect(StartScreen.optionsFor(canViewReports: false),
+    test('offers only the options the account holds the permission for', () {
+      expect(StartScreen.optionsFor(all), StartScreen.values);
+      // An appointments-only account: the dashboard is all it may land on.
+      expect(StartScreen.optionsFor(none), [StartScreen.home]);
+      expect(StartScreen.optionsFor((p) => p == PermissionSlug.saleCreate || p == PermissionSlug.saleView),
           [StartScreen.home, StartScreen.sale, StartScreen.sales]);
+      expect(StartScreen.optionsFor((p) => p == PermissionSlug.appointmentView),
+          [StartScreen.home, StartScreen.appointments]);
     });
   });
 

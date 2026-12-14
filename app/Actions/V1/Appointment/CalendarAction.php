@@ -9,13 +9,16 @@ use Illuminate\Support\Carbon;
 use Illuminate\Validation\ValidationException;
 
 /**
- * Everything the app's calendar draws for one or more days: who is looking and
+ * Everything the app's calendar draws for a day, a week or a month: who is looking and
  * what they may do, the staff columns, the appointments, and the busy days of
  * the month. A staff-scoped employee gets only their own column, without phone
  * numbers or prices (see CalendarService).
  */
 class CalendarAction
 {
+    /** A month view's grid: six weeks, the month and the days around it. */
+    public const MAX_DAYS = 42;
+
     /**
      * @return array<string, mixed>
      */
@@ -23,8 +26,8 @@ class CalendarAction
     {
         $from = Carbon::parse($request->validated('from'));
         $to = Carbon::parse($request->validated('to'));
-        if ($from->diffInDays($to) > 6) {
-            throw ValidationException::withMessages(['to' => 'Show at most one week at a time.']);
+        if ($from->diffInDays($to) > self::MAX_DAYS - 1) {
+            throw ValidationException::withMessages(['to' => 'Show at most six weeks at a time.']);
         }
         $month = $request->filled('month') ? Carbon::parse($request->validated('month').'-01') : $from;
 

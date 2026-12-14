@@ -5,7 +5,6 @@ import 'package:go_router/go_router.dart';
 import 'package:invo/features/auth/logic/auth_cubit/auth_cubit.dart';
 import 'package:invo/features/settings/logic/pos_settings_cubit/pos_settings_cubit.dart';
 import 'package:invo/features/settings/widgets/v3/start_screen_sheet.dart';
-import 'package:invo/shared/domain/constants/mobile_permissions.dart';
 import 'package:invo/shared/utils/components/theme/index.dart';
 import 'package:invo/shared/utils/router/routes.dart';
 import 'package:invo/shared/widgets/astra_widgets.dart';
@@ -31,7 +30,7 @@ class _ChooseStartScreenState extends State<ChooseStartScreen> {
     setState(() => _choosing = screen);
     await context.read<PosSettingsCubit>().chooseStartScreenFor(auth.user?.id, screen);
     if (!mounted) return;
-    context.go(screen.resolve(canViewReports: auth.hasPermission(PermissionSlug.report)));
+    context.go(screen.resolve(auth.hasPermission));
   }
 
   @override

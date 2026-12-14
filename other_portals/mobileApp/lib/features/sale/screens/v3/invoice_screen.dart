@@ -99,6 +99,7 @@ class InvoiceScreen extends StatelessWidget {
     final auth = context.read<AuthCubit>();
     final canEdit = auth.hasPermission(PermissionSlug.saleEdit);
     final canDelete = auth.hasPermission(PermissionSlug.saleDelete);
+    final canCreate = auth.hasPermission(PermissionSlug.saleCreate);
     // Tablet renders the flat detail layout from the approved preview instead of
     // the phone receipt (gradient hero, timeline, docked action bar) — both when
     // embedded in a master–detail pane and when pushed as the last step of a
@@ -152,13 +153,16 @@ class InvoiceScreen extends StatelessWidget {
                         children: [
                           _utilityButton(context, p, Icons.print_outlined, 'Print', () => _print(context)),
                           const SizedBox(width: 9),
-                          Expanded(
-                            child: AstraButton(
-                              label: 'New Sale',
-                              icon: Icons.add,
-                              onTap: () => _tap(() => context.go(Routes.sale)),
-                            ),
-                          ),
+                          if (canCreate)
+                            Expanded(
+                              child: AstraButton(
+                                label: 'New Sale',
+                                icon: Icons.add,
+                                onTap: () => _tap(() => context.go(Routes.sale)),
+                              ),
+                            )
+                          else
+                            const Spacer(),
                           const SizedBox(width: 9),
                           _moreButton(context, p, canEdit, canDelete),
                         ],
@@ -180,6 +184,7 @@ class InvoiceScreen extends StatelessWidget {
   /// actions on the right, then plain Items / Summary / Payment panels. Same
   /// data and same actions as the phone receipt — only the presentation differs.
   Widget _tabletDetail(BuildContext context, AstraPalette p, bool canEdit, bool canDelete) {
+    final canCreate = context.read<AuthCubit>().hasPermission(PermissionSlug.saleCreate);
     final embedded = onClose != null;
     final (label, bg, fg, icon) = _statusBadge(p);
     final methods = sale.payments.map((e) => _titleCase(e.method.trim())).where((e) => e.isNotEmpty).toSet();
@@ -236,7 +241,7 @@ class InvoiceScreen extends StatelessWidget {
                             onTap: () => _tap(() => _edit(context))),
                       // Pushed: the dominant next action is starting the next
                       // ticket. Embedded: the list is right there, so it isn't.
-                      if (!embedded)
+                      if (!embedded && canCreate)
                         TabletActionButton(
                             label: 'New Sale', icon: Icons.add, primary: true, onTap: () => _tap(() => context.go(Routes.sale))),
                       // Return and Edit already sit in this header, so the

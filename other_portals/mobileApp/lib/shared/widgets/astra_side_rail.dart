@@ -93,7 +93,7 @@ List<({IconData icon, String label, int tab})> railDestinations(BuildContext con
     if (serviceLocator<LocalStorageService>().schoolEnabled &&
         auth.hasPermission(PermissionSlug.studentView))
       (icon: Icons.school_outlined, label: 'Students', tab: kStudentsTab),
-    tab(1),
+    if (astraTabAllowed(auth, 1)) tab(1),
     if (auth.hasPermission(PermissionSlug.appointmentView))
       (icon: Icons.calendar_month_outlined, label: 'Appts', tab: kAppointmentsTab),
     if (auth.hasPermission(PermissionSlug.saleReturnView))
@@ -102,7 +102,7 @@ List<({IconData icon, String label, int tab})> railDestinations(BuildContext con
       (icon: Icons.fact_check_outlined, label: 'Stock Check', tab: kStockCheckTab),
     if (auth.hasPermission(PermissionSlug.transferView))
       (icon: Icons.swap_horiz_rounded, label: 'Transfers', tab: kStockTransferTab),
-    tab(2),
+    if (astraTabAllowed(auth, 2)) tab(2),
     if (auth.hasPermission(PermissionSlug.daySession))
       (icon: Icons.schedule, label: 'Day Session', tab: kDaySessionTab),
     if (auth.hasPermission(PermissionSlug.tokenIssue))

@@ -56,14 +56,14 @@ class HomeShell extends StatefulWidget {
 }
 
 class _HomeShellState extends State<HomeShell> {
-  late int _index = widget.initialTab;
+  late int _index = astraTabAllowed(context.read<AuthCubit>(), widget.initialTab) ? widget.initialTab : 0;
 
   /// Tablet-only destinations that have actually been opened. They stay in the
   /// stack afterwards (so their state survives switching away), but an unvisited
   /// one renders as an empty box — [IndexedStack] builds every child eagerly,
   /// and three extra screens fetching on launch is a cost nobody asked for.
   /// The four phone tabs are always built, exactly as before.
-  late final Set<int> _visited = {widget.initialTab};
+  late final Set<int> _visited = {_index};
 
   /// The catalog page open under Settings, if any. Tapping Settings from
   /// another module returns to it — the way a tab keeps its place — and its
@@ -123,6 +123,16 @@ class _HomeShellState extends State<HomeShell> {
   void initState() {
     super.initState();
     _live = _goToTab;
+    // Appointments is a shell page only on a tablet. A phone sent here for it
+    // (the Appointments start screen) shows the dashboard with the calendar
+    // pushed over it, so Back leads home instead of nowhere.
+    if (widget.initialTab == kAppointmentsTab) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || context.isTablet) return;
+        setState(() => _index = 0);
+        context.push(Routes.appointments);
+      });
+    }
   }
 
   @override
@@ -151,8 +161,8 @@ class _HomeShellState extends State<HomeShell> {
             : const SizedBox.shrink();
     return [
       DashboardScreen(onSelectTab: _goToTab, active: _index == 0),
-      SalesListScreen(onSelectTab: _goToTab),
-      const ReportsScreen(),
+      astraTabAllowed(auth, 1) ? SalesListScreen(onSelectTab: _goToTab) : const SizedBox.shrink(),
+      astraTabAllowed(auth, 2) ? const ReportsScreen() : const SizedBox.shrink(),
       SettingsScreen(onSelectTab: _goToTab, active: _index == 3, rootRequest: _settingsRoot),
       extra(kReturnsTab, PermissionSlug.saleReturnView, () => const SalesReturnListScreen()),
       extra(kStockCheckTab, PermissionSlug.stockCheck, () => const StockCheckListScreen()),
@@ -209,6 +219,8 @@ class _HomeShellState extends State<HomeShell> {
       context.read<AuthCubit>().hasPermission(slug) && _visited.contains(tab) ? build() : const SizedBox.shrink();
 
   void _goToTab(int i) => setState(() {
+        // A primary tab this account has no permission for opens Home instead.
+        if (!astraTabAllowed(context.read<AuthCubit>(), i)) i = 0;
         if (i == 3) {
           // Settings while Settings or a page under it shows is a request for
           // its category list.
@@ -241,6 +253,7 @@ class _HomeShellState extends State<HomeShell> {
 
   @override
   Widget build(BuildContext context) {
+    final auth = context.read<AuthCubit>();
     final pages = _pagesFor(context);
     // Clamped here, not in initState: whether index 4 exists depends on the size
     // class and the Stock Check permission, neither of which is safe to read there.
@@ -271,7 +284,9 @@ class _HomeShellState extends State<HomeShell> {
         floatingActionButtonLocation: FloatingActionButtonLocation.centerDocked,
         // Centred square "+" that docks into the gap in the middle of the bar
         // (matches the preview). Tap = New Sale.
-        floatingActionButton: AstraNavFab(onTap: () => context.push(Routes.sale)),
+        floatingActionButton: auth.hasPermission(PermissionSlug.saleCreate)
+            ? AstraNavFab(onTap: () => context.push(Routes.sale))
+            : null,
         bottomNavigationBar: AstraNavBar(activeIndex: _highlight(index), onTap: _goToTab),
       ),
     );

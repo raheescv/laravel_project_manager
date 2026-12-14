@@ -1,0 +1,355 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Staff appointments — Week &amp; Month views (mobile app samples)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  *{ box-sizing:border-box; margin:0; padding:0; }
+  body{ font-family:Inter,sans-serif; background:#dfe5ef; color:#161A2B; padding:18px; }
+  body[data-t="dark"]{ background:#05070d; }
+
+  /* ---- harness ---- */
+  .bar{ display:flex; flex-wrap:wrap; gap:14px; align-items:center; margin-bottom:16px; }
+  .bar h1{ font-size:15px; font-weight:800; margin-right:8px; }
+  body[data-t="dark"] .bar h1{ color:#EDEFF7; }
+  .seg{ display:flex; background:#fff; border-radius:11px; padding:3px; box-shadow:0 1px 3px rgba(0,0,0,.08); }
+  body[data-t="dark"] .seg{ background:#171B2B; }
+  .seg button{ border:0; background:none; font:600 12.5px Inter; padding:7px 12px; border-radius:8px; cursor:pointer; color:#4A4F63; }
+  body[data-t="dark"] .seg button{ color:#ADB3C9; }
+  .seg button.on{ background:#0A62C8; color:#fff; }
+  .note{ font-size:12.5px; color:#4A4F63; max-width:1180px; margin:-4px 0 14px; line-height:1.5; }
+  body[data-t="dark"] .note{ color:#ADB3C9; }
+  .note b{ color:#161A2B; } body[data-t="dark"] .note b{ color:#EDEFF7; }
+
+  /* ---- app tokens (Qloud Blue) ---- */
+  .host{ --p:#0A62C8; --pd:#01377F; --acc:#0BA8FA; --canvas:#F3F7FD; --card:#FFFFFF; --card2:#EEF3FB; --ink:#161A2B; --ink2:#4A4F63; --ink3:#8A8FA3; --line:#E7E9F2;
+         --bk:#2563EB; --cf:#16A34A; --fn:#EA580C; --now:#E11D48; --rail:#163A86; }
+  body[data-t="dark"] .host{ --canvas:#0E1220; --card:#171B2B; --card2:#121626; --ink:#EDEFF7; --ink2:#ADB3C9; --ink3:#767C92; --line:#272C3E; --p:#3B8BEA; --rail:#0B1430; }
+  .bk{ --st:var(--bk); } .cf{ --st:var(--cf); } .fn{ --st:var(--fn); }
+
+  .host{ color:var(--ink); background:var(--rail); border-radius:26px; overflow:hidden; display:flex; box-shadow:0 20px 60px rgba(15,30,80,.25); }
+  .host.tab{ width:1180px; height:790px; }
+  .host.ph{ width:390px; height:820px; flex-direction:column; background:var(--canvas); border:9px solid #0c0f18; border-radius:44px; }
+  .rail{ width:84px; flex:none; display:flex; flex-direction:column; align-items:center; padding:22px 0; gap:26px; color:#cfe0ff; font-size:10.5px; font-weight:600; }
+  .rail .logo{ width:46px; height:46px; border-radius:14px; background:rgba(255,255,255,.12); display:grid; place-items:center; font-weight:800; color:#fff; font-size:18px; }
+  .rail .it{ display:flex; flex-direction:column; align-items:center; gap:6px; position:relative; }
+  .rail .it.on{ color:#fff; } .rail .it.on::before{ content:""; position:absolute; left:-23px; top:4px; width:4px; height:34px; border-radius:3px; background:#5fb4ff; }
+  .rail svg{ width:22px; height:22px; }
+  .page{ flex:1; background:var(--canvas); border-radius:24px 0 0 24px; margin:10px 0 10px 0; overflow:hidden; display:flex; flex-direction:column; min-width:0; }
+  .host.ph .page{ border-radius:0; margin:0; }
+
+  /* header */
+  .hd{ display:flex; align-items:flex-end; gap:16px; padding:22px 26px 12px; }
+  .host.ph .hd{ flex-wrap:wrap; padding:16px 16px 8px; gap:10px; }
+  .hd .t h2{ font-size:28px; font-weight:500; letter-spacing:-.4px; }
+  .host.ph .hd .t h2{ font-size:22px; }
+  .hd .t small{ display:block; color:var(--ink3); font-size:12.5px; font-weight:600; margin-top:2px; }
+  .hd .sp{ flex:1; }
+  .vseg{ display:flex; background:var(--card2); border:1px solid var(--line); border-radius:12px; padding:3px; }
+  .vseg span{ padding:7px 14px; font-size:12.5px; font-weight:700; color:var(--ink2); border-radius:9px; cursor:pointer; }
+  .vseg span.on{ background:var(--card); color:var(--p); box-shadow:0 1px 4px rgba(10,40,100,.12); }
+  .nav{ display:flex; align-items:center; gap:6px; font-weight:700; font-size:14px; }
+  .nav i{ width:30px; height:30px; display:grid; place-items:center; border-radius:9px; background:var(--card); border:1px solid var(--line); font-style:normal; color:var(--ink2); cursor:pointer; }
+  .nav b{ min-width:118px; text-align:center; }
+  .host.ph .nav{ width:100%; justify-content:space-between; }
+  .kpis{ display:flex; gap:10px; padding:0 26px 12px; }
+  .host.ph .kpis{ padding:0 16px 10px; gap:7px; }
+  .kpi{ flex:1; background:var(--card); border:1px solid var(--line); border-radius:13px; padding:9px 12px; }
+  .kpi small{ font-size:9.5px; font-weight:800; letter-spacing:.8px; color:var(--ink3); text-transform:uppercase; }
+  .kpi b{ display:block; font-size:21px; font-weight:500; margin-top:1px; }
+  .host.ph .kpi b{ font-size:17px; } .host.ph .kpi{ padding:7px 9px; min-width:0; }
+  .host.ph .kpi:nth-child(5){ display:none; }
+  .kpi.bk b{ color:var(--bk);} .kpi.cf b{ color:var(--cf);} .kpi.fn b{ color:var(--fn);}
+  .body{ flex:1; min-height:0; overflow:auto; padding:0 26px 22px; }
+  .host.ph .body{ padding:0 12px 16px; }
+  .card{ background:var(--card); border:1px solid var(--line); border-radius:16px; }
+  .pill{ display:inline-flex; align-items:center; gap:5px; font-size:9.5px; font-weight:800; letter-spacing:.6px; color:var(--st); background:color-mix(in srgb,var(--st) 12%,transparent); padding:3px 8px; border-radius:20px; text-transform:uppercase; }
+  .pill::before{ content:""; width:6px; height:6px; border-radius:50%; background:var(--st); }
+  .tabbar{ height:64px; flex:none; border-top:1px solid var(--line); background:var(--card); display:flex; justify-content:space-around; align-items:center; font-size:10px; font-weight:700; color:var(--ink3); }
+  .tabbar .on{ color:var(--p); }
+
+  /* ===== A · Time grid ===== */
+  .tg{ display:grid; grid-template-columns:52px repeat(7,1fr); overflow:hidden; }
+  .tg .dh{ padding:10px 6px; text-align:center; border-bottom:1px solid var(--line); font-size:10.5px; font-weight:800; color:var(--ink3); letter-spacing:.6px; }
+  .tg .dh b{ display:block; font-size:19px; color:var(--ink); font-weight:600; letter-spacing:0; margin-top:2px; }
+  .tg .dh.today b{ color:#fff; background:var(--p); width:34px; height:34px; border-radius:11px; display:grid; place-items:center; margin:3px auto 0; font-size:16px; }
+  .tg .dh .ct{ display:block; font-size:9.5px; color:var(--ink3); font-weight:700; letter-spacing:0; margin-top:3px; }
+  .tg .hrs{ position:relative; }
+  .tg .hrs span{ position:absolute; right:8px; font-size:10px; color:var(--ink3); font-weight:600; transform:translateY(-6px); }
+  .tg .col{ position:relative; border-left:1px solid var(--line); background-image:linear-gradient(var(--line) 1px,transparent 1px); background-size:100% var(--hh); }
+  .tg .col.today{ background-color:color-mix(in srgb,var(--p) 4%,transparent); }
+  .blk{ position:absolute; left:4px; right:4px; border-radius:9px; padding:5px 7px; background:color-mix(in srgb,var(--st) 13%,var(--card)); border-left:3px solid var(--st); overflow:hidden; font-size:10.5px; line-height:1.25; cursor:pointer; }
+  .blk b{ display:block; font-weight:700; color:var(--ink); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .blk small{ color:var(--ink2); font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; display:block; }
+  .nowl{ position:absolute; left:0; right:0; height:2px; background:var(--now); z-index:2; }
+  .nowl::before{ content:""; position:absolute; left:-4px; top:-3px; width:8px; height:8px; border-radius:50%; background:var(--now); }
+
+  .mg{ display:grid; grid-template-columns:repeat(7,1fr); }
+  .mg .wd{ padding:10px; font-size:10px; font-weight:800; color:var(--ink3); letter-spacing:.8px; text-align:left; border-bottom:1px solid var(--line); }
+  .mg .c{ min-height:104px; border-right:1px solid var(--line); border-bottom:1px solid var(--line); padding:7px; display:flex; flex-direction:column; gap:3px; cursor:pointer; }
+  .mg .c:nth-child(7n){ border-right:0; }
+  .mg .c .n{ font-size:12.5px; font-weight:700; width:24px; height:24px; display:grid; place-items:center; border-radius:8px; }
+  .mg .c.out .n{ color:var(--ink3); opacity:.5; }
+  .mg .c.today .n{ background:var(--p); color:#fff; }
+  .mg .c.sel{ background:color-mix(in srgb,var(--p) 7%,transparent); }
+  .chip{ font-size:10px; font-weight:600; padding:2px 6px; border-radius:6px; background:color-mix(in srgb,var(--st) 12%,transparent); color:var(--ink); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; border-left:2.5px solid var(--st); }
+  .more{ font-size:10px; font-weight:700; color:var(--p); padding-left:4px; }
+
+  /* ===== B · Agenda ===== */
+  .ag-day{ margin-bottom:12px; }
+  .ag-h{ display:flex; align-items:center; gap:10px; padding:10px 4px 7px; position:sticky; top:0; background:var(--canvas); z-index:1; }
+  .ag-h .d{ width:42px; height:42px; border-radius:13px; background:var(--card); border:1px solid var(--line); display:grid; place-items:center; text-align:center; line-height:1; }
+  .ag-h .d small{ font-size:9px; font-weight:800; color:var(--ink3); letter-spacing:.6px; }
+  .ag-h .d b{ font-size:16px; font-weight:700; display:block; margin-top:2px; }
+  .ag-h.today .d{ background:var(--p); border-color:var(--p); } .ag-h.today .d small,.ag-h.today .d b{ color:#fff; }
+  .ag-h .x{ flex:1; } .ag-h .x b{ font-size:13.5px; } .ag-h .x small{ display:block; font-size:11px; color:var(--ink3); font-weight:600; }
+  .ag-h .load{ width:120px; height:6px; border-radius:6px; background:var(--card2); overflow:hidden; }
+  .ag-h .load i{ display:block; height:100%; background:linear-gradient(90deg,var(--p),var(--acc)); border-radius:6px; }
+  .ag-row{ display:flex; align-items:center; gap:12px; padding:11px 14px; border-top:1px solid var(--line); cursor:pointer; }
+  .ag-row:first-child{ border-top:0; }
+  .ag-row .tm{ width:58px; font-weight:700; font-size:13px; } .ag-row .tm small{ display:block; font-size:10.5px; color:var(--ink3); font-weight:600; }
+  .ag-row .bar2{ width:3px; align-self:stretch; border-radius:3px; background:var(--st); }
+  .ag-row .x{ flex:1; min-width:0; } .ag-row .x b{ font-size:13px; } .ag-row .x small{ display:block; font-size:11px; color:var(--ink2); font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .ag-empty{ padding:12px 14px; font-size:12px; color:var(--ink3); font-weight:600; font-style:italic; }
+  .split{ display:grid; grid-template-columns:1.15fr 1fr; gap:16px; height:100%; }
+  .host.ph .split{ grid-template-columns:1fr; height:auto; }
+  .mini{ padding:14px; }
+  .mini .grid{ display:grid; grid-template-columns:repeat(7,1fr); gap:4px; }
+  .mini .wd{ font-size:9.5px; font-weight:800; color:var(--ink3); text-align:center; padding:4px 0 8px; letter-spacing:.6px; }
+  .mini .dc{ aspect-ratio:1/0.92; border-radius:11px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:4px; font-weight:700; font-size:13.5px; cursor:pointer; position:relative; }
+  .mini .dc.out{ opacity:.3; }
+  .mini .dc.today{ outline:2px solid var(--p); outline-offset:-2px; }
+  .mini .dc.sel{ background:var(--p); color:#fff; }
+  .dots{ display:flex; gap:3px; height:6px; }
+  .dots i{ width:5px; height:5px; border-radius:50%; background:var(--st); }
+  .mini .dc.sel .dots i{ background:#fff; }
+  .cnt{ position:absolute; top:5px; right:6px; font-size:9px; font-weight:800; color:var(--ink3); }
+  .mini .dc.sel .cnt{ color:#cfe0ff; }
+
+  /* ===== C · Load map ===== */
+  .ln-wrap{ padding:6px 0; }
+  .ln-axis{ display:grid; grid-template-columns:96px 1fr 70px; padding:0 14px; }
+  .ln-axis .ax{ position:relative; height:22px; }
+  .ln-axis .ax span{ position:absolute; font-size:10px; color:var(--ink3); font-weight:600; transform:translateX(-50%); top:4px; }
+  .lane{ display:grid; grid-template-columns:96px 1fr 70px; align-items:center; padding:9px 14px; border-top:1px solid var(--line); }
+  .lane.today{ background:color-mix(in srgb,var(--p) 5%,transparent); }
+  .lane .dl b{ font-size:13px; } .lane .dl small{ display:block; font-size:10.5px; color:var(--ink3); font-weight:600; }
+  .lane.today .dl b{ color:var(--p); }
+  .track{ position:relative; height:44px; border-radius:10px; background:repeating-linear-gradient(90deg,var(--card2) 0 calc(100%/12 - 1px),var(--line) calc(100%/12 - 1px) calc(100%/12)); }
+  .seg2{ position:absolute; top:4px; bottom:4px; border-radius:8px; background:color-mix(in srgb,var(--st) 18%,var(--card)); border:1.5px solid var(--st); padding:3px 6px; font-size:10px; font-weight:700; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; cursor:pointer; line-height:1.3; }
+  .seg2 small{ display:block; font-weight:600; color:var(--ink2); }
+  .lane .hrs2{ text-align:right; font-size:12px; font-weight:700; } .lane .hrs2 small{ display:block; font-size:10px; color:var(--ink3); font-weight:600; }
+  .heat{ display:grid; grid-template-columns:repeat(7,1fr); gap:6px; }
+  .heat .wd{ font-size:9.5px; font-weight:800; color:var(--ink3); letter-spacing:.6px; padding:0 4px 4px; }
+  .hc{ border-radius:13px; padding:8px 9px; min-height:78px; display:flex; flex-direction:column; justify-content:space-between; cursor:pointer; border:1px solid var(--line);
+       background:color-mix(in srgb,var(--p) calc(var(--lv,0) * 1%),var(--card)); }
+  .hc .n{ font-size:13px; font-weight:800; }
+  .hc .v{ font-size:10.5px; font-weight:700; color:var(--ink2); }
+  .hc.hot .n,.hc.hot .v{ color:#fff; }
+  .hc.out{ opacity:.35; }
+  .hc.today{ box-shadow:inset 0 0 0 2px var(--acc); }
+  .hc.sel{ box-shadow:inset 0 0 0 2.5px var(--ink); }
+  .host.ph .hc{ min-height:52px; padding:5px 6px; border-radius:10px; } .host.ph .hc .v{ font-size:9px; }
+  .side{ display:flex; flex-direction:column; gap:14px; }
+  .sv{ padding:14px; } .sv h4{ font-size:10px; font-weight:800; letter-spacing:.8px; color:var(--ink3); margin-bottom:10px; text-transform:uppercase; display:flex; justify-content:space-between; }
+  .sv h4 span{ color:var(--ink); letter-spacing:0; }
+  .svr{ display:flex; justify-content:space-between; font-size:12.5px; font-weight:700; margin-top:9px; }
+  .svb{ height:5px; border-radius:5px; background:var(--card2); margin-top:5px; overflow:hidden; } .svb i{ display:block; height:100%; background:var(--p); border-radius:5px; }
+  .legend{ display:flex; gap:6px; align-items:center; font-size:10.5px; color:var(--ink3); font-weight:700; margin-top:10px; }
+  .legend i{ width:16px; height:10px; border-radius:3px; display:inline-block; }
+</style>
+</head>
+<body data-t="light">
+
+<div class="bar">
+  <h1>My appointments · Week &amp; Month</h1>
+  <div class="seg" id="dir"><button data-v="a" class="on">A · Time grid</button><button data-v="b">B · Agenda</button><button data-v="c">C · Load map</button></div>
+  <div class="seg" id="view"><button data-v="week" class="on">Week</button><button data-v="month">Month</button></div>
+  <div class="seg" id="dev"><button data-v="tab" class="on">Tablet</button><button data-v="ph">Phone</button></div>
+  <div class="seg" id="thm"><button data-v="light" class="on">Light</button><button data-v="dark">Dark</button></div>
+</div>
+<p class="note" id="note"></p>
+<div id="stage"></div>
+
+<script>
+const NOTES = {
+  a: '<b>A · Time grid</b> — the classic calendar. <b>Week</b>: seven day columns on a time axis, each booking a block at its real time and length, the now-line on today. <b>Month</b>: a wall-calendar grid, up to three bookings per day as chips with “+N more”. Tap a block or chip → the booking; tap a day → that Day view.',
+  b: '<b>B · Agenda</b> — a list, not a grid. <b>Week</b>: the seven days stacked, each with its count, booked hours as a bar, and the bookings in time order (empty days say so). <b>Month</b>: a compact month picker with a dot per booking and a count, beside the chosen day’s agenda. Reads well on a phone.',
+  c: '<b>C · Load map</b> — how full the chair is. <b>Week</b>: one lane per day across 9:00–21:00 with the bookings laid on it and booked hours at the end. <b>Month</b>: a heat calendar (darker = more hours booked) with the month’s totals and top services beside it; tap a day for its lane.',
+};
+const STATUS = { bk:'Booked', cf:'Confirmed', fn:'Finished' };
+const CLIENTS = ['Ms.Nora','Aisha K.','Fatima A.','Hessa M.','Layla R.','Mariam S.','Dana J.','Reem T.','Noor H.','Sara B.','Amal Q.','Lina F.'];
+const SERVICES = [['3D Volume',90],['2D Volume',60],['Blow Dry',45],['Balayage / Shatush',150],['Botox',120],['Braids Style',75],['Lash Lift',50]];
+const TODAY = new Date(2026,11,14);
+const NOW_MIN = 16*60+16;
+
+// Deterministic December bookings for Sabina.
+let seed = 7; const rnd = () => (seed = (seed*9301+49297)%233280) / 233280;
+const APPTS = [];
+for (let d = 1; d <= 31; d++) {
+  const date = new Date(2026,11,d), dow = date.getDay();
+  let n = dow === 5 ? 0 : Math.floor(rnd()*4.2);
+  if (d === 14) n = 3;
+  let t = 9*60 + Math.floor(rnd()*4)*30;
+  for (let i = 0; i < n; i++) {
+    const [svc, mins] = SERVICES[Math.floor(rnd()*SERVICES.length)];
+    const start = t; t += mins + 30 + Math.floor(rnd()*4)*30;
+    if (start + mins > 21*60) break;
+    const past = date < TODAY || (d === 14 && start + mins < NOW_MIN);
+    const st = past ? 'fn' : (rnd() < .45 ? 'cf' : 'bk');
+    APPTS.push({ d, start, mins, client: CLIENTS[Math.floor(rnd()*CLIENTS.length)], svc, st });
+  }
+}
+APPTS.sort((a,b)=>a.d-b.d||a.start-b.start);
+
+const S = { dir:'a', view:'week', dev:'tab', sel:14 };
+const hm = m => `${String(Math.floor(m/60)).padStart(2,'0')}:${String(m%60).padStart(2,'0')}`;
+const dur = m => m >= 60 ? `${Math.floor(m/60)}h${m%60 ? ' '+m%60+'m' : ''}` : `${m}m`;
+const WD = ['S','M','T','W','T','F','S'], WDL = ['SUN','MON','TUE','WED','THU','FRI','SAT'];
+const MON = 'December';
+const dayAppts = d => APPTS.filter(a => a.d === d);
+const WEEK = [13,14,15,16,17,18,19];
+const sum = list => list.reduce((s,a)=>s+a.mins,0);
+
+function kpis(list) {
+  const c = k => list.filter(a=>a.st===k).length;
+  return `<div class="kpis"><div class="kpi"><small>Total</small><b>${list.length}</b></div><div class="kpi bk"><small>Booked</small><b>${c('bk')}</b></div>
+    <div class="kpi cf"><small>Confirmed</small><b>${c('cf')}</b></div><div class="kpi fn"><small>Finished</small><b>${c('fn')}</b></div>
+    <div class="kpi"><small>Hours</small><b>${dur(sum(list))}</b></div></div>`;
+}
+function header() {
+  const week = S.view === 'week';
+  return `<div class="hd"><div class="t"><h2>My appointments</h2><small>${week ? 'Week of 13 December' : 'December 2026'} · Lusail</small></div>
+    <div class="sp"></div>
+    <div class="vseg"><span>Day</span><span class="${week?'on':''}" data-view="week">Week</span><span class="${week?'':'on'}" data-view="month">Month</span></div>
+    <div class="nav"><i>‹</i><b>${week ? '13 – 19 Dec' : 'December 2026'}</b><i>›</i></div></div>`;
+}
+
+/* ---- A ---- */
+function aWeek() {
+  const ph = S.dev === 'ph', from = 9*60, to = 21*60, hh = ph ? 46 : 52, H = (to-from)/60*hh;
+  const days = ph ? WEEK.slice(0,4).concat([]) : WEEK;
+  const cols = days.length;
+  let h = `<div class="card tg" style="grid-template-columns:${ph?38:52}px repeat(${cols},1fr); --hh:${hh}px">`;
+  h += `<div class="dh"></div>` + days.map(d => { const n = dayAppts(d).length;
+    return `<div class="dh ${d===14?'today':''}">${WDL[new Date(2026,11,d).getDay()]}<b>${d}</b><span class="ct">${n ? n+' appt'+(n>1?'s':'') : '—'}</span></div>`; }).join('');
+  h += `<div class="hrs" style="height:${H}px">` + Array.from({length:12},(_,i)=>`<span style="top:${i*hh}px">${ph? (9+i) : hm(from+i*60)}</span>`).join('') + `</div>`;
+  for (const d of days) {
+    h += `<div class="col ${d===14?'today':''}" style="height:${H}px">`;
+    for (const a of dayAppts(d)) {
+      const top = (a.start-from)/60*hh, ht = Math.max(a.mins/60*hh-3, 22);
+      h += `<div class="blk ${a.st}" style="top:${top}px;height:${ht}px"><b>${a.client}</b><small>${hm(a.start)} · ${a.svc}</small></div>`;
+    }
+    if (d === 14) h += `<div class="nowl" style="top:${(NOW_MIN-from)/60*hh}px"></div>`;
+    h += `</div>`;
+  }
+  h += `</div>`;
+  if (ph) h = `<p style="font-size:11px;color:var(--ink3);font-weight:600;margin:0 4px 8px">Phone shows 4 days at a time — swipe for the rest of the week.</p>` + h;
+  return h;
+}
+function monthCells() {
+  const first = new Date(2026,11,1).getDay(), cells = [];
+  for (let i = 0; i < first; i++) cells.push({ d: 30-first+i+1, out:true });
+  for (let d = 1; d <= 31; d++) cells.push({ d });
+  while (cells.length % 7) cells.push({ d: cells.length - 31 - first + 1, out:true });
+  return cells;
+}
+function aMonth() {
+  const ph = S.dev === 'ph';
+  let h = `<div class="card mg">` + WDL.map(w=>`<div class="wd">${ph ? w[0] : w}</div>`).join('');
+  for (const c of monthCells()) {
+    const list = c.out ? [] : dayAppts(c.d);
+    h += `<div class="c ${c.out?'out':''} ${!c.out&&c.d===14?'today':''} ${!c.out&&c.d===S.sel?'sel':''}" data-day="${c.out?'':c.d}" style="${ph?'min-height:64px;padding:4px':''}"><span class="n">${c.d}</span>`;
+    if (ph) h += list.length ? `<div class="dots">${list.slice(0,4).map(a=>`<i class="${a.st}"></i>`).join('')}</div>` : '';
+    else { h += list.slice(0,3).map(a=>`<div class="chip ${a.st}">${hm(a.start)} ${a.client}</div>`).join(''); if (list.length > 3) h += `<span class="more">+${list.length-3} more</span>`; }
+    h += `</div>`;
+  }
+  h += `</div>`;
+  if (ph) h += agendaDay(S.sel, true);
+  return h;
+}
+
+/* ---- B ---- */
+function agendaDay(d, withHead = true) {
+  const list = dayAppts(d), date = new Date(2026,11,d), mins = sum(list);
+  let h = `<div class="ag-day">`;
+  if (withHead) h += `<div class="ag-h ${d===14?'today':''}"><div class="d"><div><small>${WDL[date.getDay()]}</small><b>${d}</b></div></div>
+     <div class="x"><b>${d===14?'Today':date.toLocaleDateString('en-GB',{weekday:'long'})}</b><small>${list.length ? `${list.length} appointment${list.length>1?'s':''} · ${dur(mins)} booked` : 'Free day'}</small></div>
+     ${S.dev==='tab' ? `<div class="load"><i style="width:${Math.min(100,mins/(12*60)*100)}%"></i></div>` : ''}</div>`;
+  h += `<div class="card">` + (list.length ? list.map(a=>`<div class="ag-row ${a.st}"><div class="tm">${hm(a.start)}<small>${dur(a.mins)}</small></div><div class="bar2"></div>
+      <div class="x"><b>${a.client}</b><small>${a.svc} · ${hm(a.start)}–${hm(a.start+a.mins)}</small></div><span class="pill">${STATUS[a.st]}</span></div>`).join('')
+      : `<div class="ag-empty">No bookings</div>`) + `</div></div>`;
+  return h;
+}
+function bWeek() { return WEEK.map(d => agendaDay(d)).join(''); }
+function miniMonth() {
+  let h = `<div class="card mini"><div class="grid">` + WD.map(w=>`<div class="wd">${w}</div>`).join('');
+  for (const c of monthCells()) {
+    const list = c.out ? [] : dayAppts(c.d);
+    h += `<div class="dc ${c.out?'out':''} ${!c.out&&c.d===14?'today':''} ${!c.out&&c.d===S.sel?'sel':''}" data-day="${c.out?'':c.d}">${list.length?`<span class="cnt">${list.length}</span>`:''}${c.d}
+      <div class="dots">${list.slice(0,4).map(a=>`<i class="${a.st}"></i>`).join('')}</div></div>`;
+  }
+  return h + `</div></div>`;
+}
+function bMonth() { return `<div class="split"><div>${miniMonth()}</div><div style="overflow:auto">${agendaDay(S.sel)}</div></div>`; }
+
+/* ---- C ---- */
+function lane(d) {
+  const from = 9*60, span = 12*60, list = dayAppts(d), date = new Date(2026,11,d);
+  return `<div class="lane ${d===14?'today':''}" ${S.dev==='ph'?'style="grid-template-columns:52px 1fr;"':''}><div class="dl"><b>${S.dev==='ph' ? WDL[date.getDay()].slice(0,3) : (d===14?'Today':date.toLocaleDateString('en-GB',{weekday:'long'}))}</b><small>${d} Dec</small></div>
+    <div class="track">${list.map(a=>`<div class="seg2 ${a.st}" style="left:${(a.start-from)/span*100}%;width:${a.mins/span*100}%">${a.client}<small>${a.svc}</small></div>`).join('')}
+    ${d===14?`<div class="nowl" style="top:-3px;bottom:-3px;height:auto;width:2px;left:${(NOW_MIN-from)/span*100}%;right:auto"></div>`:''}</div>
+    ${S.dev==='ph'?'':`<div class="hrs2">${list.length?dur(sum(list)):'—'}<small>${list.length} appt${list.length===1?'':'s'}</small></div>`}</div>`;
+}
+function cWeek() {
+  const ph = S.dev === 'ph';
+  const ax = Array.from({length:ph?5:7},(_,i)=>{ const h = 9 + i*(ph?3:2); return `<span style="left:${(h-9)/12*100}%">${h}:00</span>`; }).join('');
+  return `<div class="card ln-wrap"><div class="ln-axis" ${ph?'style="grid-template-columns:52px 1fr;"':''}><div></div><div class="ax">${ax}</div>${ph?'':'<div></div>'}</div>${WEEK.map(lane).join('')}</div>`;
+}
+function cMonth() {
+  const ph = S.dev === 'ph', list = APPTS;
+  let heat = `<div class="card" style="padding:14px"><div class="heat">` + WDL.map(w=>`<div class="wd">${ph?w[0]:w}</div>`).join('');
+  for (const c of monthCells()) {
+    const l = c.out ? [] : dayAppts(c.d), m = sum(l), lv = Math.round(Math.min(1, m/(6*60)) * 85);
+    heat += `<div class="hc ${c.out?'out':''} ${lv>45?'hot':''} ${!c.out&&c.d===14?'today':''} ${!c.out&&c.d===S.sel?'sel':''}" data-day="${c.out?'':c.d}" style="--lv:${c.out?0:lv}"><span class="n">${c.d}</span>${l.length?`<span class="v">${l.length}${ph?'':' · '+dur(m)}</span>`:''}</div>`;
+  }
+  heat += `</div><div class="legend">Less <i style="background:color-mix(in srgb,var(--p) 8%,var(--card))"></i><i style="background:color-mix(in srgb,var(--p) 35%,var(--card))"></i><i style="background:color-mix(in srgb,var(--p) 60%,var(--card))"></i><i style="background:color-mix(in srgb,var(--p) 85%,var(--card))"></i> More hours booked</div></div>`;
+  const by = {}; list.forEach(a => by[a.svc] = (by[a.svc]||0)+1);
+  const top = Object.entries(by).sort((a,b)=>b[1]-a[1]).slice(0,5), max = top[0][1];
+  const side = `<div class="side"><div>${agendaDay(S.sel)}</div>
+    <div class="card sv"><h4>My services this month <span>${list.length} booked</span></h4>${top.map(([n,c])=>`<div class="svr"><span>${n}</span><span>×${c}</span></div><div class="svb"><i style="width:${c/max*100}%"></i></div>`).join('')}</div></div>`;
+  return ph ? heat + `<div style="height:12px"></div>` + agendaDay(S.sel) : `<div class="split" style="grid-template-columns:1.5fr 1fr">${heat}${side}</div>`;
+}
+
+function render() {
+  const week = S.view === 'week';
+  const list = week ? APPTS.filter(a => WEEK.includes(a.d)) : APPTS;
+  const body = { a:[aWeek,aMonth], b:[bWeek,bMonth], c:[cWeek,cMonth] }[S.dir][week?0:1]();
+  const ph = S.dev === 'ph';
+  const rail = ph ? '' : `<div class="rail"><div class="logo">Q</div><div class="it on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Appts</div></div>`;
+  const tabs = ph ? `<div class="tabbar"><span>Home</span><span class="on">Appts</span><span>Settings</span></div>` : '';
+  document.getElementById('stage').innerHTML = `<div class="host ${S.dev}">${rail}<div class="page">${header()}${kpis(list)}<div class="body">${body}</div></div>${tabs}</div>`;
+  document.getElementById('note').innerHTML = NOTES[S.dir];
+}
+
+function seg(id, key, fn) {
+  document.getElementById(id).addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    [...e.currentTarget.children].forEach(x => x.classList.toggle('on', x === b));
+    fn ? fn(b.dataset.v) : (S[key] = b.dataset.v); render();
+  });
+}
+seg('dir','dir'); seg('view','view'); seg('dev','dev');
+seg('thm', null, v => document.body.dataset.t = v);
+document.getElementById('stage').addEventListener('click', e => {
+  const v = e.target.closest('[data-view]'); if (v) { S.view = v.dataset.view;
+    [...document.getElementById('view').children].forEach(x => x.classList.toggle('on', x.dataset.v === S.view)); return render(); }
+  const d = e.target.closest('[data-day]'); if (d && d.dataset.day) { S.sel = +d.dataset.day; render(); }
+});
+render();
+</script>
+</body>
+</html>

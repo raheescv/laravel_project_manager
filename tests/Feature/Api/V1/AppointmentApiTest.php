@@ -91,11 +91,18 @@ it('refuses the calendar without appointment.view', function (): void {
     $this->getJson(($this->api)('/calendar', "&from={$this->date}&to={$this->date}"))->assertForbidden();
 });
 
-it('shows at most a week at a time', function (): void {
-    Sanctum::actingAs($this->admin);
-    $to = Carbon::parse($this->date)->addDays(7)->toDateString();
+it('shows a whole month grid, but no more than six weeks at a time', function (): void {
+    $last = Carbon::parse($this->date)->addDays(41);
+    SalonCalendar::appointment($this->world, "{$last->toDateString()} 10:00", "{$last->toDateString()} 10:45", [[$this->cut, $this->stylist]]);
+    Sanctum::actingAs($this->stylist);
 
-    $this->getJson(($this->api)('/calendar', "&from={$this->date}&to={$to}"))->assertUnprocessable();
+    $this->getJson(($this->api)('/calendar', "&from={$this->date}&to={$last->toDateString()}"))
+        ->assertSuccessful()
+        ->assertJsonCount(1, 'data.appointments')
+        ->assertJsonPath('data.appointments.0.customer.mobile', null);
+
+    $tooFar = $last->copy()->addDay()->toDateString();
+    $this->getJson(($this->api)('/calendar', "&from={$this->date}&to={$tooFar}"))->assertUnprocessable();
 });
 
 it('books a slot that ends once the services are done', function (): void {

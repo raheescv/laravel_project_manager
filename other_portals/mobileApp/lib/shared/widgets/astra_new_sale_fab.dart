@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:provider/provider.dart';
 
+import 'package:invo/features/auth/logic/auth_cubit/auth_cubit.dart';
 import 'package:invo/shared/domain/constants/global_variables.dart';
+import 'package:invo/shared/domain/constants/mobile_permissions.dart';
 import 'package:invo/shared/utils/components/theme/index.dart';
 import 'package:invo/shared/utils/local_storage/local_storage_service.dart';
 import 'package:invo/shared/utils/router/routes.dart';
@@ -81,6 +84,10 @@ class _AstraNewSaleFabState extends State<AstraNewSaleFab> {
   @override
   Widget build(BuildContext context) {
     final p = context.astra;
+    // Only an account that may ring up a sale gets the button at all.
+    if (!context.read<AuthCubit>().hasPermission(PermissionSlug.saleCreate)) {
+      return const SizedBox.shrink();
+    }
     return Positioned.fill(
       child: ValueListenableBuilder<int>(
         valueListenable: AstraNewSaleFab.hiddenBy,

@@ -11,6 +11,9 @@ class FakeAppointmentRepository implements AppointmentRepository {
   final List<({String status, List<BookingLine> items})> booked = [];
   final List<(int, String)> statusChanges = [];
 
+  /// Every range the calendar was asked for, in order.
+  final List<(DateTime, DateTime)> ranges = [];
+
   static final today = DateTime(2026, 12, 11);
   static final now = DateTime(2026, 12, 11, 16, 5);
 
@@ -70,6 +73,7 @@ class FakeAppointmentRepository implements AppointmentRepository {
 
   @override
   Future<CalendarDay> calendar({required DateTime from, required DateTime to, DateTime? month}) async {
+    ranges.add((from, to));
     final list = staffScoped ? _all.where((a) => a.employeeIds.contains(1)).toList() : _all;
     return CalendarDay(
       today: today,
@@ -81,7 +85,8 @@ class FakeAppointmentRepository implements AppointmentRepository {
       canCreate: true,
       canEdit: true,
       staff: staffScoped ? [staff.first] : staff,
-      appointments: from.day == 11 ? list : const [],
+      // Every booking is on the 11th: any range that holds it gets them.
+      appointments: !from.isAfter(today) && !to.isBefore(today) ? list : const [],
       busyDays: const {'2026-12-09', '2026-12-11', '2026-12-12', '2026-12-14'},
     );
   }

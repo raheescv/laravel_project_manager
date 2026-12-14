@@ -4,7 +4,7 @@ import '../models/appointment_models.dart';
 /// `appointment.view all` gets only their own column and services, without
 /// client phone numbers or prices; the server decides, not the app.
 abstract class AppointmentRepository {
-  /// Staff, appointments from [from] to [to] (at most a week) and the busy days
+  /// Staff, appointments from [from] to [to] (at most six weeks) and the busy days
   /// of [month] (defaults to the month of [from]).
   Future<CalendarDay> calendar({required DateTime from, required DateTime to, DateTime? month});
 

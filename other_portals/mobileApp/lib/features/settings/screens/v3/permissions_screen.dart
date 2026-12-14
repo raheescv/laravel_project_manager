@@ -9,10 +9,10 @@ import 'package:invo/shared/utils/components/theme/index.dart';
 import 'package:invo/shared/widgets/astra_widgets.dart';
 import 'package:invo/shared/widgets/tablet_widgets.dart';
 
-/// Read-only view of the mobile features this account can reach. Only the
-/// permissions the app actually gates on are shown (see [mobilePermissions]),
-/// grouped by module; each row reflects whether the signed-in user holds that
-/// permission — the same check the router/dashboard guards use.
+/// Read-only view of the mobile features this account can reach: only the
+/// permissions it holds, out of the ones the app gates on (see
+/// [mobilePermissions]), grouped by module — the same check the
+/// router/dashboard guards use. What it can't do isn't listed.
 class PermissionsScreen extends StatelessWidget {
   const PermissionsScreen({super.key, this.embedded = false});
 
@@ -24,37 +24,29 @@ class PermissionsScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final auth = context.watch<AuthCubit>();
-    final allowed = shownMobilePermissions.where((m) => auth.hasPermission(m.slug)).length;
-    final restricted = shownMobilePermissions.length - allowed;
+    final granted = [for (final m in shownMobilePermissions) if (auth.hasPermission(m.slug)) m];
+    final allowed = granted.length;
 
     // Preserve declaration order of both the groups and the rows within them.
     final groups = <String, List<MobilePermission>>{};
-    for (final perm in shownMobilePermissions) {
+    for (final perm in granted) {
       groups.putIfAbsent(perm.group, () => []).add(perm);
     }
 
-    if (embedded) return _embedded(context, auth, groups, allowed, restricted);
+    if (embedded) return _embedded(context, auth, groups, allowed);
 
     return Scaffold(
       backgroundColor: Colors.transparent,
       body: AstraBackground(
         child: context.isTablet
-            ? SafeArea(bottom: false, child: _tablet(context, auth, groups, allowed, restricted))
+            ? SafeArea(bottom: false, child: _tablet(context, auth, groups, allowed))
             : Column(
                 children: [
                   EmeraldHeader(
                     title: 'My Permissions',
                     leading: HeaderIconButton(icon: Icons.arrow_back, onTap: () => context.pop()),
                     trailing: const Icon(Icons.verified_user_outlined, size: 18, color: Colors.white70),
-                    bottom: Row(
-                      children: [
-                        _statChip(allowed.toString(), 'Allowed'),
-                        const SizedBox(width: 9),
-                        _statChip(restricted.toString(), 'Restricted'),
-                        const SizedBox(width: 9),
-                        _statChip(shownMobilePermissions.length.toString(), 'Total', gold: true),
-                      ],
-                    ),
+                    bottom: Row(children: [_statChip(allowed.toString(), 'Allowed')]),
                   ),
                   Expanded(
                     child: MaxWidthBox(
@@ -62,6 +54,7 @@ class PermissionsScreen extends StatelessWidget {
                       child: ListView(
                         padding: const EdgeInsets.fromLTRB(16, 16, 16, 40),
                         children: [
+                          if (groups.isEmpty) _empty(context),
                           for (final entry in groups.entries) ...[
                             _groupLabel(context, entry.key),
                             _groupCard(context, auth, entry.value),
@@ -81,26 +74,32 @@ class PermissionsScreen extends StatelessWidget {
   /// counters across the top, then every group down one column. The page's
   /// two-up split is deliberately not used — the pane is 620pt wide, so a
   /// second column would only make each row narrower.
-  Widget _embedded(BuildContext context, AuthCubit auth, Map<String, List<MobilePermission>> groups,
-      int allowed, int restricted) {
-    final p = context.astra;
+  Widget _embedded(BuildContext context, AuthCubit auth, Map<String, List<MobilePermission>> groups, int allowed) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
-          children: [
-            Expanded(child: _kpi(context, allowed.toString(), 'Allowed', AstraPalette.success)),
-            const SizedBox(width: 10),
-            Expanded(
-                child: _kpi(context, restricted.toString(), 'Restricted',
-                    restricted == 0 ? p.textMuted : AstraPalette.danger)),
-            const SizedBox(width: 10),
-            Expanded(child: _kpi(context, shownMobilePermissions.length.toString(), 'Total', p.accent)),
-          ],
-        ),
+        _kpi(context, allowed.toString(), 'Allowed', AstraPalette.success),
         const SizedBox(height: 16),
-        _groupColumn(context, auth, groups.entries),
+        if (groups.isEmpty) _empty(context) else _groupColumn(context, auth, groups.entries),
       ],
+    );
+  }
+
+  /// No mobile feature granted at all.
+  Widget _empty(BuildContext context) {
+    final p = context.astra;
+    return AstraCard(
+      radius: 14,
+      child: Row(
+        children: [
+          Icon(Icons.lock_outline, size: 18, color: p.textMuted),
+          const SizedBox(width: 11),
+          Expanded(
+            child: Text('No mobile app permissions on this account yet — ask an admin.',
+                style: ui(size: 12, weight: FontWeight.w600, color: p.textMuted)),
+          ),
+        ],
+      ),
     );
   }
 
@@ -109,8 +108,7 @@ class PermissionsScreen extends StatelessWidget {
   /// Tablet: no header band (the side-rail is the chrome) — a page head, a KPI
   /// row, then the groups as panels in two columns so a 12-row list doesn't
   /// read as one narrow ribbon down the middle of a 1200pt window.
-  Widget _tablet(BuildContext context, AuthCubit auth, Map<String, List<MobilePermission>> groups,
-      int allowed, int restricted) {
+  Widget _tablet(BuildContext context, AuthCubit auth, Map<String, List<MobilePermission>> groups, int allowed) {
     return Column(
       children: [
         TabletPageHead(
@@ -120,12 +118,7 @@ class PermissionsScreen extends StatelessWidget {
           leading: context.canPop()
               ? TabletIconButton(icon: Icons.arrow_back, onTap: () => context.pop())
               : null,
-          actions: [
-            _kpi(context, allowed.toString(), 'Allowed', AstraPalette.success),
-            _kpi(context, restricted.toString(), 'Restricted',
-                restricted == 0 ? context.astra.textMuted : AstraPalette.danger),
-            _kpi(context, shownMobilePermissions.length.toString(), 'Total', context.astra.accent),
-          ],
+          actions: [_kpi(context, allowed.toString(), 'Allowed', AstraPalette.success)],
         ),
         Expanded(
           child: LayoutBuilder(
@@ -141,7 +134,9 @@ class PermissionsScreen extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    if (!twoUp)
+                    if (entries.isEmpty)
+                      _empty(context)
+                    else if (!twoUp)
                       for (final e in entries) ...[_groupPanel(context, auth, e), const SizedBox(height: 16)]
                     else
                       Row(

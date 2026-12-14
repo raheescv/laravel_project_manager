@@ -3,7 +3,6 @@ import 'package:provider/provider.dart';
 
 import 'package:invo/features/auth/logic/auth_cubit/auth_cubit.dart';
 import 'package:invo/features/settings/logic/pos_settings_cubit/pos_settings_cubit.dart';
-import 'package:invo/shared/domain/constants/mobile_permissions.dart';
 import 'package:invo/shared/utils/components/theme/index.dart';
 import 'package:invo/shared/utils/router/routes.dart';
 import 'package:invo/shared/widgets/astra_widgets.dart';
@@ -17,12 +16,12 @@ IconData startScreenIcon(StartScreen s) => switch (s) {
       StartScreen.sale => Icons.add_shopping_cart,
       StartScreen.sales => Icons.receipt_long,
       StartScreen.reports => Icons.insights_rounded,
+      StartScreen.appointments => Icons.calendar_month_outlined,
     };
 
-/// The start screens this account may pick — Reports only with the report
-/// permission.
-List<StartScreen> startScreenOptions(BuildContext context) => StartScreen.optionsFor(
-    canViewReports: context.read<AuthCubit>().hasPermission(PermissionSlug.report));
+/// The start screens this account may pick — each behind its own permission.
+List<StartScreen> startScreenOptions(BuildContext context) =>
+    StartScreen.optionsFor(context.read<AuthCubit>().hasPermission);
 
 /// Click-and-go start-screen picker: tapping a row saves it and closes the
 /// sheet — it applies at the next sign-in or unlock, so there is nothing to
