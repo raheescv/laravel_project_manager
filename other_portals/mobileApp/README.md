@@ -23,7 +23,7 @@ handoff bundle).
 cd mobileApp
 flutter pub get
 cp env.example.json env.json   # then edit env.json (see below)
-flutter run --dart-define-from-file=env.json   # device / emulator
+flutter run --dart-define-from-file=env.json
 flutter run -d chrome          # quick design review in the browser
 ```
 
