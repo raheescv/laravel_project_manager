@@ -27,6 +27,10 @@ class RentOutService extends Model implements AuditableContracts
         'unit_size',
         'per_square_meter_price',
         'per_day_price',
+        'balcony_size',
+        'balcony_per_square_meter_price',
+        'balcony_per_day_price',
+        'balcony_amount',
         'reason',
         'remark',
         'created_by',
@@ -39,6 +43,10 @@ class RentOutService extends Model implements AuditableContracts
         'unit_size' => 'decimal:2',
         'per_square_meter_price' => 'decimal:2',
         'per_day_price' => 'decimal:2',
+        'balcony_size' => 'decimal:2',
+        'balcony_per_square_meter_price' => 'decimal:2',
+        'balcony_per_day_price' => 'decimal:2',
+        'balcony_amount' => 'decimal:2',
     ];
 
     public static function rules($id = 0): array

@@ -659,12 +659,21 @@
                                                         <td class="text-end">{{ $line->no_of_days ?? '—' }}</td>
                                                         <td class="text-end">
                                                             {{ $line->unit_size ? number_format($line->unit_size, 2) : '—' }}
+                                                            @if ($line->balcony_size)
+                                                                <div class="text-muted text-nowrap">Balcony {{ number_format($line->balcony_size, 2) }}</div>
+                                                            @endif
                                                         </td>
                                                         <td class="text-end">
                                                             {{ $line->per_square_meter_price ? number_format($line->per_square_meter_price, 2) : '—' }}
+                                                            @if ($line->balcony_size)
+                                                                <div class="text-muted text-nowrap">{{ number_format($line->balcony_per_square_meter_price, 2) }}</div>
+                                                            @endif
                                                         </td>
                                                         <td class="text-end">
                                                             {{ $line->per_day_price ? number_format($line->per_day_price, 2) : '—' }}
+                                                            @if ($line->balcony_size)
+                                                                <div class="text-muted text-nowrap">{{ number_format($line->balcony_per_day_price, 2) }}</div>
+                                                            @endif
                                                         </td>
                                                         <td class="text-end fw-medium">{{ number_format($line->amount, 2) }}</td>
                                                         <td class="text-muted">{{ $line->remark ?: ($line->description ?: '—') }}

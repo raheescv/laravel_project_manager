@@ -328,6 +328,7 @@
                             <ul class="list-group list-group-flush small">
                                 @foreach ([
                                     ['fa-arrows-alt', 'Built-up size', $property->size ? currency($property->size) . ' m²' : null],
+                                    ['fa-arrows-h', 'Balcony size', (float) $property->balcony_size > 0 ? currency($property->balcony_size) . ' m²' : null],
                                     ['fa-car', 'Parking', $property->parking],
                                     ['fa-bolt', 'Kahramaa', $property->kahramaa],
                                     ['fa-plug', 'Electricity', $property->electricity],

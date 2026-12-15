@@ -88,6 +88,7 @@ it('offers every property field in the column menu with the new ones hidden by d
             'availability' => true,
             'code' => false,
             'size' => false,
+            'balcony_size' => false,
             'kahramaa' => false,
             'gas_meter_number' => false,
             'water_number' => false,

@@ -30,6 +30,7 @@ class Property extends Model implements AuditableContracts
         'toilet',
         'hall',
         'size',
+        'balcony_size',
         'rent',
         'ownership',
         'electricity',
@@ -52,6 +53,7 @@ class Property extends Model implements AuditableContracts
     protected $casts = [
         'status' => PropertyStatus::class,
         'size' => 'decimal:2',
+        'balcony_size' => 'decimal:2',
         'rent' => 'decimal:2',
     ];
 

@@ -373,7 +373,8 @@
                                     <td>
                                         @switch($key)
                                             @case('size')
-                                                @if($item->size !== null){{ number_format($item->size, 2) }}@else<span class="faint">—</span>@endif
+                                            @case('balcony_size')
+                                                @if($item->{$key} !== null){{ number_format($item->{$key}, 2) }}@else<span class="faint">—</span>@endif
                                                 @break
                                             @case('flag')
                                                 @if($item->flag)<span class="chip {{ $item->flag === 'active' ? 'soft' : 'acc' }}">{{ ucfirst($item->flag) }}</span>@else<span class="faint">—</span>@endif

@@ -149,7 +149,7 @@ class PropertyImport implements ToCollection, WithBatchInserts, WithChunkReading
                 $row[$intField] = (int) $row[$intField];
             }
         }
-        foreach (['size', 'rent'] as $decField) {
+        foreach (['size', 'balcony_size', 'rent'] as $decField) {
             if (isset($row[$decField]) && $row[$decField] !== '') {
                 $row[$decField] = (float) $row[$decField];
             }

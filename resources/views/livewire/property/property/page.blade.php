@@ -155,7 +155,7 @@
                     </div>
                 </div>
 
-                {{-- Row 6: Water Number, BTU Number --}}
+                {{-- Row 6: Water Number, BTU Number, Balcony Size --}}
                 <div class="col-md-4">
                     <div class="form-floating">
                         <input type="text" class="form-control @error('formData.water_number') is-invalid @enderror" id="water_number" placeholder="Enter Water Number" wire:model="formData.water_number">
@@ -174,7 +174,15 @@
                         @enderror
                     </div>
                 </div>
-                <div class="col-md-4 d-none d-md-block"></div>
+                <div class="col-md-4">
+                    <div class="form-floating">
+                        <input type="number" step="0.01" min="0" class="form-control @error('formData.balcony_size') is-invalid @enderror" id="balcony_size" placeholder="Enter Balcony Size" wire:model="formData.balcony_size">
+                        <label for="balcony_size">Balcony Size</label>
+                        @error('formData.balcony_size')
+                            <div class="invalid-feedback">{{ $message }}</div>
+                        @enderror
+                    </div>
+                </div>
 
                 {{-- Row 7: Parking, Kitchen, Toilet --}}
                 <div class="col-md-4">

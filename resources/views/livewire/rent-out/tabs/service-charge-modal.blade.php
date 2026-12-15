@@ -85,10 +85,55 @@
                     <i class="fa fa-calculator me-1 text-muted"></i> Amount <span class="text-danger">*</span>
                 </label>
                 <input type="text" class="form-control form-control-sm bg-light fw-bold"
-                    value="{{ number_format($amount, 2) }}" readonly>
+                    value="{{ number_format($unitAmount, 2) }}" readonly>
             </div>
 
-            {{-- Row 4: Remark --}}
+            {{-- Row 4: Balcony Size, Per Sq Meter, Per Day Price, Amount --}}
+            <div class="col-3">
+                <label class="form-label fw-semibold small mb-1">
+                    <i class="fa fa-arrows-h me-1 text-muted"></i> Balcony Size
+                </label>
+                <input type="text" class="form-control form-control-sm bg-light" value="{{ $balconySize }}"
+                    readonly>
+            </div>
+            <div class="col-3">
+                <label class="form-label fw-semibold small mb-1">
+                    <i class="fa fa-th me-1 text-muted"></i> Per Sq Meter
+                </label>
+                <input type="number" class="form-control form-control-sm" wire:model.live="balconyPerSqMeterPrice"
+                    step="0.01" min="0" @disabled($balconySize <= 0)>
+                @error('balconyPerSqMeterPrice')
+                    <small class="text-danger">{{ $message }}</small>
+                @enderror
+            </div>
+            <div class="col-3">
+                <label class="form-label fw-semibold small mb-1">
+                    <i class="fa fa-money me-1 text-muted"></i> Per Day Price
+                </label>
+                <input type="text" class="form-control form-control-sm bg-light"
+                    value="{{ number_format($balconyPerDayPrice, 2) }}" readonly>
+            </div>
+            <div class="col-3">
+                <label class="form-label fw-semibold small mb-1">
+                    <i class="fa fa-calculator me-1 text-muted"></i> Amount
+                </label>
+                <input type="text" class="form-control form-control-sm bg-light fw-bold"
+                    value="{{ number_format($balconyAmount, 2) }}" readonly>
+            </div>
+
+            {{-- Row 5: Total --}}
+            <div class="col-3 offset-6 d-flex align-items-center justify-content-end">
+                <span class="fw-bold">Total</span>
+            </div>
+            <div class="col-3">
+                <input type="text" class="form-control form-control-sm bg-light fw-bold" aria-label="Total"
+                    value="{{ number_format($amount, 2) }}" readonly>
+                @error('amount')
+                    <small class="text-danger">{{ $message }}</small>
+                @enderror
+            </div>
+
+            {{-- Row 6: Remark --}}
             <div class="col-12">
                 <label class="form-label fw-semibold small mb-1">
                     <i class="fa fa-comment-o me-1 text-muted"></i> Remark
@@ -96,7 +141,7 @@
                 <textarea class="form-control form-control-sm" wire:model="remark" rows="2" placeholder="Optional remark..."></textarea>
             </div>
 
-            {{-- Row 5: Description --}}
+            {{-- Row 7: Description --}}
             <div class="col-12">
                 <label class="form-label fw-semibold small mb-1">
                     <i class="fa fa-file-text-o me-1 text-muted"></i> Description

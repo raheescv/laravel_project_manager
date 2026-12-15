@@ -65,6 +65,7 @@ class Page extends Component
                 'gas_meter_number' => '',
                 'water_number' => '',
                 'btu_number' => '',
+                'balcony_size' => '',
                 'parking' => '',
                 'kitchen' => '',
                 'toilet' => '',
@@ -85,6 +86,7 @@ class Page extends Component
             'formData.property_building_id' => 'required',
             'formData.property_type_id' => 'required',
             'formData.rent' => 'required|numeric|min:0',
+            'formData.balcony_size' => 'nullable|numeric|min:0',
             'formData.flag' => 'required|string',
             'floor_plan' => 'nullable|image|max:2048',
         ];
@@ -95,6 +97,8 @@ class Page extends Component
         'formData.property_building_id.required' => 'The building field is required',
         'formData.property_type_id.required' => 'The type field is required',
         'formData.rent.required' => 'The rent field is required',
+        'formData.balcony_size.numeric' => 'The balcony size must be a number',
+        'formData.balcony_size.min' => 'The balcony size cannot be negative',
         'formData.flag.required' => 'The flag field is required',
     ];
 
@@ -104,6 +108,7 @@ class Page extends Component
         $this->validate();
         try {
             $data = $this->formData;
+            $data['balcony_size'] = filled($data['balcony_size'] ?? null) ? $data['balcony_size'] : null;
 
             if ($this->floor_plan) {
                 $data['floor_plan'] = $this->floor_plan->store('property/floor-plans', 'public');

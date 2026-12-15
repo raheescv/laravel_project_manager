@@ -95,6 +95,7 @@ class Page extends Component
             'Unit no.' => $property->unit_no,
             'Floor' => $property->floor,
             'Size' => filled($property->size) && (float) $property->size > 0 ? number_format((float) $property->size, 2).' sq.m' : null,
+            'Balcony size' => (float) $property->balcony_size > 0 ? number_format((float) $property->balcony_size, 2).' sq.m' : null,
             'Rooms' => $property->rooms,
             'Hall' => $property->hall,
             'Kitchen' => $property->kitchen,

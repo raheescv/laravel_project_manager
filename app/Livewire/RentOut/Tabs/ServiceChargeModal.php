@@ -8,6 +8,7 @@ use App\Models\RentOutService;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Livewire\Attributes\Locked;
 use Livewire\Attributes\On;
 use Livewire\Component;
 
@@ -31,6 +32,18 @@ class ServiceChargeModal extends Component
 
     public $perDayPrice = 0;
 
+    public $unitAmount = 0;
+
+    #[Locked]
+    public $balconySize = 0;
+
+    public $balconyPerSqMeterPrice = 5;
+
+    public $balconyPerDayPrice = 0;
+
+    public $balconyAmount = 0;
+
+    /** Unit amount plus balcony amount: what the customer is charged. */
     public $amount = 0;
 
     public $remark = '';
@@ -48,6 +61,8 @@ class ServiceChargeModal extends Component
         $this->endDate = now()->endOfYear()->format('Y-m-d');
         $this->unitSize = (float) ($rentOut->property->size ?? 0);
         $this->perSqMeterPrice = 10;
+        $this->balconySize = (float) ($rentOut->property->balcony_size ?? 0);
+        $this->balconyPerSqMeterPrice = 5;
         $this->remark = '';
 
         $this->calculateFields();
@@ -57,11 +72,11 @@ class ServiceChargeModal extends Component
 
     public function updated($key, $value)
     {
-        if (in_array($key, ['startDate', 'endDate', 'perSqMeterPrice', 'unitSize'])) {
+        if (in_array($key, ['startDate', 'endDate', 'perSqMeterPrice', 'unitSize', 'balconyPerSqMeterPrice'])) {
 
-            if ($key == 'perSqMeterPrice') {
+            if (in_array($key, ['perSqMeterPrice', 'balconyPerSqMeterPrice'])) {
                 if (! is_numeric($value)) {
-                    $this->perSqMeterPrice = 0;
+                    $this->{$key} = 0;
                 }
             }
             $this->calculateFields();
@@ -75,12 +90,21 @@ class ServiceChargeModal extends Component
 
         $this->noOfDays = max($start->diffInDays($end) + 1, 0);
         $this->noOfMonths = round($this->noOfDays / 30);
-        $this->perDayPrice = round($this->unitSize * $this->perSqMeterPrice * 12 / 365, 2);
-        $this->amount = round($this->noOfDays * $this->perDayPrice, 2);
+        $this->perDayPrice = $this->perDayPriceFor($this->unitSize, $this->perSqMeterPrice);
+        $this->unitAmount = round($this->noOfDays * $this->perDayPrice, 2);
+        $this->balconyPerDayPrice = $this->perDayPriceFor($this->balconySize, $this->balconyPerSqMeterPrice);
+        $this->balconyAmount = round($this->noOfDays * $this->balconyPerDayPrice, 2);
+        $this->amount = round($this->unitAmount + $this->balconyAmount, 2);
 
         $startDate = systemDate($this->startDate);
         $endDate = systemDate($this->endDate);
         $this->description = 'Service charge for the period '.$startDate.' to '.$endDate;
+    }
+
+    /** A monthly price per sq meter, spread over the year as a daily price for the whole area. */
+    protected function perDayPriceFor(float $size, float $perSqMeterPrice): float
+    {
+        return round($size * $perSqMeterPrice * 12 / 365, 2);
     }
 
     protected $rules = [
@@ -89,6 +113,7 @@ class ServiceChargeModal extends Component
         'endDate' => 'required|date',
         'amount' => 'required|numeric|min:0.01',
         'perSqMeterPrice' => 'required|numeric|min:0.01',
+        'balconyPerSqMeterPrice' => 'required|numeric|min:0',
     ];
 
     protected $messages = [
@@ -97,6 +122,7 @@ class ServiceChargeModal extends Component
         'endDate.required' => 'End date is required.',
         'amount.min' => 'Amount must be greater than zero.',
         'perSqMeterPrice.min' => 'Per sq meter price must be greater than zero.',
+        'balconyPerSqMeterPrice.min' => 'Balcony per sq meter price cannot be negative.',
     ];
 
     public function save()
@@ -108,6 +134,8 @@ class ServiceChargeModal extends Component
             DB::beginTransaction();
 
             $rentOut = RentOut::findOrFail($this->rentOutId);
+
+            $hasBalcony = $this->balconySize > 0;
 
             // Store as a RentOutService record
             /** @var RentOutService $service */
@@ -125,6 +153,10 @@ class ServiceChargeModal extends Component
                 'unit_size' => $this->unitSize,
                 'per_square_meter_price' => $this->perSqMeterPrice,
                 'per_day_price' => $this->perDayPrice,
+                'balcony_size' => $hasBalcony ? $this->balconySize : null,
+                'balcony_per_square_meter_price' => $hasBalcony ? $this->balconyPerSqMeterPrice : null,
+                'balcony_per_day_price' => $hasBalcony ? $this->balconyPerDayPrice : null,
+                'balcony_amount' => $hasBalcony ? $this->balconyAmount : null,
                 'reason' => 'Service Charge',
                 'remark' => $this->remark,
                 'created_by' => Auth::id(),
