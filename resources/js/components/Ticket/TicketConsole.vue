@@ -11,6 +11,7 @@
 
             <nav class="tkx-tabs">
                 <button type="button" :class="{ on: view === 'board' }" @click="go('board')"><i class="fa fa-columns"></i> Board</button>
+                <button type="button" :class="{ on: view === 'report' }" @click="go('report')"><i class="fa fa-table"></i> Report</button>
                 <button v-if="permissions.import" type="button" :class="{ on: view === 'import' }" @click="go('import')"><i class="fa fa-upload"></i> Import</button>
             </nav>
 
@@ -18,26 +19,39 @@
         </header>
 
         <main class="tkx-main">
-            <TicketBoard v-show="view === 'board'" ref="board" :permissions="permissions" />
+            <TicketBoard v-show="view === 'board'" ref="board" :permissions="permissions" @open-report="openReport" @activity="report?.onActivity($event)" />
+            <KeepAlive>
+                <TicketReport v-if="view === 'report'" ref="report" :permissions="permissions" :preset="reportPreset" />
+            </KeepAlive>
             <TicketImport v-if="permissions.import && view === 'import'" @imported="onImported" @open-board="go('board')" />
         </main>
     </div>
 </template>
 
 <script setup>
-import { defineAsyncComponent, onMounted, onBeforeUnmount, ref } from 'vue'
+import { defineAsyncComponent, onMounted, onBeforeUnmount, ref, watch } from 'vue'
 import TicketBoard from './TicketBoard.vue'
 
+const TicketReport = defineAsyncComponent(() => import('./TicketReport.vue'))
 /** The import wizard is only opened now and then, so its code loads on first use. */
 const TicketImport = defineAsyncComponent(() => import('./TicketImport.vue'))
 
 const root = document.getElementById('ticket-console')
 const permissions = JSON.parse(root?.dataset.permissions || '{}')
 const dashboardUrl = root?.dataset.dashboardUrl || '/'
-const urls = { board: root?.dataset.boardUrl || '/ticket', import: root?.dataset.importUrl || '/ticket/import' }
+const urls = { board: root?.dataset.boardUrl || '/ticket', report: root?.dataset.reportUrl || '/ticket/report', import: root?.dataset.importUrl || '/ticket/import' }
 
-const view = ref(root?.dataset.view === 'import' && permissions.import ? 'import' : 'board')
+const allowed = (name) => (name === 'report' || (name === 'import' && permissions.import) ? name : 'board')
+
+const view = ref(allowed(root?.dataset.view))
 const board = ref(null)
+const report = ref(null)
+const reportPreset = ref(null)
+
+/** The board stays mounted while hidden, so it catches up on tickets changed from the report. */
+watch(view, (next, previous) => {
+    if (previous === 'report' && next === 'board') board.value?.reload()
+})
 
 function go(next) {
     if (view.value === next) return
@@ -45,8 +59,14 @@ function go(next) {
     history.pushState({ view: next }, '', urls[next])
 }
 
+/** The board's Closed rail: the report opens on the same filters, so its total matches the rail's count. */
+function openReport(filters) {
+    reportPreset.value = filters
+    go('report')
+}
+
 function onPopState() {
-    view.value = location.pathname.endsWith('/import') && permissions.import ? 'import' : 'board'
+    view.value = allowed(location.pathname.split('/').pop())
 }
 
 function onImported() {

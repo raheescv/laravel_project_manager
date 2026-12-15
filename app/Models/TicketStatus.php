@@ -70,10 +70,25 @@ class TicketStatus extends Model
         return self::query()->orderBy('sort_order')->orderBy('id')->get();
     }
 
-    /** The column a new ticket lands in when none is picked: the first one. */
+    /**
+     * The columns drawn on the board. Closed tickets live in the report table
+     * instead, unless Closed is the only column the tenant has left.
+     *
+     * @param  Collection<int, self>|null  $statuses
+     * @return Collection<int, self>
+     */
+    public static function onBoard(?Collection $statuses = null): Collection
+    {
+        $statuses ??= self::ordered();
+        $onBoard = $statuses->where('key', '!=', Ticket::STATUS_CLOSED)->values();
+
+        return $onBoard->isEmpty() ? $statuses : $onBoard;
+    }
+
+    /** The column a new ticket lands in when none is picked: the first one on the board. */
     public static function defaultKey(): string
     {
-        return self::ordered()->first()->key ?? Ticket::STATUS_OPEN;
+        return self::onBoard()->first()->key ?? Ticket::STATUS_OPEN;
     }
 
     /** A stable key for a new column, made unique within the tenant. */

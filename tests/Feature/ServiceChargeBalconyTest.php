@@ -10,6 +10,7 @@ use App\Models\PropertyType;
 use App\Models\RentOutService;
 use App\Models\RentOutTransaction;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\View;
 use Livewire\Livewire;
 use Tests\Support\PosWorld;
 
@@ -122,3 +123,35 @@ it('rejects a negative balcony price', function (): void {
 
     expect(RentOutService::where('rent_out_id', $rentOutId)->exists())->toBeFalse();
 });
+
+/** The voucher page the print route builds, read before it is turned into a PDF. */
+function sbInvoiceHtml(int $paymentId): string
+{
+    $data = [];
+    View::composer('print.rentout.voucher', function ($view) use (&$data): void {
+        $data = $view->getData();
+    });
+    test()->get(route('print::rentout::payment-voucher', $paymentId));
+
+    return view('print.rentout.voucher', $data)->render();
+}
+
+it('prints the sizes and prices on the service charge invoice', function (?float $balconySize): void {
+    $this->world->user->givePermissionTo(config('permission.models.permission')::firstOrCreate(['name' => 'rent out lease.print', 'guard_name' => 'web']));
+    $rentOutId = ($this->agreement)($balconySize);
+    Livewire::test(ServiceChargeModal::class)->call('openModal', $rentOutId)->call('save');
+
+    $html = sbInvoiceHtml(RentOutTransaction::where('rent_out_id', $rentOutId)->sole()->id);
+
+    expect($html)->toContain('Unit Size')->toContain('300.80 sq.m &times; QR 10.00 per sq.m');
+
+    if ($balconySize) {
+        expect($html)
+            ->toContain('QR 21,854.69')
+            ->toContain('Balcony Size')
+            ->toContain('200.00 sq.m &times; QR 5.00 per sq.m')
+            ->toContain('QR 7,266.48');
+    } else {
+        expect($html)->not->toContain('Balcony Size');
+    }
+})->with(['with a balcony' => 200.0, 'without a balcony' => null]);

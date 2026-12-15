@@ -46,7 +46,7 @@ it('returns the board as status columns with group counts that ignore the group 
     ($this->ticket)(['title' => 'Printer idle', 'group' => 'Sales', 'status' => 'open']);
     ($this->ticket)(['title' => 'Rounding', 'group' => 'Accounts', 'status' => 'open']);
     ($this->ticket)(['title' => 'Close day spins', 'group' => 'Sales', 'status' => 'in_progress']);
-    ($this->ticket)(['title' => 'Loose one', 'group' => null, 'status' => 'closed']);
+    ($this->ticket)(['title' => 'Loose one', 'group' => null, 'status' => 'resolved']);
 
     $board = $this->getJson(($this->api)('/board'))->assertOk()->json('data');
     expect($board['columns']['open']['total'])->toBe(2)
@@ -55,11 +55,11 @@ it('returns the board as status columns with group counts that ignore the group 
 
     $sales = $this->getJson(($this->api)('/board?group=Sales'))->assertOk()->json('data');
     expect($sales['columns']['open']['total'])->toBe(1)
-        ->and($sales['columns']['closed']['total'])->toBe(0)
+        ->and($sales['columns']['resolved']['total'])->toBe(0)
         ->and(collect($sales['groups'])->pluck('count', 'name')->all())->toBe(['' => 1, 'Accounts' => 1, 'Sales' => 2]);
 
     $ungrouped = $this->getJson(($this->api)('/board?group='.Ticket::NO_GROUP))->json('data');
-    expect($ungrouped['columns']['closed']['tickets'][0]['title'])->toBe('Loose one')
+    expect($ungrouped['columns']['resolved']['tickets'][0]['title'])->toBe('Loose one')
         ->and($ungrouped['columns']['open']['total'])->toBe(0);
 });
 

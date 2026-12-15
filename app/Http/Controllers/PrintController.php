@@ -26,6 +26,7 @@ use App\Models\RentOut;
 use App\Models\RentOutCommission;
 use App\Models\RentOutRoi;
 use App\Models\RentOutSecurity;
+use App\Models\RentOutService;
 use App\Models\RentOutTransaction;
 use App\Services\CompanyLogoResolver;
 use App\Support\ProjectContract\ApprovalGate;
@@ -363,9 +364,13 @@ class PrintController extends Controller
         }
         // An ROI row prints as the ROI invoice, so it needs the period and rate it was booked with.
         $roi = $payment->source === RentOutRoi::SOURCE ? RentOutRoi::find($payment->model_id) : null;
+        // A service charge invoice states the sizes and prices it was worked out from.
+        $service = $payment->source === 'ServiceCharge' && $payment->model === 'RentOutService'
+            ? RentOutService::find($payment->model_id)
+            : null;
 
         $data = array_merge(
-            compact('payment', 'rentOut', 'roi'),
+            compact('payment', 'rentOut', 'roi', 'service'),
             $this->getCompanyInfo()
         );
 

@@ -15,6 +15,7 @@
         data-live-channel="{{ $liveChannel }}"
         data-dashboard-url="{{ route('dashboard') }}"
         data-board-url="{{ route('ticket::index') }}"
+        data-report-url="{{ route('ticket::report') }}"
         data-import-url="{{ route('ticket::import') }}"></div>
 
     @push('scripts')

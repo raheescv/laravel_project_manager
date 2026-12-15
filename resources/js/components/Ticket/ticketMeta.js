@@ -1,4 +1,4 @@
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 
 /**
  * The tenant's board columns, shared by the board, the detail and the import.
@@ -15,6 +15,18 @@ export const statuses = ref([
 export function setStatuses(list) {
     if (Array.isArray(list) && list.length) statuses.value = list
 }
+
+/** Mirrors Ticket::STATUS_CLOSED. */
+export const CLOSED = 'closed'
+
+/** The columns drawn on the board — mirrors TicketStatus::onBoard(): closed tickets live in the report. */
+export const boardStatuses = computed(() => {
+    const onBoard = statuses.value.filter((s) => s.key !== CLOSED)
+    return onBoard.length ? onBoard : statuses.value
+})
+
+/** The Closed column when it is kept off the board, else null. */
+export const reportStatus = computed(() => (boardStatuses.value.length < statuses.value.length ? statusOf(CLOSED) : null))
 
 export const statusOf = (key) => statuses.value.find((s) => s.key === key) ?? { key, label: key || '—', icon: 'fa-circle-o', color: '#a3abb7' }
 

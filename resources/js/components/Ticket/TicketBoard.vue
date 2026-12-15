@@ -16,7 +16,7 @@
                     <span class="tkx-dot" :style="{ '--c': filters.status ? statusOf(filters.status).color : 'var(--mute)' }"></span>
                     <select v-model="filters.status" aria-label="Status">
                         <option value="">All statuses</option>
-                        <option v-for="s in statuses" :key="s.key" :value="s.key">{{ s.label }}</option>
+                        <option v-for="s in boardStatuses" :key="s.key" :value="s.key">{{ s.label }}</option>
                     </select>
                 </label>
                 <label class="tkx-inp tkx-priority">
@@ -64,7 +64,7 @@
         </div>
 
         <div class="tkx-cols">
-            <div v-for="s in statuses" :key="s.key" class="tkx-col" :class="{ 'is-drop': dropTarget === s.key }"
+            <div v-for="s in boardStatuses" :key="s.key" class="tkx-col" :class="{ 'is-drop': dropTarget === s.key }"
                 :style="{ '--c': s.color, '--p': `${share(s.key)}%` }"
                 @dragover.prevent="onDragOver(s.key)" @dragleave="onDragLeave(s.key, $event)" @drop.prevent="onDrop(s.key)">
                 <div class="tkx-col-h">
@@ -89,6 +89,13 @@
                     </template>
                 </div>
             </div>
+            <button v-if="reportStatus" type="button" class="tkx-col-closed" :class="{ 'is-drop': dropTarget === reportStatus.key }" :style="{ '--c': reportStatus.color }"
+                :title="`${reportStatus.label}: ${closedTotal} — open in the report${permissions.edit ? ', or drop a ticket here' : ''}`" @click="$emit('open-report', { ...filters, status: reportStatus.key })"
+                @dragover.prevent="onDragOver(reportStatus.key)" @dragleave="onDragLeave(reportStatus.key, $event)" @drop.prevent="onDrop(reportStatus.key)">
+                <i class="fa" :class="reportStatus.icon"></i>
+                <b>{{ closedTotal }}</b>
+                <span>{{ dragging ? `Drop to move to ${reportStatus.label}` : `${reportStatus.label} · view report` }}</span>
+            </button>
             <button v-if="permissions.manage && statuses.length < MAX_COLUMNS" type="button" class="tkx-col-add" @click="openManager(true)">
                 <i class="fa fa-plus"></i><span>Add column</span>
             </button>
@@ -106,13 +113,15 @@ import { useToast } from 'vue-toastification'
 import { errorMessage, ticketApi } from './api.js'
 import TicketCard from './TicketCard.vue'
 import TicketDetail from './TicketDetail.vue'
-import { groupColor, NO_GROUP, PRIORITIES, priorityOf, setStatuses, statuses, statusOf } from './ticketMeta.js'
+import { boardStatuses, groupColor, NO_GROUP, PRIORITIES, priorityOf, reportStatus, setStatuses, statuses, statusOf } from './ticketMeta.js'
 import { useTicketLive } from './live.js'
 
 /** Column management is opened now and then, so its code loads on first use. */
 const TicketBoardManager = defineAsyncComponent(() => import('./TicketBoardManager.vue'))
 
 defineProps({ permissions: { type: Object, required: true } })
+/** `activity` hands every change (made here or arriving live) to the report tab. */
+const emit = defineEmits(['open-report', 'activity'])
 
 const toast = useToast()
 const today = () => {
@@ -131,6 +140,7 @@ const defaults = () => ({ search: '', status: '', priority: '', group: '', from_
 
 const filters = reactive(defaults())
 const columns = ref({})
+const closedTotal = ref(0)
 const groups = ref([])
 const allGroups = ref([])
 const loading = ref(false)
@@ -172,7 +182,8 @@ async function reload() {
         const { data } = await ticketApi.board({ ...filters }, controller.signal)
         setStatuses(data.statuses)
         columns.value = data.columns
-        if (filters.status && !statuses.value.some((s) => s.key === filters.status)) filters.status = ''
+        closedTotal.value = data.closed_total
+        if (filters.status && !boardStatuses.value.some((s) => s.key === filters.status)) filters.status = ''
         groups.value = data.groups
         allGroups.value = data.all_groups
         loaded.value = true
@@ -194,7 +205,7 @@ const activeFilterCount = computed(() => {
     return ['status', 'priority', 'from_date', 'to_date'].filter((key) => filters[key] !== base[key]).length
 })
 const groupTotal = computed(() => groups.value.reduce((sum, g) => sum + g.count, 0))
-const visibleTotal = computed(() => statuses.value.reduce((sum, s) => sum + (columns.value[s.key]?.total ?? 0), 0))
+const visibleTotal = computed(() => boardStatuses.value.reduce((sum, s) => sum + (columns.value[s.key]?.total ?? 0), 0))
 const share = (key) => (visibleTotal.value ? Math.round(((columns.value[key]?.total ?? 0) / visibleTotal.value) * 100) : 0)
 const activeGroupMissing = computed(() => filters.group !== '' && !groups.value.some((g) => (g.name ?? NO_GROUP) === filters.group))
 
@@ -221,7 +232,7 @@ function syncTicketParam(id) {
 }
 
 function openCreate(status = '') {
-    Object.assign(detail, { open: true, id: null, status: status || statuses.value[0]?.key || '' })
+    Object.assign(detail, { open: true, id: null, status: status || boardStatuses.value[0]?.key || '' })
 }
 
 function openManager(adding = false) {
@@ -244,18 +255,25 @@ async function onDrop(key) {
     if (!ticket || ticket.status === key) return
 
     const from = ticket.status
-    if (!columns.value[from] || !columns.value[key]) return reload()
+    const toReport = key === reportStatus.value?.key
+    if (!columns.value[from] || (!columns.value[key] && !toReport)) return reload()
     const snapshot = JSON.parse(JSON.stringify(columns.value))
+    const closedBefore = closedTotal.value
     columns.value[from].tickets = columns.value[from].tickets.filter((t) => t.id !== ticket.id)
     columns.value[from].total--
-    columns.value[key].tickets.unshift({ ...ticket, status: key })
-    columns.value[key].total++
+    if (toReport) {
+        closedTotal.value++
+    } else {
+        columns.value[key].tickets.unshift({ ...ticket, status: key })
+        columns.value[key].total++
+    }
 
     try {
         await ticketApi.status(ticket.id, key)
         toast.success(`#${ticket.id} moved to ${statusOf(key).label}.`)
     } catch (error) {
         columns.value = snapshot
+        closedTotal.value = closedBefore
         toast.error(errorMessage(error))
     }
 }
@@ -267,6 +285,7 @@ function scheduleLiveReload() {
 }
 
 function onLiveActivity({ action, ticket_id: ticketId }) {
+    emit('activity', { action, ticketId })
     scheduleLiveReload()
     if (action === 'columns') managerPanel.value?.refresh()
     if (!detail.open || !ticketId || detail.id !== ticketId) return
@@ -282,6 +301,7 @@ const { connected } = useTicketLive({
     onActivity: onLiveActivity,
     onResync: () => {
         scheduleLiveReload()
+        emit('activity', { action: 'resync', ticketId: null })
         managerPanel.value?.refresh()
         detailPanel.value?.refresh()
     },
@@ -349,6 +369,14 @@ defineExpose({ reload })
 .tkx-col-add { flex: 0 0 46px; align-self: flex-start; height: 160px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; border: 1px dashed var(--line); border-radius: 12px; background: transparent; color: var(--mute); cursor: pointer; font-weight: 500; font-size: 12px; transition: color .15s, border-color .15s, background .15s; }
 .tkx-col-add span { writing-mode: vertical-rl; letter-spacing: .4px; }
 .tkx-col-add:hover { color: var(--acc-ink); border-color: var(--acc-line); background: var(--acc-soft); }
+/* Closed tickets stay off the board: a slim rail that counts them, takes drops and opens the report. */
+.tkx-col-closed { flex: 0 0 52px; align-self: flex-start; min-height: 240px; padding: 12px 0; display: flex; flex-direction: column; align-items: center; gap: 10px; border: 1px solid var(--line); border-radius: 12px; background: var(--surf); box-shadow: 0 1px 2px rgba(15, 21, 34, .05); color: var(--mute); cursor: pointer; font-size: 12px; font-weight: 500; transition: color .15s, border-color .15s, background .15s; }
+.tkx-col-closed > * { pointer-events: none; }
+.tkx-col-closed .fa { width: 28px; height: 28px; border-radius: 8px; display: grid; place-items: center; background: color-mix(in srgb, var(--c) 15%, transparent); color: var(--c); font-size: 13px; }
+.tkx-col-closed b { color: var(--ink); font-size: 16px; font-weight: 600; }
+.tkx-col-closed span { writing-mode: vertical-rl; letter-spacing: .4px; white-space: nowrap; }
+.tkx-col-closed:hover { color: var(--acc-ink); border-color: var(--acc-line); }
+.tkx-col-closed.is-drop { background: color-mix(in srgb, var(--c) 14%, var(--surf)); border-color: var(--c); color: var(--ink); }
 .tkx-col { flex: 1 0 270px; display: flex; flex-direction: column; min-height: 0; border-radius: var(--r); transition: background .15s, box-shadow .15s; }
 .tkx-col.is-drop { background: color-mix(in srgb, var(--c) 8%, transparent); box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--c) 45%, transparent); }
 .tkx-col-h { flex: none; padding: 11px 13px; display: flex; align-items: center; gap: 10px; background: var(--surf); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 1px 2px rgba(15, 21, 34, .05); margin-bottom: 9px; position: relative; overflow: hidden; }

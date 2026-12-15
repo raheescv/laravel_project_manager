@@ -1,5 +1,6 @@
 @php
     $roi              = $roi ?? null;
+    $service          = $service ?? null;
     $isRoiInvoice     = $payment->source === \App\Models\RentOutRoi::SOURCE;
     $isServiceInvoice = (in_array($payment->source, ['Service', 'ServiceCharge'], true) && $payment->debit > 0 && ! ($payment->credit > 0)) || $isRoiInvoice;
     $voucherAmount    = $payment->credit > 0 ? $payment->credit : $payment->debit;
@@ -166,6 +167,20 @@
                 <td class="f-label">Per Month ROI</td>
                 <td class="f-colon">:</td>
                 <td class="f-value">QR {{ currency($roi->per_month_roi) }} &times; {{ $roi->no_of_months }} {{ \Illuminate\Support\Str::plural('month', $roi->no_of_months) }}</td>
+            </tr>
+            @endif
+            @if ($service?->unit_size > 0)
+            <tr>
+                <td class="f-label">Unit Size</td>
+                <td class="f-colon">:</td>
+                <td class="f-value">{{ currency($service->unit_size) }} sq.m &times; QR {{ currency($service->per_square_meter_price) }} per sq.m @if ($service->balcony_size > 0)&mdash; <b>QR {{ currency($service->amount - $service->balcony_amount) }}</b>@endif</td>
+            </tr>
+            @endif
+            @if ($service?->balcony_size > 0)
+            <tr>
+                <td class="f-label">Balcony Size</td>
+                <td class="f-colon">:</td>
+                <td class="f-value">{{ currency($service->balcony_size) }} sq.m &times; QR {{ currency($service->balcony_per_square_meter_price) }} per sq.m &mdash; <b>QR {{ currency($service->balcony_amount) }}</b></td>
             </tr>
             @endif
             @unless ($isServiceInvoice)

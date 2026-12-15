@@ -25,6 +25,7 @@
                             </button>
                             <input v-model="s.label" class="tkx-field name" maxlength="50" :aria-label="`Name of column ${i + 1}`" :disabled="busy === s.id"
                                 @keydown.enter.prevent="$event.target.blur()" @keydown.esc.stop="s.label = s.saved; $event.target.blur()" @blur="rename(s)">
+                            <span v-if="reportStatus?.key === s.key" class="rep" title="Not a board column — its tickets are listed in the Report tab"><i class="fa fa-table"></i> In report</span>
                             <span class="ct" :title="`${s.tickets_count} ticket${s.tickets_count === 1 ? '' : 's'} in this column`">{{ s.tickets_count }}</span>
                             <span class="mv">
                                 <button type="button" :disabled="i === 0 || reordering" title="Move up — further left on the board" @click="move(i, -1)"><i class="fa fa-chevron-up"></i></button>
@@ -96,7 +97,7 @@
 import { nextTick, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import { useToast } from 'vue-toastification'
 import { errorMessage, ticketApi } from './api.js'
-import { setStatuses, STATUS_COLORS, STATUS_ICONS } from './ticketMeta.js'
+import { reportStatus, setStatuses, STATUS_COLORS, STATUS_ICONS } from './ticketMeta.js'
 
 const props = defineProps({ startAdding: { type: Boolean, default: false } })
 const emit = defineEmits(['close', 'changed'])
@@ -281,6 +282,7 @@ onBeforeUnmount(() => {
 .tkx-mgr-list .name:not(:focus) { border-color: transparent; background: transparent; }
 .tkx-mgr-list .name:not(:focus):hover { border-color: var(--line); }
 .tkx-mgr-row .ct { flex: none; min-width: 26px; text-align: center; font-size: 11px; font-weight: 600; color: var(--mute); background: var(--surf-2); border-radius: 10px; padding: 2px 7px; }
+.tkx-mgr-row .rep { flex: none; font-size: 11px; font-weight: 500; color: var(--mute); white-space: nowrap; }
 .tkx-mgr-row .mv { flex: none; display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
 .tkx-mgr-row .mv button, .tkx-mgr-row .del { border: 0; background: transparent; color: var(--mute); width: 28px; height: 28px; cursor: pointer; font-size: 11px; }
 .tkx-mgr-row .mv button + button { border-inline-start: 1px solid var(--line); }

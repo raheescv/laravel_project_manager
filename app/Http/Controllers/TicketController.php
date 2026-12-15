@@ -10,6 +10,7 @@ use App\Actions\Ticket\UpdateAction;
 use App\Events\TicketActivity;
 use App\Http\Requests\Ticket\TicketRequest;
 use App\Http\Resources\Ticket\TicketCardResource;
+use App\Http\Resources\Ticket\TicketReportResource;
 use App\Http\Resources\Ticket\TicketResource;
 use App\Http\Resources\Ticket\TicketStatusResource;
 use App\Models\Ticket;
@@ -30,6 +31,12 @@ class TicketController extends Controller
 
     /** Cards sent per status column; the column header still shows the full count. */
     public const COLUMN_LIMIT = 100;
+
+    /** Rows per page the report table offers; the first is the default. */
+    public const REPORT_PAGE_SIZES = [25, 50, 100];
+
+    /** Columns the report table can be sorted by. */
+    private const REPORT_SORTS = ['id', 'title', 'priority', 'group', 'created_at', 'updated_at'];
 
     /**
      * The board; `?ticket={id}` (the link in a ticket notification) opens that
@@ -53,6 +60,11 @@ class TicketController extends Controller
         return $this->console('import');
     }
 
+    public function report(): View
+    {
+        return $this->console('report');
+    }
+
     private function console(string $view): View
     {
         $user = Auth::user();
@@ -67,9 +79,12 @@ class TicketController extends Controller
         ]);
     }
 
-    public function board(Request $request): JsonResponse
+    /**
+     * @return array{search: string, status: string, priority: string, group: string, from_date: string, to_date: string}
+     */
+    private function filters(Request $request): array
     {
-        $filter = [
+        return [
             'search' => trim((string) $request->input('search')),
             'status' => (string) $request->input('status'),
             'priority' => (string) $request->input('priority'),
@@ -77,14 +92,24 @@ class TicketController extends Controller
             'from_date' => (string) $request->input('from_date'),
             'to_date' => (string) $request->input('to_date'),
         ];
+    }
+
+    /**
+     * The working columns. Closed tickets are only counted here; the report
+     * lists them.
+     */
+    public function board(Request $request): JsonResponse
+    {
+        $filter = $this->filters($request);
+        $statuses = TicketStatus::ordered();
+        $boardKeys = TicketStatus::onBoard($statuses)->pluck('key')->all();
 
         $filtered = fn (array $except = []): Builder => Ticket::query()->filter(array_diff_key($filter, array_flip($except)));
 
         $counts = $filtered()->toBase()->selectRaw('status, COUNT(*) as aggregate')->groupBy('status')->pluck('aggregate', 'status');
 
-        $statuses = TicketStatus::ordered();
         $columns = [];
-        foreach ($statuses->pluck('key') as $status) {
+        foreach ($boardKeys as $status) {
             $columns[$status] = [
                 'total' => (int) ($counts[$status] ?? 0),
                 'tickets' => (int) ($counts[$status] ?? 0) === 0 ? [] : TicketCardResource::collection(
@@ -104,7 +129,7 @@ class TicketController extends Controller
             ];
         }
 
-        $groups = $filtered(['group'])->toBase()
+        $groups = $filtered(['group'])->whereIn('status', $boardKeys)->toBase()
             ->selectRaw('`group` as name, COUNT(*) as aggregate')
             ->groupBy('group')
             ->orderBy('group')
@@ -115,9 +140,41 @@ class TicketController extends Controller
         return $this->sendSuccess([
             'statuses' => TicketStatusResource::collection($statuses)->resolve(),
             'columns' => $columns,
+            'closed_total' => $filtered(['status'])->where('status', Ticket::STATUS_CLOSED)->count(),
             'groups' => $groups,
             'all_groups' => Ticket::groupNames(),
         ], 'Tickets loaded.');
+    }
+
+    /** One page of the report table, for any status. */
+    public function reportRows(Request $request): JsonResponse
+    {
+        $sort = in_array($request->input('sort'), self::REPORT_SORTS, true) ? $request->input('sort') : 'updated_at';
+        $direction = $request->input('direction') === 'asc' ? 'asc' : 'desc';
+        $perPage = in_array($request->integer('per_page'), self::REPORT_PAGE_SIZES, true) ? $request->integer('per_page') : self::REPORT_PAGE_SIZES[0];
+        $priorities = array_keys(Ticket::priorities());
+
+        $tickets = Ticket::query()
+            ->filter($this->filters($request))
+            ->select(['id', 'title', 'status', 'priority', 'group', 'created_by', 'updated_by', 'created_at', 'updated_at'])
+            ->withCount(['attachments', 'comments'])
+            ->with(['creator:id,name', 'updater:id,name'])
+            ->when(
+                $sort === 'priority',
+                fn (Builder $q): Builder => $q->orderByRaw('FIELD(priority, '.implode(', ', array_fill(0, count($priorities), '?')).') '.$direction, $priorities),
+                fn (Builder $q): Builder => $q->orderBy($sort, $direction),
+            )
+            ->when($sort !== 'id', fn (Builder $q): Builder => $q->orderByDesc('id'))
+            ->paginate($perPage);
+
+        return $this->sendSuccess([
+            'rows' => TicketReportResource::collection($tickets->items())->resolve(),
+            'total' => $tickets->total(),
+            'page' => $tickets->currentPage(),
+            'last_page' => $tickets->lastPage(),
+            'statuses' => TicketStatusResource::collection(TicketStatus::ordered())->resolve(),
+            'all_groups' => Ticket::groupNames(),
+        ], 'Report loaded.');
     }
 
     public function show(int $id): JsonResponse

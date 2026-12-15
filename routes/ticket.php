@@ -18,11 +18,13 @@ Route::get('ticket/share/{id}', [TicketShareController::class, 'show'])
 Route::middleware('auth')->group(function (): void {
     Route::name('ticket::')->prefix('ticket')->group(function (): void {
         Route::get('', [TicketController::class, 'index'])->name('index')->can('ticket.view');
+        Route::get('report', [TicketController::class, 'report'])->name('report')->can('ticket.view');
         Route::get('import', [TicketController::class, 'import'])->name('import')->can('ticket.import');
 
         Route::name('api::')->prefix('api')->group(function (): void {
             Route::controller(TicketController::class)->group(function (): void {
                 Route::get('board', 'board')->name('board')->can('ticket.view');
+                Route::get('report', 'reportRows')->name('report')->can('ticket.view');
                 Route::post('', 'store')->name('store')->can('ticket.create');
                 Route::get('{id}', 'show')->whereNumber('id')->name('show')->can('ticket.view');
                 Route::post('{id}', 'update')->whereNumber('id')->name('update')->can('ticket.edit');

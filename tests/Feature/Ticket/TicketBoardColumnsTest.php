@@ -23,7 +23,7 @@ it('starts every tenant on the default four columns and sends them with the boar
     $board = $this->getJson(($this->api)('/board'))->assertOk()->json('data');
 
     expect(collect($board['statuses'])->pluck('label', 'key')->all())->toBe(['open' => 'Open', 'in_progress' => 'In Progress', 'resolved' => 'Resolved', 'closed' => 'Closed'])
-        ->and(array_keys($board['columns']))->toBe(['open', 'in_progress', 'resolved', 'closed'])
+        ->and(array_keys($board['columns']))->toBe(['open', 'in_progress', 'resolved'])
         ->and(TicketStatus::count())->toBe(4);
 
     $this->getJson(($this->api)('/board'))->assertOk();
@@ -63,7 +63,7 @@ it('reorders the columns and refuses an incomplete order', function (): void {
 
     $this->putJson(($this->api)('/statuses/order'), ['ids' => array_reverse($ids)])->assertOk();
     expect(TicketStatus::ordered()->pluck('key')->all())->toBe(['closed', 'resolved', 'in_progress', 'open'])
-        ->and(TicketStatus::defaultKey())->toBe('closed');
+        ->and(TicketStatus::defaultKey())->toBe('resolved');
 
     $this->putJson(($this->api)('/statuses/order'), ['ids' => [$ids[0]]])->assertUnprocessable();
 });
@@ -85,7 +85,8 @@ it('removes a column only after its tickets have somewhere to go, and never the 
     $this->deleteJson(($this->api)("/statuses/{$statuses['open']->id}"))->assertOk();
     $this->deleteJson(($this->api)("/statuses/{$statuses['in_progress']->id}"))->assertOk();
     $this->deleteJson(($this->api)("/statuses/{$statuses['closed']->id}"), ['move_to' => 'open'])->assertUnprocessable();
-    expect(TicketStatus::count())->toBe(1);
+    expect(TicketStatus::count())->toBe(1)
+        ->and(array_keys($this->getJson(($this->api)('/board'))->json('data.columns')))->toBe(['closed']);
 
     $this->postJson(($this->api)(), ['title' => 'Lands in the only column', 'status' => 'closed'])->assertCreated();
     $this->postJson(($this->api)(), ['title' => 'Old key', 'status' => 'open'])->assertUnprocessable();
