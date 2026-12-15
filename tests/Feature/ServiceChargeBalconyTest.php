@@ -131,7 +131,7 @@ function sbInvoiceHtml(int $paymentId): string
     View::composer('print.rentout.voucher', function ($view) use (&$data): void {
         $data = $view->getData();
     });
-    test()->get(route('print::rentout::payment-voucher', $paymentId));
+    test()->get(test()->world->url(route('print::rentout::payment-voucher', $paymentId, false)));
 
     return view('print.rentout.voucher', $data)->render();
 }
