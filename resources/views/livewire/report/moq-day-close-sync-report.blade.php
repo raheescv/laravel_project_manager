@@ -50,13 +50,13 @@
         <div class="card-body p-0">
             <div class="table-responsive">
                 <table class="table table-hover table-sm align-middle mb-0">
-                    <thead>
+                    <thead class="table-light">
                         <tr class="text-nowrap">
                             <th class="ps-3"><x-sortable-header :direction="$sortDirection" :sortField="$sortField" field="id" label="Log #" /></th>
                             <th><x-sortable-header :direction="$sortDirection" :sortField="$sortField" field="business_date" label="Business date" /></th>
                             <th><x-sortable-header :direction="$sortDirection" :sortField="$sortField" field="outlet" label="Branch" /></th>
                             <th class="text-end"><x-sortable-header :direction="$sortDirection" :sortField="$sortField" field="revenue" label="Revenue" /></th>
-                            <th><x-sortable-header :direction="$sortDirection" :sortField="$sortField" field="status" label="Status" /></th>
+                            <th class="ps-4"><x-sortable-header :direction="$sortDirection" :sortField="$sortField" field="status" label="Status" /></th>
                             <th>MOQ Response</th>
                             <th><x-sortable-header :direction="$sortDirection" :sortField="$sortField" field="user_name" label="Synced by" /></th>
                             <th class="pe-3"><x-sortable-header :direction="$sortDirection" :sortField="$sortField" field="created_at" label="Synced at" /></th>
@@ -72,7 +72,7 @@
                                     <div class="small text-body-secondary">{{ $item->outlet }}</div>
                                 </td>
                                 <td class="text-end fw-semibold">{{ currency($item->revenue, 0) }}</td>
-                                <td>
+                                <td class="ps-4">
                                     <span @class([
                                         'badge',
                                         'bg-success-subtle text-success-emphasis' => $item->status === 'success',

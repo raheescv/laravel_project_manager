@@ -17,6 +17,7 @@ import 'package:invo/features/sale/widgets/v3/variant_picker_sheet.dart';
 import '../../domain/models/appointment_models.dart';
 import '../../logic/appointment_cubit/appointment_cubit.dart';
 import '../../widgets/v3/appointment_widgets.dart';
+import '../../widgets/v3/staff_picker_sheet.dart';
 
 /// New booking, or more services on [appointment] ("Add services").
 ///
@@ -155,25 +156,50 @@ class _BookingScreenState extends State<BookingScreen> {
   /// The branch staff who may do [s] (web Employee → Service Staff).
   List<CalendarStaff> _staffFor(SalonService s) => [for (final m in widget.day.staff) if (s.doneBy(m.id)) m];
 
+  /// Who does [s] without asking: the viewer, the tapped column's stylist, or
+  /// the only one who may. Null when there is a choice to make.
   int? _defaultEmployee(SalonService s) {
     if (_scoped) return widget.day.viewerId;
     final staff = _staffFor(s);
-    bool ok(int? id) => id != null && staff.any((m) => m.id == id);
-    if (ok(widget.staffId)) return widget.staffId;
-    if (staff.length == 1) return staff.first.id;
-    if (_lines.isNotEmpty && ok(_lines.last.employeeId)) return _lines.last.employeeId;
-    return null;
+    if (staff.any((m) => m.id == widget.staffId)) return widget.staffId;
+    return staff.length == 1 ? staff.first.id : null;
   }
 
-  void _toggle(SalonService s) {
-    setState(() {
-      final i = _lines.indexWhere((l) => l.service.id == s.id);
-      if (i >= 0) {
-        _pickingStaff.remove(_lines.removeAt(i));
-      } else {
-        _lines.add(BookingLine(service: s, employeeId: _defaultEmployee(s)));
-      }
-    });
+  /// Takes [s] off the booking, or adds it — asking who does it first when
+  /// several may. Dismissing the question adds nothing.
+  Future<void> _toggle(SalonService s) async {
+    final i = _lines.indexWhere((l) => l.service.id == s.id);
+    if (i >= 0) {
+      setState(() => _pickingStaff.remove(_lines.removeAt(i)));
+      return;
+    }
+    var employeeId = _defaultEmployee(s);
+    final staff = _staffFor(s);
+    if (employeeId == null && staff.length > 1) {
+      employeeId = await pickServiceStaff(context, service: s, staff: staff, note: (m) => _staffNote(m.id, s));
+      if (employeeId == null || !mounted || _lines.any((l) => l.service.id == s.id)) return;
+    }
+    setState(() => _lines.add(BookingLine(service: s, employeeId: employeeId)));
+  }
+
+  /// "Busy 10:00 – 10:45" when [staffId] has another booking while this one
+  /// runs with [s] added. Only the loaded day and a picked time can tell.
+  String? _staffNote(int staffId, SalonService s) {
+    final booked = widget.appointment;
+    final DateTime start, end;
+    if (booked != null) {
+      start = booked.start;
+      end = booked.end.add(Duration(minutes: _minutes + s.minutes));
+    } else {
+      if (_time == null || !DateUtils.isSameDay(_date, widget.date)) return null;
+      final parts = _time!.split(':');
+      start = DateTime(_date.year, _date.month, _date.day, int.parse(parts[0]), int.parse(parts[1]));
+      end = start.add(Duration(minutes: _minutes + s.minutes));
+    }
+    final clash = widget.day.appointments
+        .where((a) => !a.released && a.id != booked?.id && a.employeeIds.contains(staffId) && a.start.isBefore(end) && a.end.isAfter(start))
+        .firstOrNull;
+    return clash == null ? null : 'Busy ${hm(clash.start)} – ${hm(clash.end)}';
   }
 
   int get _minutes => _lines.fold(0, (s, l) => s + l.service.minutes);
@@ -724,14 +750,14 @@ class _BookingScreenState extends State<BookingScreen> {
   /// picker (minutes and price on each key) and adds the one tapped.
   Future<void> _tapCard(_ServiceCard card) async {
     if (!card.family) {
-      _toggle(card.first);
+      await _toggle(card.first);
       return;
     }
     final picked = await pickVariant(context, Product.family([for (final m in card.members) _asProduct(m)]));
     if (picked == null || !mounted) return;
     final service = card.members.where((m) => m.id == picked.id).firstOrNull;
     if (service == null || _lines.any((l) => l.service.id == service.id)) return;
-    _toggle(service);
+    await _toggle(service);
   }
 
   /// The picker speaks [Product]; a service has no stock, code or photo.

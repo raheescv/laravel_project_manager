@@ -201,12 +201,16 @@
 
     <!-- Sizes / designs of a service family: the POS picker, one tap adds -->
     <VariantPickerModal :show="!!pickerFamily" :family="pickerFamily" footnote="" @close="pickerFamily = null" @pick="pickVariant" />
+
+    <!-- Several employees may do the service: ask which one, then add it -->
+    <StaffPickerModal v-if="asking" :service="asking" :members="askingMembers" @close="asking = null" @pick="answerStaff" />
 </template>
 
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useToast } from 'vue-toastification'
 import VariantPickerModal from '@/components/VariantPickerModal.vue'
+import StaffPickerModal from './StaffPickerModal.vue'
 import { calendarApi, errorMessage, formatMoney } from './api.js'
 import { addDays, appointmentDate, dayLabel, hm, initials, lengthOf, minutesOf, RELEASED, span, staffColour } from './calendar.js'
 
@@ -441,16 +445,26 @@ function staffFor(line) {
     return line.staff_ids == null ? props.staff : props.staff.filter((member) => line.staff_ids.includes(member.id))
 }
 
-function defaultEmployee(line) {
-    if (props.viewer.staff) return props.viewer.id
-    const candidates = staffFor(line)
-    if (!candidates.length) return null
-    const allowed = (id) => candidates.some((member) => member.id === id)
-    const previous = lines.value.at(-1)?.employee_id ?? props.appointment?.items[0]?.employee_id ?? null
-    const from = clashWindow.value.from
-    const to = clashWindow.value.to + 30
-    if (previous && allowed(previous) && !busyFor(previous, from, to)) return previous
-    return (candidates.find((member) => !busyFor(member.id, from, to)) ?? candidates[0]).id
+/** The service waiting for an answer to "Who does it?"; it joins the lines once someone is picked. */
+const asking = ref(null)
+const askingMembers = computed(() => {
+    const line = asking.value
+    if (!line) return []
+    const { from, to } = clashWindow.value
+    return staffFor(line).map((member) => {
+        const clash = busyFor(member.id, from, to + line.minutes)
+        return {
+            ...member,
+            busy: clash ? `Busy ${clash.start.slice(11, 16)} – ${hm((minutesOf(clash.start) + lengthOf(clash)) % 1440)}` : '',
+            taken: existing.value.some((item) => item.service_id === line.service_id && item.employee_id === member.id),
+        }
+    })
+})
+
+function answerStaff(id) {
+    const line = asking.value
+    asking.value = null
+    if (line) lines.value.push({ ...line, employee_id: id })
 }
 
 const staffName = (id) => props.staff.find((member) => member.id === id)?.name ?? props.viewer.name
@@ -469,8 +483,12 @@ function toggleService(service) {
     const label = variantLabel(service)
     const name = label ? `${service.family_name || service.name} · ${label}` : service.name
     const line = { service_id: service.id, name, minutes: service.minutes, price: service.price, category: service.category, staff_ids: service.staff_ids ?? null, employee_id: null }
-    line.employee_id = defaultEmployee(line)
-    lines.value.push(line)
+    const candidates = props.viewer.staff ? [props.viewer] : staffFor(line)
+    if (candidates.length > 1) {
+        asking.value = line
+        return
+    }
+    lines.value.push({ ...line, employee_id: candidates[0]?.id ?? null })
 }
 
 let clientTimer = null
@@ -529,7 +547,7 @@ async function save() {
     }
 }
 
-const onKey = (event) => event.key === 'Escape' && !pickerFamily.value && !document.querySelector('.modal.show') && emit('close')
+const onKey = (event) => event.key === 'Escape' && !pickerFamily.value && !asking.value && !document.querySelector('.modal.show') && emit('close')
 
 watch(clientQuery, searchClients)
 watch(bookingDate, loadDay)

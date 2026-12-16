@@ -175,10 +175,17 @@ void main() {
     // client's name field by its hint.
     expect(find.descendant(of: find.byType(BookingScreen), matching: find.byType(GridView)), findsOneWidget);
     await tester.enterText(find.widgetWithText(TextField, 'Name'), 'Walk-in Guest');
+    // Several may do it, so it asks who; dismissing adds nothing.
     await tester.tap(inForm('Gel Manicure'));
-    await tester.pump();
-    await tester.tap(inForm('Layla').first);
-    await tester.pump();
+    await tester.pumpAndSettle();
+    expect(find.text('Who does it?'), findsOneWidget);
+    await tester.tapAt(const Offset(10, 10));
+    await tester.pumpAndSettle();
+    expect(inForm('Change'), findsNothing);
+    await tester.tap(inForm('Gel Manicure'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.descendant(of: find.byKey(const ValueKey('staff-picker')), matching: find.text('Layla Karim')));
+    await tester.pumpAndSettle();
     // Picked: the line folds to Layla alone, and Change opens the list again.
     expect(inForm('Hana'), findsNothing);
     await tester.tap(inForm('Change'));
@@ -204,8 +211,9 @@ void main() {
     await tester.pumpAndSettle();
     Finder inForm(String text) => find.descendant(of: find.byType(BookingScreen), matching: find.text(text));
     await tester.tap(inForm('Bridal Makeup'));
-    await tester.pump();
-    // Sara is the only one listed for Makeup, so she is picked straight away.
+    await tester.pumpAndSettle();
+    // Only Sara is listed for Makeup, so nobody is asked.
+    expect(find.text('Who does it?'), findsNothing);
     expect(inForm('Change'), findsOneWidget);
     await tester.tap(inForm('Change'));
     await tester.pump();
@@ -240,6 +248,9 @@ void main() {
     expect(find.text('45 min · 70.00'), findsOneWidget);
 
     await tester.tap(find.text('Long'));
+    await tester.pumpAndSettle();
+    expect(find.text('Who does it?'), findsOneWidget);
+    await tester.tap(find.descendant(of: find.byKey(const ValueKey('staff-picker')), matching: find.text('Amira Haddad')));
     await tester.pumpAndSettle();
     expect(find.descendant(of: find.byType(BookingScreen), matching: find.textContaining('Hair Wash · Long', findRichText: true)),
         findsOneWidget);

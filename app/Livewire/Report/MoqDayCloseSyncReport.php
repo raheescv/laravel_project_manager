@@ -16,7 +16,7 @@ use Livewire\WithPagination;
  * logged payload: business date, outlet, revenue, MOQ's answer, who and when.
  *
  * Dates filter on the business date sent to MOQ, not on the log time: days are
- * usually synced after midnight, which would push them into the next day.
+ * often synced in batches, up to a month later.
  */
 class MoqDayCloseSyncReport extends Component
 {
