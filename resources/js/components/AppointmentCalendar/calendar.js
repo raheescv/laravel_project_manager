@@ -55,6 +55,24 @@ export const minutesOf = (value) => {
     return h * 60 + m
 }
 
+/**
+ * Start times a booking of `length` minutes can be offered between first and
+ * last, one after the other: 120 minutes gives 12:00, 14:00, 16:00… A time that
+ * runs into a `busy` stretch ({ from, to }) is marked, and the next one starts
+ * as soon as that stretch is over.
+ */
+export const startTimes = ({ first, last, length, busy = [] }) => {
+    const step = Math.max(15, length || 30)
+    const list = []
+    let t = first
+    while (t <= last && t + length <= 24 * 60) {
+        const clashes = busy.filter((b) => b.from < t + length && b.to > t)
+        list.push({ time: hm(t), state: clashes.length ? 'busy' : '' })
+        t = clashes.length ? Math.ceil(Math.max(...clashes.map((b) => b.to)) / 5) * 5 : t + step
+    }
+    return list
+}
+
 export const hm = (minutes) => `${pad(Math.floor(minutes / 60))}:${pad(minutes % 60)}`
 
 export const span = (minutes) => {

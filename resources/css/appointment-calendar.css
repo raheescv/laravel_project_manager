@@ -1117,9 +1117,6 @@
 .sax-slot.on { background: var(--acc); border-color: var(--acc); color: #fff; }
 .sax-slot:disabled { cursor: not-allowed; background: transparent; border-style: dashed; color: var(--text-3); }
 .sax-slot.busy:disabled { text-decoration: line-through; opacity: .75; }
-/* a time already gone today is never offered, so it takes no room */
-.sax-slot.past { display: none; }
-.sax-slot.late:disabled { opacity: .35; }
 .sax-bseg { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .sax-bseg button {
     height: 34px;

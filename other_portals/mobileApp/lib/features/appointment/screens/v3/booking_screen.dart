@@ -192,8 +192,7 @@ class _BookingScreenState extends State<BookingScreen> {
       end = booked.end.add(Duration(minutes: _minutes + s.minutes));
     } else {
       if (_time == null || !DateUtils.isSameDay(_date, widget.date)) return null;
-      final parts = _time!.split(':');
-      start = DateTime(_date.year, _date.month, _date.day, int.parse(parts[0]), int.parse(parts[1]));
+      start = DateUtils.dateOnly(_date).add(Duration(minutes: _minuteOf(_time!)));
       end = start.add(Duration(minutes: _minutes + s.minutes));
     }
     final clash = widget.day.appointments
@@ -210,35 +209,42 @@ class _BookingScreenState extends State<BookingScreen> {
     return existing + _lines.fold<double>(0, (s, l) => s + (l.service.price ?? 0));
   }
 
-  /// Start times every half hour from 9:00 to 21:30 (plus a tapped time off the
-  /// grid), without the past ones today.
-  List<String> get _slots {
-    final out = <String>[];
-    for (var m = 9 * 60; m <= 21 * 60 + 30; m += 30) {
-      out.add('${(m ~/ 60).toString().padLeft(2, '0')}:${(m % 60).toString().padLeft(2, '0')}');
-    }
-    if (_time != null && !out.contains(_time)) {
-      out
-        ..add(_time!)
-        ..sort();
-    }
-    if (DateUtils.isSameDay(_date, widget.day.today)) {
-      final now = hm(widget.day.now);
-      out.removeWhere((t) => t.compareTo(now) < 0 && t != _time);
-    }
-    return out;
+  int _minuteOf(String time) {
+    final parts = time.split(':');
+    return int.parse(parts[0]) * 60 + int.parse(parts[1]);
   }
 
-  /// Whether a chosen staff member is already booked during [time] on the loaded
-  /// day. Other days are not loaded; the server still refuses a clash there.
-  bool _busy(String time) {
-    if (!DateUtils.isSameDay(_date, widget.date) || _lines.isEmpty) return false;
-    final parts = time.split(':');
-    final start = DateTime(_date.year, _date.month, _date.day, int.parse(parts[0]), int.parse(parts[1]));
-    final end = start.add(Duration(minutes: _minutes));
+  /// The bookings the chosen staff already have, in minutes of the loaded day.
+  /// Other days are not loaded; the server still refuses a clash there.
+  List<({int from, int to})> get _busyStretches {
+    if (!DateUtils.isSameDay(_date, widget.date)) return const [];
     final staff = {for (final l in _lines) if (l.employeeId != null) l.employeeId!};
-    return widget.day.appointments.any((a) =>
-        !a.released && a.employeeIds.any(staff.contains) && a.start.isBefore(end) && a.end.isAfter(start));
+    final midnight = DateUtils.dateOnly(_date);
+    return [
+      for (final a in widget.day.appointments)
+        if (!a.released && a.employeeIds.any(staff.contains))
+          (from: a.start.difference(midnight).inMinutes, to: a.end.difference(midnight).inMinutes),
+    ];
+  }
+
+  /// Start times from 9:00 to 21:30, as far apart as the booking is long, from
+  /// the next half hour on today. A time already picked stays on offer when
+  /// more services change the steps, unless it has passed.
+  List<String> get _slots {
+    final now = DateUtils.isSameDay(_date, widget.day.today) ? widget.day.now.hour * 60 + widget.day.now.minute : 0;
+    final next = (now / 30).ceil() * 30;
+    final times = {
+      ...bookingStartTimes(first: next > 9 * 60 ? next : 9 * 60, last: 21 * 60 + 30, length: _minutes, busy: _busyStretches),
+      if (_time != null && _minuteOf(_time!) >= now) _minuteOf(_time!),
+    }.toList()
+      ..sort();
+    return [for (final m in times) '${(m ~/ 60).toString().padLeft(2, '0')}:${(m % 60).toString().padLeft(2, '0')}'];
+  }
+
+  /// Whether a chosen staff member is already booked during [time].
+  bool _busy(String time) {
+    final from = _minuteOf(time);
+    return _busyStretches.any((b) => b.from < from + _minutes && b.to > from);
   }
 
   String? get _problem {
@@ -1094,7 +1100,7 @@ class _BookingScreenState extends State<BookingScreen> {
     final days = [for (var i = 0; i < 14; i++) DateUtils.addDaysToDate(first, i)];
     final slots = _slots;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      _label('Day & start', trailing: _time == null || _lines.isEmpty ? null : 'ends ${_endsAt()}'),
+      _label('Day & start', trailing: _lines.isEmpty ? null : _time == null ? 'every ${spanLabel(_minutes)}' : 'ends ${_endsAt()}'),
       SingleChildScrollView(
         scrollDirection: Axis.horizontal,
         child: Row(children: [

@@ -137,7 +137,7 @@
                     </div>
 
                     <template v-if="isNew">
-                        <div class="sax-step gap"><span>4</span>Day &amp; start time</div>
+                        <div class="sax-step gap"><span>4</span>Day &amp; start time<em v-if="totalMinutes">every {{ span(totalMinutes) }}</em></div>
                         <div class="sax-days">
                             <button v-for="day in dayChoices" :key="day" type="button" class="sax-day" :class="{ on: day === bookingDate }" @click="bookingDate = day">
                                 <small>{{ day === today ? 'Today' : dayLabel(day, { weekday: 'short' }) }}</small>
@@ -156,13 +156,13 @@
                                 class="sax-slot"
                                 :class="[slot.state, { on: slot.time === startTime }]"
                                 :disabled="!!slot.state"
-                                :title="slotTitle(slot.state)"
+                                :title="slotTitle(slot)"
                                 @click="pickStart(slot.time)"
                             >
                                 {{ slot.time }}
                             </button>
                         </div>
-                        <div v-if="slots.every((slot) => slot.state === 'past')" class="sax-hint">No times left today. Pick another day.</div>
+                        <div v-if="!slots.length" class="sax-hint">No times left that day. Pick another one.</div>
                         <div class="sax-step gap"><span>5</span>Status &amp; notes</div>
                         <div class="sax-bseg">
                             <button type="button" class="bk" :class="{ on: status === 'pending' }" @click="status = 'pending'"><span class="d"></span>Booked</button>
@@ -212,7 +212,7 @@ import { useToast } from 'vue-toastification'
 import VariantPickerModal from '@/components/VariantPickerModal.vue'
 import StaffPickerModal from './StaffPickerModal.vue'
 import { calendarApi, errorMessage, formatMoney } from './api.js'
-import { addDays, appointmentDate, dayLabel, hm, initials, lengthOf, minutesOf, RELEASED, span, staffColour } from './calendar.js'
+import { addDays, appointmentDate, dayLabel, hm, initials, lengthOf, minutesOf, RELEASED, span, staffColour, startTimes } from './calendar.js'
 
 const props = defineProps({
     mode: { type: String, required: true },
@@ -397,14 +397,26 @@ const nowMinutes = () => {
     return now.getHours() * 60 + now.getMinutes()
 }
 
+const OPENS = 8 * 60
+const LAST_START = 21 * 60 + 30
+
+/** Start times as far apart as the booking is long, around what its staff already have that day. */
 const slots = computed(() => {
-    const list = []
-    for (let t = 8 * 60; t <= 21 * 60 + 30; t += 30) {
-        let state = ''
-        if (bookingDate.value === props.today && t < nowMinutes()) state = 'past'
-        else if (t + totalMinutes.value > 24 * 60) state = 'late'
-        else if (lines.value.some((line) => busyFor(line.employee_id, t, t + totalMinutes.value))) state = 'busy'
-        list.push({ time: hm(t), state })
+    const isToday = bookingDate.value === props.today
+    const now = nowMinutes()
+    const staffIds = new Set(lines.value.map((line) => line.employee_id))
+    const busy = dayAppointments.value
+        .filter((a) => !RELEASED.includes(a.status) && a.items.some((item) => staffIds.has(item.employee_id)))
+        .map((a) => ({ from: minutesOf(a.start), to: minutesOf(a.start) + lengthOf(a) }))
+    const first = isToday ? Math.max(OPENS, Math.ceil((now + 1) / 30) * 30) : OPENS
+    const list = startTimes({ first, last: LAST_START, length: totalMinutes.value, busy })
+
+    // A time the user picked stays on offer when more services change the steps.
+    const picked = autoStart.value || !startTime.value ? null : minutesOf(startTime.value)
+    if (picked !== null && !list.some((slot) => slot.time === startTime.value) && !(isToday && picked < now)) {
+        const clash = busy.some((b) => b.from < picked + totalMinutes.value && b.to > picked)
+        list.push({ time: startTime.value, state: clash ? 'busy' : '' })
+        list.sort((x, y) => x.time.localeCompare(y.time))
     }
     return list
 })
@@ -421,20 +433,30 @@ const hint = computed(() => {
 })
 const ready = computed(() => !hint.value)
 
-const slotTitle = (state) => ({ past: 'Already passed', late: 'Runs past midnight', busy: 'Staff busy then' })[state] ?? ''
+const slotTitle = (slot) => {
+    if (slot.state) return 'Staff busy then'
+    return totalMinutes.value ? `${slot.time} – ${hm((minutesOf(slot.time) + totalMinutes.value) % 1440)}` : ''
+}
 
 function pickStart(time) {
     startTime.value = time
     autoStart.value = false
 }
 
-/** Until the user picks a time, move the start to the first slot that works for the chosen staff. */
+/**
+ * Until the user picks a time, move the start to the first one that works for
+ * the chosen staff (from 10:00 on a later day). A picked time that the day no
+ * longer offers is let go.
+ */
 function settleStart() {
-    if (!isNew.value || !autoStart.value) return
+    if (!isNew.value) return
     const current = slots.value.find((slot) => slot.time === startTime.value)
+    if (!autoStart.value && current) return
     if (current && !current.state) return
-    const free = slots.value.find((slot) => !slot.state)
-    if (free) startTime.value = free.time
+    autoStart.value = true
+    const free = slots.value.filter((slot) => !slot.state)
+    const preferred = bookingDate.value === props.today ? null : free.find((slot) => slot.time >= '10:00')
+    startTime.value = (preferred ?? free[0] ?? slots.value[0])?.time ?? ''
 }
 
 /**
@@ -560,8 +582,7 @@ onMounted(async () => {
     document.addEventListener('keydown', onKey)
     window.addEventListener('AddToCustomerSelectBox', onClientCreated)
     if (isNew.value) {
-        const now = nowMinutes()
-        startTime.value = bookingDate.value === props.today ? hm(Math.min(21 * 60 + 30, Math.max(8 * 60, Math.ceil((now + 1) / 30) * 30))) : '10:00'
+        settleStart()
         searchClients()
         nextTick(() => clientInput.value?.focus())
     }

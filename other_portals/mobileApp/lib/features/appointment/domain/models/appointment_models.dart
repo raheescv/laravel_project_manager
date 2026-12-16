@@ -378,3 +378,24 @@ Color staffColor(int id) {
   ];
   return colors[id % colors.length];
 }
+
+/// Start times a booking of [length] minutes can be offered between [first] and
+/// [last] (minutes since midnight), one after the other: 120 minutes gives
+/// 12:00, 14:00, 16:00… After a time that runs into a [busy] stretch the next
+/// one starts as soon as that stretch is over. Same rule as the web calendar.
+List<int> bookingStartTimes({
+  required int first,
+  required int last,
+  required int length,
+  List<({int from, int to})> busy = const [],
+}) {
+  final step = length <= 0 ? 30 : (length < 15 ? 15 : length);
+  final out = <int>[];
+  var t = first;
+  while (t <= last && t + length <= 24 * 60) {
+    out.add(t);
+    final ends = [for (final b in busy) if (b.from < t + length && b.to > t) b.to];
+    t = ends.isEmpty ? t + step : (ends.reduce((a, b) => a > b ? a : b) / 5).ceil() * 5;
+  }
+  return out;
+}

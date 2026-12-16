@@ -194,7 +194,8 @@ void main() {
     await tester.tap(inForm('Layla').first);
     await tester.pump();
     expect(inForm('Change'), findsOneWidget);
-    await tester.tap(inForm('18:30'));
+    // Layla is busy until 16:45, so her half hours run from there.
+    await tester.tap(inForm('18:15'));
     await tester.pump();
     await tester.tap(inForm('Save booking'));
     await tester.pumpAndSettle();
@@ -220,6 +221,28 @@ void main() {
     expect(inForm('Sara'), findsOneWidget);
     expect(inForm('Amira'), findsNothing);
     expect(inForm('Layla'), findsNothing);
+  });
+
+  test('start times follow the length of the booking, around busy stretches', () {
+    expect(bookingStartTimes(first: 720, last: 1290, length: 120), [720, 840, 960, 1080, 1200]);
+    expect(bookingStartTimes(first: 720, last: 840, length: 0), [720, 750, 780, 810, 840]);
+    // 14:00 runs into 15:00 – 15:45, so the next one starts at 15:45.
+    expect(bookingStartTimes(first: 720, last: 1290, length: 120, busy: [(from: 900, to: 945)]), [720, 840, 945, 1065, 1185]);
+  });
+
+  testWidgets('a two hour service is offered every two hours', (tester) async {
+    await pumpAt(tester, tablet);
+
+    await tester.tap(find.text('New booking'));
+    await tester.pumpAndSettle();
+    Finder inForm(String text) => find.descendant(of: find.byType(BookingScreen), matching: find.text(text));
+    expect(inForm('17:00'), findsOneWidget);
+    await tester.tap(inForm('Keratin Treatment'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.descendant(of: find.byKey(const ValueKey('staff-picker')), matching: find.text('Noor Saleh')));
+    await tester.pumpAndSettle();
+    expect(inForm('17:00'), findsNothing);
+    expect(inForm('every 2h'), findsOneWidget);
   });
 
   test('a service reads who may do it, null meaning anyone', () {
