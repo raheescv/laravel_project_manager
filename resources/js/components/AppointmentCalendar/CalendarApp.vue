@@ -141,7 +141,7 @@
             @close="selectedId = null"
             @status="setStatus"
             @add-services="openBooking('add', $event)"
-            @edit="editInModal"
+            @edit="openBooking('edit', $event)"
             @checkout="checkout"
         />
 
@@ -153,6 +153,7 @@
             :initial-date="date"
             :today="today"
             :viewer="viewer"
+            :can="can"
             @close="closeBooking"
             @saved="onSaved"
         />
@@ -342,18 +343,13 @@ async function checkout(id) {
     }
 }
 
-function editInModal(id) {
-    selectedId.value = null
-    window.Livewire?.dispatch('Edit-Appointment-Page-Component', { id })
-}
-
 function openBooking(mode, appointment = null) {
     booking.value = { mode, appointment }
-    if (mode === 'add') selectedId.value = null
+    selectedId.value = null
 }
 
 function closeBooking() {
-    if (booking.value?.mode === 'add') selectedId.value = booking.value.appointment.id
+    if (booking.value?.appointment) selectedId.value = booking.value.appointment.id
     booking.value = null
 }
 
@@ -362,13 +358,13 @@ function onSaved({ appointment, message }) {
     const mode = booking.value?.mode
     booking.value = null
     const bookedDate = appointmentDate(appointment)
-    if (mode === 'new' && bookedDate !== date.value && (view.value === 'day' || bookedDate < range.value.from || bookedDate > range.value.to)) {
+    if (mode !== 'add' && bookedDate !== date.value && (view.value === 'day' || bookedDate < range.value.from || bookedDate > range.value.to)) {
         date.value = bookedDate
     } else {
         replaceAppointment(appointment)
         load()
     }
-    if (mode === 'add') selectedId.value = appointment.id
+    if (mode !== 'new') selectedId.value = appointment.id
 }
 
 function measure() {
@@ -379,7 +375,6 @@ function measure() {
 }
 
 const closeMenus = () => (staffMenu.value = false)
-const refresh = () => load()
 let timer = null
 
 watch(range, (now, before) => {
@@ -396,14 +391,12 @@ onMounted(() => {
     measure()
     load()
     window.addEventListener('resize', measure)
-    window.addEventListener('Refresh-EmployeeCalendar-Component', refresh)
     document.addEventListener('click', closeMenus)
     timer = setInterval(() => (clock.value = new Date()), 60000)
 })
 
 onBeforeUnmount(() => {
     window.removeEventListener('resize', measure)
-    window.removeEventListener('Refresh-EmployeeCalendar-Component', refresh)
     document.removeEventListener('click', closeMenus)
     clearInterval(timer)
 })

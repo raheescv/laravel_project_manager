@@ -124,7 +124,7 @@ const moreActions = computed(() => {
         actions.push({ label: status === 'completed' ? 'Open sale / checkout' : 'Checkout to sale', icon: 'fa-shopping-cart', run: () => emit('checkout', props.appointment.id) })
     }
     if (props.can.edit && !props.viewer.staff && status !== 'completed') {
-        actions.push({ label: 'Edit details', icon: 'fa-pencil', run: () => emit('edit', props.appointment.id) })
+        actions.push({ label: 'Edit details', icon: 'fa-pencil', run: () => emit('edit', props.appointment) })
     }
     if (props.can.edit && !props.viewer.staff) {
         if (status !== 'pending' && status !== 'completed') actions.push({ label: 'Back to booked', icon: 'fa-undo', run: () => emit('status', { id: props.appointment.id, status: 'pending' }) })

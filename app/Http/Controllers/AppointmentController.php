@@ -5,15 +5,18 @@ namespace App\Http\Controllers;
 use App\Actions\Appointment\AddServicesAction;
 use App\Actions\Appointment\CheckoutAction;
 use App\Actions\Appointment\CreateAction;
+use App\Actions\Appointment\UpdateAction;
 use App\Actions\Appointment\UpdateStatusAction;
 use App\Http\Requests\Appointment\AddServicesRequest;
 use App\Http\Requests\Appointment\CalendarBookingRequest;
+use App\Http\Requests\Appointment\UpdateBookingRequest;
 use App\Http\Requests\Appointment\UpdateStatusRequest;
 use App\Models\Appointment;
 use App\Models\Branch;
 use App\Services\Appointment\CalendarService;
 use App\Traits\ApiResponseTrait;
 use Carbon\Carbon;
+use Closure;
 use Exception;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\JsonResponse;
@@ -46,6 +49,7 @@ class AppointmentController extends Controller
             'can' => [
                 'create' => $user->can('appointment.create'),
                 'edit' => $user->can('appointment.edit'),
+                'delete' => $user->can('appointment.delete'),
                 'checkout' => $user->can('appointment.checkout') && ! $calendar->staffScoped(),
                 'list' => $user->can('appointment.view'),
             ],
@@ -54,6 +58,7 @@ class AppointmentController extends Controller
                 'data' => route('appointment::calendar.data'),
                 'services' => route('appointment::calendar.services'),
                 'book' => route('appointment::calendar.book'),
+                'update' => route('appointment::calendar.update', '__ID__'),
                 'addServices' => route('appointment::calendar.add-services', '__ID__'),
                 'status' => route('appointment::calendar.status', '__ID__'),
                 'checkout' => route('appointment::calendar.checkout', '__ID__'),
@@ -102,63 +107,42 @@ class AppointmentController extends Controller
 
     public function book(CalendarBookingRequest $request): JsonResponse
     {
-        $calendar = $this->calendarFor();
+        return $this->saved(
+            fn (CalendarService $calendar): array => (new CreateAction())->execute($calendar->bookingPayload($request->validated()), Auth::id()),
+            'Appointment booked.',
+        );
+    }
 
-        try {
-            DB::beginTransaction();
-            $response = (new CreateAction())->execute($calendar->bookingPayload($request->validated()), Auth::id());
-            if (! $response['success']) {
-                throw new Exception($response['message'], 1);
-            }
-            DB::commit();
+    /**
+     * Rewrites a booked appointment: client, services and staff, day, time and length.
+     */
+    public function update(UpdateBookingRequest $request, int $id): JsonResponse
+    {
+        abort_if(Appointment::isStaffScoped(Auth::user()), 403);
+        $appointment = Appointment::query()->with('items')->findOrFail($id);
 
-            return $this->sendSuccess($calendar->presentById($response['data']->id), 'Appointment booked.');
-        } catch (\Throwable $th) {
-            DB::rollBack();
-
-            return $this->sendError($th->getMessage(), [], 422);
-        }
+        return $this->saved(
+            fn (CalendarService $calendar): array => (new UpdateAction())->execute($calendar->editedPayload($appointment, $request->validated()), $appointment->id, Auth::id()),
+            'Appointment updated.',
+        );
     }
 
     public function addServices(AddServicesRequest $request, int $id): JsonResponse
     {
         $appointment = Appointment::query()->visibleTo(Auth::user())->with('items:id,appointment_id,employee_id')->findOrFail($id);
-        $calendar = $this->calendarFor();
 
-        try {
-            DB::beginTransaction();
-            $response = (new AddServicesAction())->execute($appointment->id, $calendar->addedServices($appointment, $request->validated('items')), Auth::id());
-            if (! $response['success']) {
-                throw new Exception($response['message'], 1);
-            }
-            DB::commit();
-
-            return $this->sendSuccess($calendar->presentById($appointment->id), $response['message']);
-        } catch (\Throwable $th) {
-            DB::rollBack();
-
-            return $this->sendError($th->getMessage(), [], 422);
-        }
+        return $this->saved(
+            fn (CalendarService $calendar): array => (new AddServicesAction())->execute($appointment->id, $calendar->addedServices($appointment, $request->validated('items')), Auth::id()),
+        );
     }
 
     public function updateStatus(UpdateStatusRequest $request, int $id): JsonResponse
     {
         $appointment = Appointment::query()->visibleTo(Auth::user())->findOrFail($id);
 
-        try {
-            DB::beginTransaction();
-            $response = (new UpdateStatusAction())->execute($appointment->id, $request->validated('status'), Auth::id());
-            if (! $response['success']) {
-                throw new Exception($response['message'], 1);
-            }
-            DB::commit();
-
-            return $this->sendSuccess($this->calendarFor()->presentById($appointment->id), $response['message']);
-        } catch (\Throwable $th) {
-            DB::rollBack();
-
-            return $this->sendError($th->getMessage(), [], 422);
-        }
+        return $this->saved(
+            fn (): array => (new UpdateStatusAction())->execute($appointment->id, $request->validated('status'), Auth::id()),
+        );
     }
 
     /**
@@ -172,15 +156,33 @@ class AppointmentController extends Controller
             return $this->sendSuccess(['redirect' => route('sale::edit', $appointment->sale_id)], 'Already checked out.');
         }
 
+        return $this->saved(
+            fn (): array => (new CheckoutAction())->execute($appointment->id, Auth::id()),
+            'Checked out into a draft sale.',
+            fn (array $response): array => ['redirect' => route('sale::edit', $response['data']['id'])],
+        );
+    }
+
+    /**
+     * Runs an appointment action in a transaction and answers with the saved
+     * appointment (or what $present makes of the response), or with its error.
+     *
+     * @param  Closure(CalendarService): array<string, mixed>  $action
+     * @param  (Closure(array<string, mixed>): array<string, mixed>)|null  $present
+     */
+    private function saved(Closure $action, ?string $message = null, ?Closure $present = null): JsonResponse
+    {
+        $calendar = $this->calendarFor();
+
         try {
             DB::beginTransaction();
-            $response = (new CheckoutAction())->execute($appointment->id, Auth::id());
+            $response = $action($calendar);
             if (! $response['success']) {
                 throw new Exception($response['message'], 1);
             }
             DB::commit();
 
-            return $this->sendSuccess(['redirect' => route('sale::edit', $response['data']['id'])], 'Checked out into a draft sale.');
+            return $this->sendSuccess($present ? $present($response) : $calendar->presentById($response['data']->id), $message ?? $response['message']);
         } catch (\Throwable $th) {
             DB::rollBack();
 

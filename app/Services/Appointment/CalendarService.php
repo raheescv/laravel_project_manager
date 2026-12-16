@@ -116,6 +116,7 @@ class CalendarService
             'end' => $appointment->end_time->format('Y-m-d H:i'),
             'notes' => $appointment->notes,
             'customer' => [
+                'id' => $scoped ? null : $appointment->account_id,
                 'name' => $appointment->account?->name,
                 'mobile' => $scoped ? null : $appointment->account?->mobile,
             ],
@@ -232,14 +233,72 @@ class CalendarService
         $this->guardClash(array_values(array_unique(array_column($items, 'employee_id'))), $start, $end);
 
         return [
+            ...$this->bookingAttributes($data, $start, $end, $items),
             'branch_id' => $this->branchId,
+            'color' => '#3788d8',
+        ];
+    }
+
+    /**
+     * What a new and an edited booking save alike.
+     *
+     * @param  array<string, mixed>  $data
+     * @param  list<array{id?: int, service_id: int, employee_id: int}>  $items
+     * @return array<string, mixed>
+     */
+    private function bookingAttributes(array $data, CarbonInterface $start, CarbonInterface $end, array $items): array
+    {
+        return [
             'account_id' => (int) $data['account_id'],
             'start_time' => $start->format('Y-m-d H:i:s'),
             'end_time' => $end->format('Y-m-d H:i:s'),
-            'color' => '#3788d8',
             'status' => $data['status'],
             'notes' => $data['notes'] ?? null,
             'items' => $items,
+        ];
+    }
+
+    /**
+     * What Appointment\UpdateAction needs to rewrite a booked appointment.
+     * A service sent without its line id takes over the line of the same
+     * service that was left out, so removing and re-adding one only changes it.
+     *
+     * @param  array{account_id: int|string, date: string, start_time: string, minutes: int|string, status: string, notes?: ?string, items: list<array{id?: int|string|null, service_id: int|string, employee_id: int|string}>}  $data
+     * @return array<string, mixed>
+     *
+     * @throws RuntimeException when one of the staff is busy in that window
+     */
+    public function editedPayload(Appointment $appointment, array $data): array
+    {
+        $lines = $appointment->items->keyBy('id');
+        $sentIds = array_map(fn (array $item): int => (int) ($item['id'] ?? 0), $data['items']);
+        $left = $lines->except($sentIds);
+
+        $items = [];
+        foreach ($data['items'] as $item) {
+            $line = $lines->get((int) ($item['id'] ?? 0));
+            if (! $line) {
+                $same = $left->where('service_id', (int) $item['service_id']);
+                $line = $same->firstWhere('employee_id', (int) $item['employee_id']) ?? $same->first();
+                $left = $line ? $left->except([$line->id]) : $left;
+            }
+            $items[] = [
+                ...($line ? ['id' => $line->id] : []),
+                'service_id' => (int) $item['service_id'],
+                'employee_id' => (int) $item['employee_id'],
+            ];
+        }
+
+        $start = Carbon::parse($data['date'].' '.$data['start_time']);
+        $end = $start->copy()->addMinutes((int) $data['minutes']);
+        if (! in_array($data['status'], self::RELEASED_STATUSES, true)) {
+            $this->guardClash(array_values(array_unique(array_column($items, 'employee_id'))), $start, $end, $appointment->id);
+        }
+
+        return [
+            ...$this->bookingAttributes($data, $start, $end, $items),
+            'branch_id' => $appointment->branch_id,
+            'removed_item_ids' => $left->modelKeys(),
         ];
     }
 

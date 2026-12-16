@@ -89,6 +89,7 @@ Route::middleware('auth')->group(function (): void {
         Route::get('calendar/data', 'calendarData')->name('calendar.data')->can('appointment.view');
         Route::get('calendar/services', 'services')->name('calendar.services')->can('appointment.view');
         Route::post('calendar', 'book')->name('calendar.book')->can('appointment.create');
+        Route::put('calendar/{id}', 'update')->whereNumber('id')->name('calendar.update')->can('appointment.edit');
         Route::post('calendar/{id}/services', 'addServices')->whereNumber('id')->name('calendar.add-services')->can('appointment.edit');
         Route::patch('calendar/{id}/status', 'updateStatus')->whereNumber('id')->name('calendar.status')->can('appointment.edit');
         Route::post('calendar/{id}/checkout', 'checkout')->whereNumber('id')->name('calendar.checkout')->can('appointment.checkout');

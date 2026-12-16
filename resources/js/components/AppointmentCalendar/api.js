@@ -46,6 +46,7 @@ export const calendarApi = {
     customers: (query, signal) =>
         http.get(pageConfig.urls.customers, { params: { query, model: 'customer' }, signal }).then((r) => r.data.items ?? []),
     book: (payload) => http.post(pageConfig.urls.book, payload).then((r) => r.data),
+    update: (id, payload) => http.put(withId(pageConfig.urls.update, id), payload).then((r) => r.data),
     addServices: (id, items) => http.post(withId(pageConfig.urls.addServices, id), { items }).then((r) => r.data),
     status: (id, status) => http.patch(withId(pageConfig.urls.status, id), { status }).then((r) => r.data),
     checkout: (id) => http.post(withId(pageConfig.urls.checkout, id)).then((r) => r.data),

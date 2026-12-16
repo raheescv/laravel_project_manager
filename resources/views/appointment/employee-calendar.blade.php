@@ -1,5 +1,5 @@
 {{-- Salon appointment calendar: a Vue app (resources/js/appointment-calendar.js) fed by the config below.
-     The Livewire booking modal stays on the page for full edits (the calendar's "Edit" button opens it). --}}
+     New bookings, edits and added services all use its booking sheet; "New client" opens the customer modal. --}}
 <x-app-layout>
     <div class="content__boxed">
         <div class="content__wrap pt-3 pb-3">
@@ -7,21 +7,11 @@
         </div>
     </div>
 
-    @can('appointment.edit')
-        <x-appointment.booking-modal />
+    @canany(['appointment.create', 'appointment.edit'])
         <x-account.customer-modal />
-    @else
-        @can('appointment.create')
-            <x-account.customer-modal />
-        @endcan
-    @endcan
+    @endcanany
 
     @push('scripts')
-        @can('appointment.edit')
-            <x-select.employeeSelect />
-            <x-select.customerSelect />
-            <x-select.productSelect />
-        @endcan
         @vite('resources/js/appointment-calendar.js')
     @endpush
 </x-app-layout>

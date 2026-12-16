@@ -39,6 +39,13 @@ class UpdateAction
                     throw new Exception($response['message'], 1);
                 }
             }
+            // Last, as removing an appointment's only service removes it as well.
+            foreach ($data['removed_item_ids'] ?? [] as $itemId) {
+                $response = (new Item\DeleteAction())->execute($itemId);
+                if (! $response['success']) {
+                    throw new Exception($response['message'], 1);
+                }
+            }
 
             $return['success'] = true;
             $return['message'] = 'Successfully Update Appointment.';

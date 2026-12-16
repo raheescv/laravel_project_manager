@@ -45,7 +45,8 @@ it('renders the calendar page with its Vue config', function (): void {
         ->get($this->world->url('/appointment/employee-calendar'))
         ->assertSuccessful()
         ->assertSee('appointment-calendar-app', false)
-        ->assertSee('calendar\/__ID__\/status', false);
+        ->assertSee('calendar\/__ID__\/status', false)
+        ->assertDontSee('AppointmentBookingModal', false);
 });
 
 it('gives an admin every staff column with phone numbers and prices', function (): void {
@@ -298,4 +299,98 @@ it('checks an appointment out into a draft sale carrying each service\'s unit', 
         ->and($sale->items)->toHaveCount(1)
         ->and($sale->items->first()->unit_id)->toBe($this->cut->unit_id)
         ->and((float) $sale->items->first()->unit_price)->toBe(80.0);
+});
+
+function editBooking(User $user, Appointment $appointment, array $data)
+{
+    return calendarAs($user)->putJson(test()->world->url("/appointment/calendar/{$appointment->id}"), [
+        'account_id' => test()->customer,
+        'date' => test()->date,
+        'start_time' => '10:00',
+        'minutes' => 45,
+        'status' => 'pending',
+        'notes' => null,
+        ...$data,
+    ]);
+}
+
+it('edits a booking in one go: day, time, length, status, notes and services', function (): void {
+    $this->admin->givePermissionTo(Permission::findOrCreate('appointment.delete', 'web'));
+    $appointment = SalonCalendar::appointment($this->world, "{$this->date} 10:00", "{$this->date} 11:45", [[$this->cut, $this->stylist], [$this->colour, $this->stylist]]);
+    $cutLine = $appointment->items()->where('service_id', $this->cut->id)->sole();
+    $blowDry = SalonCalendar::service($this->world, 'Blow dry', 30, 40);
+    $newDate = Carbon::parse($this->date)->addDay()->toDateString();
+
+    editBooking($this->admin, $appointment, [
+        'date' => $newDate,
+        'start_time' => '14:15',
+        'minutes' => 90,
+        'status' => 'confirmed',
+        'notes' => 'Allergic to ammonia',
+        'items' => [
+            ['id' => $cutLine->id, 'service_id' => $this->cut->id, 'employee_id' => $this->colourist->id],
+            ['service_id' => $blowDry->id, 'employee_id' => $this->stylist->id],
+        ],
+    ])
+        ->assertSuccessful()
+        ->assertJsonPath('data.start', "{$newDate} 14:15")
+        ->assertJsonPath('data.end', "{$newDate} 15:45")
+        ->assertJsonPath('data.status', 'confirmed')
+        ->assertJsonPath('data.notes', 'Allergic to ammonia')
+        ->assertJsonPath('data.customer.id', $this->customer);
+
+    expect($cutLine->fresh()->employee_id)->toBe($this->colourist->id)
+        ->and($appointment->items()->pluck('service_id')->sort()->values()->all())->toBe([$this->cut->id, $blowDry->id]);
+});
+
+it('replaces an appointment\'s only service without losing the appointment', function (): void {
+    $this->admin->givePermissionTo(Permission::findOrCreate('appointment.delete', 'web'));
+    $appointment = SalonCalendar::appointment($this->world, "{$this->date} 10:00", "{$this->date} 10:45", [[$this->cut, $this->stylist]]);
+
+    editBooking($this->admin, $appointment, ['minutes' => 60, 'items' => [['service_id' => $this->colour->id, 'employee_id' => $this->stylist->id]]])
+        ->assertSuccessful();
+
+    expect($appointment->fresh())->not->toBeNull()
+        ->and($appointment->items()->pluck('service_id')->all())->toBe([$this->colour->id]);
+});
+
+it('keeps the line of a service that was removed and added again', function (): void {
+    $appointment = SalonCalendar::appointment($this->world, "{$this->date} 10:00", "{$this->date} 10:45", [[$this->cut, $this->stylist]]);
+    $line = $appointment->items()->sole();
+
+    editBooking($this->admin, $appointment, ['items' => [['service_id' => $this->cut->id, 'employee_id' => $this->colourist->id]]])
+        ->assertSuccessful();
+
+    expect($appointment->items()->sole()->id)->toBe($line->id)
+        ->and($line->fresh()->employee_id)->toBe($this->colourist->id);
+});
+
+it('needs the delete permission to take a service off a booking, and changes nothing without it', function (): void {
+    $appointment = SalonCalendar::appointment($this->world, "{$this->date} 10:00", "{$this->date} 11:45", [[$this->cut, $this->stylist], [$this->colour, $this->stylist]]);
+
+    editBooking($this->admin, $appointment, ['start_time' => '12:00', 'items' => [['service_id' => $this->cut->id, 'employee_id' => $this->stylist->id]]])
+        ->assertUnprocessable();
+
+    expect($appointment->items()->count())->toBe(2)
+        ->and($appointment->fresh()->start_time->format('H:i'))->toBe('10:00');
+});
+
+it('checks an edited booking against the others but not itself', function (): void {
+    $appointment = SalonCalendar::appointment($this->world, "{$this->date} 10:00", "{$this->date} 10:45", [[$this->cut, $this->stylist]]);
+    SalonCalendar::appointment($this->world, "{$this->date} 12:00", "{$this->date} 13:00", [[$this->colour, $this->stylist]]);
+    $items = [['service_id' => $this->cut->id, 'employee_id' => $this->stylist->id]];
+
+    editBooking($this->admin, $appointment, ['start_time' => '10:15', 'items' => $items])->assertSuccessful();
+    editBooking($this->admin, $appointment, ['start_time' => '11:30', 'items' => $items])
+        ->assertUnprocessable()
+        ->assertJsonPath('message', fn (string $message): bool => str_contains($message, 'Amira Stylist is busy'));
+});
+
+it('refuses to edit a finished appointment, or as a staff-scoped employee', function (): void {
+    $items = [['service_id' => $this->cut->id, 'employee_id' => $this->stylist->id]];
+    $finished = SalonCalendar::appointment($this->world, "{$this->date} 10:00", "{$this->date} 10:45", [[$this->cut, $this->stylist]], 'completed');
+    $own = SalonCalendar::appointment($this->world, "{$this->date} 12:00", "{$this->date} 12:45", [[$this->cut, $this->stylist]]);
+
+    editBooking($this->admin, $finished, ['items' => $items])->assertUnprocessable();
+    editBooking($this->stylist, $own, ['items' => $items])->assertForbidden();
 });
