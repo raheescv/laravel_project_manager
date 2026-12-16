@@ -16,13 +16,19 @@ import 'package:invo/features/sale/widgets/v3/variant_picker_sheet.dart';
 
 import '../../domain/models/appointment_models.dart';
 import '../../logic/appointment_cubit/appointment_cubit.dart';
+import '../../logic/booking_plan.dart';
 import '../../widgets/v3/appointment_widgets.dart';
 import '../../widgets/v3/staff_picker_sheet.dart';
 
-/// New booking, or more services on [appointment] ("Add services").
+/// What the form writes: a new booking, more services on a booked one, or a
+/// booked one over again.
+enum BookingMode { create, add, edit }
+
+/// New booking, or an [appointment] changed ([mode]): more services on it, or
+/// all of it — client, day, and each service with who does it and when.
 ///
 /// A page on a phone. On a tablet a full-screen till, laid out like New Sale:
-/// the service catalog fills the left, the day and start time get a column of
+/// the service catalog fills the left, the day gets a column of
 /// their own when the window is wide enough, and the booking itself — client,
 /// services with who does each, total and Save — is the ticket rail on the
 /// right. Returns the saved appointment.
@@ -34,8 +40,9 @@ class BookingScreen extends StatefulWidget {
     this.staffId,
     this.start,
     this.appointment,
+    this.mode = BookingMode.create,
     this.pos = false,
-  });
+  }) : assert(mode == BookingMode.create || appointment != null);
 
   /// The calendar as loaded: staff, viewer, and the day's bookings (for busy times).
   final CalendarDay day;
@@ -45,8 +52,9 @@ class BookingScreen extends StatefulWidget {
   final int? staffId;
   final DateTime? start;
 
-  /// Set for "Add services".
+  /// The booked one, unless it is a new booking.
   final SalonAppointment? appointment;
+  final BookingMode mode;
 
   /// The tablet's till layout.
   final bool pos;
@@ -58,11 +66,12 @@ class BookingScreen extends StatefulWidget {
     int? staffId,
     DateTime? start,
     SalonAppointment? appointment,
+    BookingMode mode = BookingMode.create,
   }) {
     final pos = context.isTablet;
     return Navigator.of(context).push<SalonAppointment>(MaterialPageRoute(
       fullscreenDialog: pos,
-      builder: (_) => BookingScreen(day: day, date: date, staffId: staffId, start: start, appointment: appointment, pos: pos),
+      builder: (_) => BookingScreen(day: day, date: date, staffId: staffId, start: start, appointment: appointment, mode: mode, pos: pos),
     ));
   }
 
@@ -77,11 +86,22 @@ class _BookingScreenState extends State<BookingScreen> {
   String? _servicesError;
   String _serviceSearch = '';
   String? _category;
-  final List<BookingLine> _lines = [];
+
+  /// The services and when each takes place; the rules live there.
+  late final _plan = BookingPlan(
+    calendar: widget.day,
+    date: _startDate,
+    adding: _adding ? widget.appointment : null,
+    editing: _editing ? widget.appointment : null,
+  );
+  List<BookingLine> get _lines => _plan.lines;
 
   /// Lines whose staff list is open again after "Change". A line with nobody
   /// chosen always shows the list; once someone is, it folds to just them.
   final Set<BookingLine> _pickingStaff = {};
+
+  /// Lines whose start times are open after "Change".
+  final Set<BookingLine> _pickingTime = {};
 
   Customer? _client;
   bool _walkIn = false;
@@ -94,20 +114,43 @@ class _BookingScreenState extends State<BookingScreen> {
   Timer? _debounce;
   int _clientReq = 0;
 
-  late DateTime _date = DateUtils.dateOnly(widget.date.isBefore(widget.day.today) ? widget.day.today : widget.date);
-  String? _time;
   String _status = AppointmentStatus.pending;
   bool _saving = false;
 
-  bool get _adding => widget.appointment != null;
+  /// The bookings of the chosen day are on their way.
+  bool _loadingDay = false;
+  int _dayReq = 0;
+
+  bool get _adding => widget.mode == BookingMode.add;
+  bool get _editing => widget.mode == BookingMode.edit;
+  DateTime get _date => _plan.date;
+
+  /// A booked appointment opens on its own day, a new one never in the past.
+  DateTime get _startDate {
+    final booked = widget.appointment;
+    if (booked != null) return DateUtils.dateOnly(booked.start);
+    return DateUtils.dateOnly(widget.date.isBefore(widget.day.today) ? widget.day.today : widget.date);
+  }
   bool get _scoped => widget.day.staffScoped;
 
   @override
   void initState() {
     super.initState();
     final start = widget.start;
-    if (start != null && !start.isBefore(widget.day.now)) _time = hm(start);
+    if (start != null && !start.isBefore(widget.day.now)) _plan.tapped = minuteOf(start);
+    final booked = widget.appointment;
+    if (_editing && booked != null) {
+      _plan.openBooked(booked);
+      _status = booked.status;
+      _plan.released = booked.released;
+      _notes.text = booked.notes;
+      if (booked.customerId != null) {
+        _client = Customer(id: booked.customerId!, name: booked.customerName, mobile: booked.customerMobile ?? '');
+      }
+    }
+    _plan.appointments = widget.day.onlyOn(_date).appointments;
     _loadServices();
+    _loadDay();
   }
 
   @override
@@ -129,6 +172,40 @@ class _BookingScreenState extends State<BookingScreen> {
       _services = list;
       if (list == null) _servicesError = _cubit.state.errorMessage ?? 'Could not load the services.';
     });
+  }
+
+  /// Reads the chosen day's bookings, so busy times are the real ones. An edited
+  /// booking opens as it was saved: nothing moves until something is changed.
+  Future<void> _loadDay({bool settle = false}) async {
+    final req = ++_dayReq;
+    final date = _date;
+    setState(() => _loadingDay = true);
+    final day = await _cubit.calendar(from: date, to: date);
+    if (!mounted || req != _dayReq) return;
+    setState(() {
+      _loadingDay = false;
+      _plan.appointments = day?.appointments ?? _plan.appointments;
+      if (settle || !_editing) _plan.settle();
+    });
+  }
+
+  void _setDay(DateTime d) {
+    if (DateUtils.isSameDay(d, _date)) return;
+    _plan
+      ..moveTo(d)
+      ..appointments = widget.day.onlyOn(d).appointments;
+    _loadDay(settle: true);
+  }
+
+  Future<void> _otherDay() async {
+    final today = widget.day.today;
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: _date.isBefore(today) ? today : _date,
+      firstDate: today,
+      lastDate: DateTime(today.year + 2, today.month, today.day),
+    );
+    if (picked != null && mounted) _setDay(picked);
   }
 
   void _onClientSearch(String v) {
@@ -153,8 +230,12 @@ class _BookingScreenState extends State<BookingScreen> {
     });
   }
 
-  /// The branch staff who may do [s] (web Employee → Service Staff).
-  List<CalendarStaff> _staffFor(SalonService s) => [for (final m in widget.day.staff) if (s.doneBy(m.id)) m];
+  /// The branch staff who may do [s] (web Employee → Service Staff). A booked
+  /// line carries no list of its own, so the loaded service is asked.
+  List<CalendarStaff> _staffFor(SalonService s) {
+    final listed = _services?.where((x) => x.id == s.id).firstOrNull ?? s;
+    return [for (final m in widget.day.staff) if (listed.doneBy(m.id)) m];
+  }
 
   /// Who does [s] without asking: the viewer, the tapped column's stylist, or
   /// the only one who may. Null when there is a choice to make.
@@ -170,7 +251,7 @@ class _BookingScreenState extends State<BookingScreen> {
   Future<void> _toggle(SalonService s) async {
     final i = _lines.indexWhere((l) => l.service.id == s.id);
     if (i >= 0) {
-      setState(() => _pickingStaff.remove(_lines.removeAt(i)));
+      _remove(_lines[i]);
       return;
     }
     var employeeId = _defaultEmployee(s);
@@ -179,103 +260,46 @@ class _BookingScreenState extends State<BookingScreen> {
       employeeId = await pickServiceStaff(context, service: s, staff: staff, note: (m) => _staffNote(m.id, s));
       if (employeeId == null || !mounted || _lines.any((l) => l.service.id == s.id)) return;
     }
-    setState(() => _lines.add(BookingLine(service: s, employeeId: employeeId)));
+    setState(() {
+      _lines.add(BookingLine(service: s, employeeId: employeeId));
+      _plan.settle();
+    });
   }
 
-  /// "Busy 10:00 – 10:45" when [staffId] is taken at the time [s] would get,
-  /// after the services already chosen. Only the loaded day and a picked time can tell.
+  void _remove(BookingLine l) {
+    if (l.id != null && !widget.day.canDelete) {
+      AstraSnack.error(context, 'You do not have permission to remove a booked service.');
+      return;
+    }
+    setState(() {
+      _pickingStaff.remove(l);
+      _pickingTime.remove(l);
+      _plan.remove(l);
+    });
+  }
+
+  /// "Busy 10:00 – 10:45" when [staffId] is taken at the time [s] would get.
   String? _staffNote(int staffId, SalonService s) {
-    final begins = _begins;
-    if (begins == null) return null;
-    final from = begins + _minutes;
-    final clash = _busyOf(staffId).where((b) => b.from < from + s.minutes && b.to > from).firstOrNull;
-    return clash == null ? null : 'Busy ${_clock(clash.from)} – ${_clock(clash.to)}';
+    final from = _plan.nextStart(BookingLine(service: s), _lines);
+    final clash = from == null ? null : overlapping(_plan.busyFor(staffId), from, from + s.minutes);
+    return clash == null ? null : 'Busy ${clockRange(clash.from, clash.to)}';
   }
 
-  /// Minute of the day the first chosen service starts: the picked time, or
-  /// where the appointment they are added to ends.
-  int? get _begins {
-    final booked = widget.appointment;
-    if (booked != null) return booked.end.difference(DateUtils.dateOnly(booked.start)).inMinutes;
-    return _time == null ? null : _minuteOf(_time!);
-  }
-
-  /// "10:45 – 11:45 · " of a chosen service: each has its own time, right after
-  /// the one before it. '' until a start is picked.
-  String _lineTime(BookingLine l) {
-    final begins = _begins;
-    if (begins == null) return '';
-    final from = begins + _offsetOf(l);
-    return '${_clock(from)} – ${_clock(from + l.service.minutes)} · ';
-  }
-
-  /// Minutes between the booking's start and [l]'s.
-  int _offsetOf(BookingLine l) => _lines.takeWhile((x) => x != l).fold(0, (s, x) => s + x.service.minutes);
-
-  String _clock(int minutes) => '${(minutes ~/ 60 % 24).toString().padLeft(2, '0')}:${(minutes % 60).toString().padLeft(2, '0')}';
-
-  int get _minutes => _lines.fold(0, (s, l) => s + l.service.minutes);
+  int get _minutes => _lines.fold(0, (s, l) => s + l.minutes);
 
   double? get _price {
     if (_scoped || _lines.any((l) => l.service.price == null)) return null;
-    final existing = widget.appointment?.total ?? 0;
+    final existing = _adding ? widget.appointment?.total ?? 0 : 0;
     return existing + _lines.fold<double>(0, (s, l) => s + (l.service.price ?? 0));
-  }
-
-  int _minuteOf(String time) {
-    final parts = time.split(':');
-    return int.parse(parts[0]) * 60 + int.parse(parts[1]);
-  }
-
-  /// When [staffId] already works that day, in minutes of it: during their own
-  /// services only. Other days are not loaded; the server still refuses a clash there.
-  List<({int from, int to})> _busyOf(int staffId) {
-    final date = widget.appointment?.start ?? _date;
-    if (!DateUtils.isSameDay(date, widget.date)) return const [];
-    final midnight = DateUtils.dateOnly(date);
-    return [
-      for (final a in widget.day.appointments)
-        if (!a.released)
-          for (final t in a.stretchesOf(staffId))
-            (from: t.start.difference(midnight).inMinutes, to: t.end.difference(midnight).inMinutes),
-    ];
-  }
-
-  /// What keeps the booking from starting, whoever it is that is busy. Each
-  /// stylist has to be free for their own service alone, so their stretches are
-  /// moved by where that service sits in the booking.
-  List<({int from, int to})> get _busyStretches => [
-        for (final l in _lines)
-          if (l.employeeId != null)
-            for (final b in _busyOf(l.employeeId!))
-              (from: b.from - _offsetOf(l) - l.service.minutes + _minutes, to: b.to - _offsetOf(l)),
-      ];
-
-  /// Start times from 9:00 to 21:30, as far apart as the booking is long, from
-  /// the next half hour on today. A time already picked stays on offer when
-  /// more services change the steps, unless it has passed.
-  List<String> get _slots {
-    final now = DateUtils.isSameDay(_date, widget.day.today) ? widget.day.now.hour * 60 + widget.day.now.minute : 0;
-    final next = (now / 30).ceil() * 30;
-    final times = {
-      ...bookingStartTimes(first: next > 9 * 60 ? next : 9 * 60, last: 21 * 60 + 30, length: _minutes, busy: _busyStretches),
-      if (_time != null && _minuteOf(_time!) >= now) _minuteOf(_time!),
-    }.toList()
-      ..sort();
-    return [for (final m in times) _clock(m)];
-  }
-
-  /// Whether a chosen staff member is taken during their service when it all starts at [time].
-  bool _busy(String time) {
-    final from = _minuteOf(time);
-    return _busyStretches.any((b) => b.from < from + _minutes && b.to > from);
   }
 
   String? get _problem {
     if (!_adding && _client == null && !(_walkIn && _walkInName.text.trim().isNotEmpty)) return 'Choose the client.';
     if (_lines.isEmpty) return 'Add at least one service.';
-    if (!_scoped && _lines.any((l) => l.employeeId == null)) return 'Choose who does each service.';
-    if (!_adding && _time == null) return 'Pick a start time.';
+    for (final l in _lines) {
+      final problem = _plan.problemOf(l);
+      if (problem != null) return problem;
+    }
     return null;
   }
 
@@ -288,25 +312,32 @@ class _BookingScreenState extends State<BookingScreen> {
     final snack = AstraSnack.capture(context);
     final nav = Navigator.of(context);
     setState(() => _saving = true);
-    final saved = _adding
-        ? await _cubit.addServices(widget.appointment!.id, _lines)
-        : await _cubit.book(
-            accountId: _walkIn ? null : _client?.id,
-            customerName: _walkIn ? _walkInName.text.trim() : null,
-            customerMobile: _walkIn ? _walkInPhone.text.trim() : null,
-            date: _date,
-            startTime: _time!,
-            status: _status,
-            notes: _notes.text.trim(),
-            items: _lines,
-          );
+    final draft = BookingDraft(
+      accountId: _walkIn ? null : _client?.id,
+      customerName: _walkIn ? _walkInName.text.trim() : null,
+      customerMobile: _walkIn ? _walkInPhone.text.trim() : null,
+      date: _date,
+      status: _status,
+      notes: _notes.text.trim(),
+      items: _lines,
+    );
+    final saved = await switch (widget.mode) {
+      BookingMode.create => _cubit.book(draft),
+      BookingMode.edit => _cubit.update(widget.appointment!.id, draft),
+      BookingMode.add => _cubit.addServices(widget.appointment!.id, _date, _lines),
+    };
     if (!mounted) return;
     setState(() => _saving = false);
     if (saved == null) {
       snack.error(_cubit.state.errorMessage ?? 'Could not save the booking.');
+      unawaited(_loadDay());
       return;
     }
-    snack.success(_adding ? 'Services added.' : 'Appointment booked.');
+    snack.success(switch (widget.mode) {
+      BookingMode.create => 'Appointment booked.',
+      BookingMode.edit => 'Appointment updated.',
+      BookingMode.add => 'Services added.',
+    });
     nav.pop(saved);
   }
 
@@ -315,11 +346,24 @@ class _BookingScreenState extends State<BookingScreen> {
   @override
   Widget build(BuildContext context) => widget.pos ? _pos() : _page();
 
-  String get _title => _adding ? 'Add services' : 'New booking';
+  String get _title => switch (widget.mode) {
+        BookingMode.create => 'New booking',
+        BookingMode.edit => 'Edit appointment',
+        BookingMode.add => 'Add services',
+      };
 
-  String get _subtitle => _adding
-      ? '${widget.appointment!.customerName} · ${hm(widget.appointment!.start)} – ${hm(widget.appointment!.end)}'
-      : DateFormat('EEE, d MMM').format(_date);
+  String get _subtitle {
+    final booked = widget.appointment;
+    return booked == null
+        ? DateFormat('EEE, d MMM').format(_date)
+        : '${booked.customerName} · ${timeRangeText(booked.start, booked.end)}';
+  }
+
+  /// "10:00 – 11:45" of the whole booking; '' until a service has a time.
+  String get _windowText {
+    final w = _plan.window;
+    return w == null ? '' : clockRange(w.from, w.to);
+  }
 
   Widget _page() {
     final p = context.astra;
@@ -337,8 +381,9 @@ class _BookingScreenState extends State<BookingScreen> {
             children: [
               if (_adding) _alreadyBooked() else _clientSection(),
               _servicesSection(),
-              if (!_scoped && _lines.isNotEmpty) _ticketLines(label: 'Who does it'),
-              if (!_adding) ...[_daySection(), _statusSection(), _notesSection()],
+              if (!_adding) _daySection(),
+              if (_lines.isNotEmpty) _ticketLines(label: _scoped ? 'Time for each service' : 'Staff & time for each service'),
+              if (!_adding) ...[_statusSection(), _notesSection()],
             ],
           ),
         ),
@@ -430,8 +475,9 @@ class _BookingScreenState extends State<BookingScreen> {
 
   String get _ticketSubtitle {
     if (_adding) return _subtitle;
-    final when = _time == null ? 'Pick a time' : '$_time${_lines.isEmpty ? '' : ' – ${_endsAt()}'}';
-    return '${DateFormat('EEE d MMM').format(_date)} · $when';
+    final tapped = _plan.tapped;
+    final when = _windowText.isNotEmpty ? _windowText : tapped == null ? '' : clockOf(tapped);
+    return [DateFormat('EEE d MMM').format(_date), if (when.isNotEmpty) when].join(' · ');
   }
 
   /// The booking as it stands: who it is for, the services with who does each,
@@ -638,7 +684,8 @@ class _BookingScreenState extends State<BookingScreen> {
     ]);
   }
 
-  Set<int> get _bookedServiceIds => {for (final i in widget.appointment?.items ?? const <AppointmentLine>[]) i.serviceId};
+  Set<int> get _bookedServiceIds =>
+      {if (_adding) for (final i in widget.appointment!.items) i.serviceId};
 
   List<String> get _categories =>
       <String>{for (final s in _services ?? const <SalonService>[]) if (s.category.isNotEmpty) s.category}.toList()..sort();
@@ -935,8 +982,8 @@ class _BookingScreenState extends State<BookingScreen> {
 
   // ── Who does it ─────────────────────────────────────────────────────────
 
-  /// The picked services, each with a remove and — unless the viewer only books
-  /// for themselves — a row of staff to say who does it.
+  /// The picked services, each with a remove, its own time and — unless the
+  /// viewer only books for themselves — a row of staff to say who does it.
   Widget _ticketLines({required String label, String? trailing, String empty = 'Pick a service first.'}) {
     final p = context.astra;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -958,19 +1005,23 @@ class _BookingScreenState extends State<BookingScreen> {
         Container(
           margin: const EdgeInsets.only(bottom: 8),
           padding: const EdgeInsets.fromLTRB(11, 10, 11, 10),
-          decoration: BoxDecoration(color: p.cardSolid, borderRadius: BorderRadius.circular(15), border: Border.all(color: p.hairline)),
+          decoration: BoxDecoration(
+            color: p.cardSolid,
+            borderRadius: BorderRadius.circular(15),
+            border: Border.all(color: _plan.clashOf(l) == null ? p.hairline : p.warnText),
+          ),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Row(children: [
               Expanded(
                 child: Text.rich(TextSpan(children: [
                   TextSpan(text: l.service.displayName, style: ui(size: 12.5, weight: FontWeight.w800, color: p.ink)),
                   TextSpan(
-                      text: '  ${_lineTime(l)}${l.service.minutes} min${l.service.price == null ? '' : ' · ${Money.plain(l.service.price)}'}',
+                      text: '  ${l.minutes} min${l.service.price == null ? '' : ' · ${Money.plain(l.service.price)}'}',
                       style: ui(size: 10.5, weight: FontWeight.w600, color: p.textMuted)),
                 ])),
               ),
               GestureDetector(
-                onTap: () => _toggle(l.service),
+                onTap: () => _remove(l),
                 child: Icon(Icons.close_rounded, size: 17, color: p.textMuted),
               ),
             ]),
@@ -991,6 +1042,7 @@ class _BookingScreenState extends State<BookingScreen> {
                     onTap: () => setState(() {
                       l.employeeId = s.id;
                       _pickingStaff.remove(l);
+                      _plan.settle();
                     }),
                     child: AnimatedContainer(
                       duration: const Duration(milliseconds: 140),
@@ -1011,17 +1063,157 @@ class _BookingScreenState extends State<BookingScreen> {
                   ),
             ]),
             ],
+            const SizedBox(height: 6),
+            _lineTime(l),
+            if (_plan.clashOf(l) != null) ...[
+              const SizedBox(height: 7),
+              Text(_plan.problemOf(l) ?? '', style: ui(size: 11, weight: FontWeight.w700, color: p.warnText)),
+            ],
           ]),
         ),
     ]);
   }
 
+  /// When a service takes place: its own time, whatever the others do. Change
+  /// offers its start times, or any start and end.
+  Widget _lineTime(BookingLine l) {
+    final p = context.astra;
+    final open = _pickingTime.contains(l);
+    final from = l.from;
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      GestureDetector(
+        key: ValueKey('time-${l.service.id}'),
+        behavior: HitTestBehavior.opaque,
+        onTap: () => setState(() => open ? _pickingTime.remove(l) : _pickingTime.add(l)),
+        child: Container(
+          padding: const EdgeInsets.fromLTRB(5, 5, 6, 5),
+          decoration: BoxDecoration(color: p.canvas, borderRadius: BorderRadius.circular(22), border: Border.all(color: p.hairline)),
+          child: Row(children: [
+            Container(
+              width: 28,
+              height: 28,
+              decoration: BoxDecoration(color: p.tint, shape: BoxShape.circle),
+              child: Icon(Icons.schedule_rounded, size: 16, color: p.primary),
+            ),
+            const SizedBox(width: 9),
+            Expanded(
+              child: Text(from == null ? 'No time yet' : clockRange(from, l.to!), maxLines: 1, overflow: TextOverflow.ellipsis,
+                  style: ui(size: 12.5, weight: FontWeight.w800, color: p.ink)),
+            ),
+            _changeMark(done: open),
+          ]),
+        ),
+      ),
+      if (open) ...[
+        const SizedBox(height: 8),
+        Wrap(spacing: 6, runSpacing: 6, children: [for (final s in _plan.slotsFor(l)) _slot(l, s.from, busy: s.busy)]),
+        const SizedBox(height: 8),
+        Row(children: [
+          Expanded(child: _timeField('Starts', from, (t) => _plan.setStart(l, t))),
+          const SizedBox(width: 8),
+          Expanded(child: _timeField('Ends', l.to, (t) => _plan.setEnd(l, t))),
+        ]),
+      ],
+    ]);
+  }
+
+  /// Any minute of the day, by the clock dial.
+  Widget _timeField(String label, int? minutes, ValueChanged<int> onPicked) {
+    final p = context.astra;
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: () async {
+        final at = minutes ?? 10 * 60;
+        final picked = await showTimePicker(
+          context: context,
+          helpText: label.toUpperCase(),
+          initialTime: TimeOfDay(hour: at ~/ 60 % 24, minute: at % 60),
+          builder: (ctx, child) => MediaQuery(
+            data: MediaQuery.of(ctx).copyWith(alwaysUse24HourFormat: !AppointmentClock.twelveHour),
+            child: Theme(data: Theme.of(ctx).copyWith(timePickerTheme: _dialTheme(p)), child: child!),
+          ),
+        );
+        if (picked != null && mounted) setState(() => onPicked(picked.hour * 60 + picked.minute));
+      },
+      child: Container(
+        height: 40,
+        padding: const EdgeInsets.symmetric(horizontal: 11),
+        decoration: BoxDecoration(color: p.canvas, borderRadius: BorderRadius.circular(12), border: Border.all(color: p.hairline)),
+        child: Row(children: [
+          Text(label, style: ui(size: 11, weight: FontWeight.w700, color: p.textMuted)),
+          const SizedBox(width: 6),
+          Expanded(
+            child: Text(minutes == null ? '—' : clockOf(minutes), maxLines: 1, textAlign: TextAlign.right,
+                style: ui(size: 12.5, weight: FontWeight.w800, color: p.ink)),
+          ),
+        ]),
+      ),
+    );
+  }
+
+  /// The clock dial in the app's palette; Material's own accents otherwise show.
+  TimePickerThemeData _dialTheme(AstraPalette p) {
+    WidgetStateColor pick(Color on, Color off) => WidgetStateColor.resolveWith((s) => s.contains(WidgetState.selected) ? on : off);
+    return TimePickerThemeData(
+      backgroundColor: p.cardSolid,
+      hourMinuteColor: pick(p.tint, p.canvas),
+      hourMinuteTextColor: pick(p.primary, p.ink),
+      dayPeriodColor: pick(p.primary, p.cardSolid),
+      dayPeriodTextColor: pick(Colors.white, p.textSecondary),
+      dayPeriodBorderSide: BorderSide(color: p.hairline),
+      dialBackgroundColor: p.canvas,
+      dialHandColor: p.primary,
+      dialTextColor: pick(Colors.white, p.ink),
+      entryModeIconColor: p.textSecondary,
+    );
+  }
+
+  Widget _slot(BookingLine l, int from, {required bool busy}) {
+    final p = context.astra;
+    final on = l.from == from;
+    return GestureDetector(
+      onTap: busy
+          ? null
+          : () => setState(() {
+                _plan.setStart(l, from);
+                _pickingTime.remove(l);
+              }),
+      child: Container(
+        width: AppointmentClock.twelveHour ? 76 : 62,
+        height: 34,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: on ? p.primary : p.canvas,
+          borderRadius: BorderRadius.circular(11),
+          border: Border.all(color: on ? p.primary : p.hairline),
+        ),
+        child: Text(clockOf(from),
+            style: ui(size: 12, weight: FontWeight.w800, color: on ? Colors.white : (busy ? p.textMuted.withValues(alpha: 0.6) : p.ink))
+                .copyWith(decoration: busy ? TextDecoration.lineThrough : null)),
+      ),
+    );
+  }
+
+  Widget _changeMark({bool done = false}) {
+    final p = context.astra;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
+      decoration: BoxDecoration(color: p.cardSolid, borderRadius: BorderRadius.circular(16), border: Border.all(color: p.hairline)),
+      child: Row(mainAxisSize: MainAxisSize.min, children: [
+        Icon(done ? Icons.check_rounded : Icons.edit_outlined, size: 13, color: p.primary),
+        const SizedBox(width: 5),
+        Text(done ? 'Done' : 'Change', style: ui(size: 11.5, weight: FontWeight.w800, color: p.primary)),
+      ]),
+    );
+  }
+
   /// A line's stylist once chosen: just them, and Change to open the list again.
   Widget _chosenStaff(BookingLine l) {
     final p = context.astra;
-    final staff = widget.day.staff.where((s) => s.id == l.employeeId).firstOrNull;
+    final name = _plan.nameOf(l);
     final color = staffColor(l.employeeId!);
     return GestureDetector(
+      key: ValueKey('staff-${l.service.id}'),
       behavior: HitTestBehavior.opaque,
       onTap: () => setState(() => _pickingStaff.add(l)),
       child: Container(
@@ -1032,21 +1224,13 @@ class _BookingScreenState extends State<BookingScreen> {
           border: Border.all(color: color.withValues(alpha: 0.45)),
         ),
         child: Row(children: [
-          StaffAvatar(name: staff?.name ?? '?', color: color, size: 28),
+          StaffAvatar(name: name, color: color, size: 28),
           const SizedBox(width: 9),
           Expanded(
-            child: Text(staff?.name ?? 'Staff #${l.employeeId}', maxLines: 1, overflow: TextOverflow.ellipsis,
+            child: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis,
                 style: ui(size: 12.5, weight: FontWeight.w800, color: p.ink)),
           ),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
-            decoration: BoxDecoration(color: p.cardSolid, borderRadius: BorderRadius.circular(16), border: Border.all(color: p.hairline)),
-            child: Row(mainAxisSize: MainAxisSize.min, children: [
-              Icon(Icons.edit_outlined, size: 13, color: p.primary),
-              const SizedBox(width: 5),
-              Text('Change', style: ui(size: 11.5, weight: FontWeight.w800, color: p.primary)),
-            ]),
-          ),
+          _changeMark(),
         ]),
       ),
     );
@@ -1056,30 +1240,23 @@ class _BookingScreenState extends State<BookingScreen> {
       ? Wrap(spacing: 6, runSpacing: 6, children: chips)
       : SingleChildScrollView(scrollDirection: Axis.horizontal, child: Row(children: chips));
 
-  /// What the picked staff already have on the loaded day, so the free stretch
-  /// is plain before a time is tapped. Other days aren't loaded — the server
-  /// still refuses a clash there.
+  /// What the picked staff already have that day, so the free stretch is plain.
   Widget _staffDay() {
     final p = context.astra;
     final staffIds = {for (final l in _lines) if (l.employeeId != null) l.employeeId!};
     final names = [for (final s in widget.day.staff) if (staffIds.contains(s.id)) s.firstName];
-    final loaded = DateUtils.isSameDay(_date, widget.date);
-    final booked = loaded
-        ? ([
-            for (final a in widget.day.appointments)
-              if (!a.released)
-                for (final s in widget.day.staff)
-                  if (staffIds.contains(s.id))
-                    for (final t in a.stretchesOf(s.id)) (appointment: a, staff: s, start: t.start, end: t.end),
-          ]..sort((a, b) => a.start.compareTo(b.start)))
-        : const <({SalonAppointment appointment, CalendarStaff staff, DateTime start, DateTime end})>[];
+    final booked = [
+      for (final a in _plan.appointments)
+        if (!a.released && !(_editing && a.id == widget.appointment!.id))
+          for (final s in widget.day.staff)
+            if (staffIds.contains(s.id))
+              for (final t in a.stretchesOf(s.id)) (appointment: a, staff: s, start: t.start, end: t.end),
+    ]..sort((a, b) => a.start.compareTo(b.start));
     String? message;
     if (staffIds.isEmpty) {
       message = 'Pick who does a service to see their day.';
-    } else if (!loaded) {
-      message = 'Their bookings on ${DateFormat('EEE d MMM').format(_date)} are checked when you save.';
     } else if (booked.isEmpty) {
-      message = 'Free all day.';
+      message = _loadingDay ? 'Reading their day…' : 'Free all day.';
     }
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       _label(names.isEmpty ? 'Their day' : '${names.join(', ')} · day'),
@@ -1102,7 +1279,7 @@ class _BookingScreenState extends State<BookingScreen> {
                   const SizedBox(width: 9),
                   Expanded(
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text('${hm(b.start)} – ${hm(b.end)}', style: ui(size: 12, weight: FontWeight.w800, color: p.ink)),
+                      Text(timeRangeText(b.start, b.end), style: ui(size: 12, weight: FontWeight.w800, color: p.ink)),
                       Text(b.appointment.customerName, maxLines: 1, overflow: TextOverflow.ellipsis,
                           style: ui(size: 11, weight: FontWeight.w600, color: p.textMuted)),
                     ]),
@@ -1119,80 +1296,51 @@ class _BookingScreenState extends State<BookingScreen> {
     ]);
   }
 
-  // ── Day, time, status, notes ────────────────────────────────────────────
+  // ── Day, status, notes ────────────────────────────────────────────
 
   Widget _daySection() {
     final p = context.astra;
-    final first = widget.day.today;
-    final days = [for (var i = 0; i < 14; i++) DateUtils.addDaysToDate(first, i)];
-    final slots = _slots;
+    final today = widget.day.today;
+    final days = [for (var i = 0; i < 14; i++) DateUtils.addDaysToDate(today, i)];
+    if (!days.any((d) => DateUtils.isSameDay(d, _date))) {
+      _date.isBefore(today) ? days.insert(0, _date) : days.add(_date);
+    }
+    Widget tile({required bool on, required String top, required Widget child, required VoidCallback onTap}) => GestureDetector(
+          onTap: onTap,
+          child: Container(
+            width: 50,
+            height: 50,
+            margin: const EdgeInsets.only(right: 6),
+            decoration: BoxDecoration(
+              color: on ? p.primary : p.cardSolid,
+              borderRadius: BorderRadius.circular(13),
+              border: Border.all(color: on ? p.primary : p.hairline),
+            ),
+            child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+              Text(top, style: ui(size: 8.5, weight: FontWeight.w800, color: on ? Colors.white70 : p.textMuted)),
+              const SizedBox(height: 2),
+              child,
+            ]),
+          ),
+        );
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      _label('Day & start', trailing: _lines.isEmpty ? null : _time == null ? 'every ${spanLabel(_minutes)}' : 'ends ${_endsAt()}'),
+      _label('Day', trailing: DateFormat('EEE d MMM').format(_date)),
       SingleChildScrollView(
         scrollDirection: Axis.horizontal,
         child: Row(children: [
           for (final d in days)
-            GestureDetector(
-              onTap: () => setState(() {
-                _date = d;
-                if (_time != null && !_slots.contains(_time)) _time = null;
-              }),
-              child: Container(
-                width: 50,
-                margin: const EdgeInsets.only(right: 6),
-                padding: const EdgeInsets.symmetric(vertical: 7),
-                decoration: BoxDecoration(
-                  color: DateUtils.isSameDay(d, _date) ? p.primary : p.cardSolid,
-                  borderRadius: BorderRadius.circular(13),
-                  border: Border.all(color: DateUtils.isSameDay(d, _date) ? p.primary : p.hairline),
-                ),
-                child: Column(children: [
-                  Text(DateUtils.isSameDay(d, first) ? 'TODAY' : DateFormat('EEE').format(d).toUpperCase(),
-                      style: ui(size: 8.5, weight: FontWeight.w800, color: DateUtils.isSameDay(d, _date) ? Colors.white70 : p.textMuted)),
-                  const SizedBox(height: 2),
-                  Text('${d.day}',
-                      style: ui(size: 16, weight: FontWeight.w800, color: DateUtils.isSameDay(d, _date) ? Colors.white : p.ink)),
-                ]),
-              ),
+            tile(
+              on: DateUtils.isSameDay(d, _date),
+              top: DateUtils.isSameDay(d, today) ? 'TODAY' : DateFormat('EEE').format(d).toUpperCase(),
+              onTap: () => _setDay(d),
+              child: Text('${d.day}',
+                  style: ui(size: 16, weight: FontWeight.w800, color: DateUtils.isSameDay(d, _date) ? Colors.white : p.ink)),
             ),
+          tile(on: false, top: 'OTHER', onTap: _otherDay, child: Icon(Icons.calendar_month_outlined, size: 18, color: p.primary)),
         ]),
       ),
-      const SizedBox(height: 10),
-      if (slots.isEmpty)
-        Text('No times left today — pick another day.', style: ui(size: 12, weight: FontWeight.w600, color: p.textMuted))
-      else
-        Wrap(spacing: 6, runSpacing: 6, children: [
-          for (final t in slots) _slot(t),
-        ]),
+      if (_loadingDay) const Padding(padding: EdgeInsets.only(top: 8), child: LinearProgressIndicator(minHeight: 2)),
     ]);
-  }
-
-  String _endsAt() {
-    final parts = _time!.split(':');
-    final start = DateTime(2000, 1, 1, int.parse(parts[0]), int.parse(parts[1]));
-    return hm(start.add(Duration(minutes: _minutes)));
-  }
-
-  Widget _slot(String t) {
-    final p = context.astra;
-    final on = _time == t;
-    final busy = !on && _busy(t);
-    return GestureDetector(
-      onTap: busy ? null : () => setState(() => _time = t),
-      child: Container(
-        width: 62,
-        height: 34,
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          color: on ? p.primary : p.cardSolid,
-          borderRadius: BorderRadius.circular(11),
-          border: Border.all(color: on ? p.primary : p.hairline),
-        ),
-        child: Text(t,
-            style: ui(size: 12, weight: FontWeight.w800, color: on ? Colors.white : (busy ? p.textMuted.withValues(alpha: 0.6) : p.ink))
-                .copyWith(decoration: busy ? TextDecoration.lineThrough : null)),
-      ),
-    );
   }
 
   Widget _statusSection() {
@@ -1202,7 +1350,10 @@ class _BookingScreenState extends State<BookingScreen> {
       final c = AppointmentStatus.color(s);
       return Expanded(
         child: GestureDetector(
-          onTap: () => setState(() => _status = s),
+          onTap: () => setState(() {
+            _status = s;
+            _plan.released = AppointmentStatus.released.contains(s);
+          }),
           child: AnimatedContainer(
             duration: const Duration(milliseconds: 140),
             height: 42,
@@ -1214,7 +1365,10 @@ class _BookingScreenState extends State<BookingScreen> {
             child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
               Container(width: 8, height: 8, decoration: BoxDecoration(color: c, borderRadius: BorderRadius.circular(2))),
               const SizedBox(width: 7),
-              Text(AppointmentStatus.label(s), style: ui(size: 12.5, weight: FontWeight.w800, color: on ? c : p.textSecondary)),
+              Flexible(
+                child: Text(AppointmentStatus.label(s), maxLines: 1, overflow: TextOverflow.ellipsis,
+                    style: ui(size: 12.5, weight: FontWeight.w800, color: on ? c : p.textSecondary)),
+              ),
             ]),
           ),
         ),
@@ -1223,7 +1377,13 @@ class _BookingScreenState extends State<BookingScreen> {
 
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       _label('Status'),
-      Row(children: [seg(AppointmentStatus.pending), const SizedBox(width: 8), seg(AppointmentStatus.confirmed)]),
+      Row(children: [
+        seg(AppointmentStatus.pending),
+        const SizedBox(width: 8),
+        seg(AppointmentStatus.confirmed),
+        // A cancelled booking can be corrected without bringing it back.
+        if (_editing && widget.appointment!.released) ...[const SizedBox(width: 8), seg(widget.appointment!.status)],
+      ]),
     ]);
   }
 
@@ -1235,10 +1395,14 @@ class _BookingScreenState extends State<BookingScreen> {
   Widget _footer() {
     final p = context.astra;
     final price = _price;
-    final count = _lines.length + (widget.appointment?.items.length ?? 0);
-    final detail = _adding
-        ? '${widget.appointment!.items.length} booked + ${_lines.length} new${_lines.isEmpty ? '' : ' · ends ${hm(widget.appointment!.end.add(Duration(minutes: _minutes)))}'}'
-        : '${_lines.length} service${_lines.length == 1 ? '' : 's'} · ${spanLabel(_minutes)}${_time == null || widget.pos ? '' : ' · ${DateFormat('d MMM').format(_date)} $_time'}';
+    final booked = _adding ? widget.appointment!.items.length : 0;
+    final count = _lines.length + booked;
+    final w = _plan.window;
+    final detail = [
+      _adding ? '$booked booked + ${_lines.length} new' : '${_lines.length} service${_lines.length == 1 ? '' : 's'}',
+      if (w != null && !_adding) spanLabel(w.to - w.from),
+      if (w != null) _windowText,
+    ].join(' · ');
     return Container(
       padding: EdgeInsets.fromLTRB(18, 12, 18, 12 + MediaQuery.paddingOf(context).bottom),
       decoration: BoxDecoration(color: p.cardSolid, border: Border(top: BorderSide(color: p.hairline))),
@@ -1252,11 +1416,15 @@ class _BookingScreenState extends State<BookingScreen> {
         ),
         const SizedBox(width: 12),
         AstraButton(
-          label: _adding ? 'Add services' : 'Save booking',
+          label: switch (widget.mode) {
+            BookingMode.create => 'Save booking',
+            BookingMode.edit => 'Save changes',
+            BookingMode.add => 'Add services',
+          },
           icon: Icons.check_rounded,
           expand: false,
           busy: _saving,
-          onTap: _saving ? null : _save,
+          onTap: _saving || _loadingDay ? null : _save,
         ),
       ]),
     );

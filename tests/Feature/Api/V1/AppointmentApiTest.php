@@ -206,3 +206,46 @@ it('hides another stylist\'s appointment from an employee', function (): void {
 
     $this->patchJson(($this->api)("/{$appointment->id}/status"), ['status' => 'cancelled'])->assertNotFound();
 });
+
+it('edits a booking: one service moves to another employee and time, the other stays', function (): void {
+    $appointment = SalonCalendar::appointment($this->world, "{$this->date} 10:00", "{$this->date} 11:45", [[$this->cut, $this->stylist], [$this->colour, $this->colourist]]);
+    [$cut, $colour] = $appointment->items()->orderBy('id')->get();
+    $items = [
+        ['id' => $cut->id, 'service_id' => $this->cut->id, 'employee_id' => $this->colourist->id, 'start_time' => "{$this->date} 14:00", 'minutes' => 60],
+        ['id' => $colour->id, 'service_id' => $this->colour->id, 'employee_id' => $this->colourist->id, 'start_time' => "{$this->date} 10:45", 'minutes' => 60],
+    ];
+    Sanctum::actingAs($this->admin);
+
+    $this->putJson(($this->api)("/{$appointment->id}"), appointmentBooking(['start_time' => '10:45', 'items' => $items]))
+        ->assertSuccessful()
+        ->assertJsonPath('data.start', "{$this->date} 10:45")
+        ->assertJsonPath('data.end', "{$this->date} 15:00")
+        ->assertJsonPath('data.items.0.start', "{$this->date} 10:45")
+        ->assertJsonPath('data.items.1.employee_id', $this->colourist->id)
+        ->assertJsonPath('data.items.1.minutes', 60);
+
+    $items[0]['start_time'] = "{$this->date} 11:00";
+    $this->putJson(($this->api)("/{$appointment->id}"), appointmentBooking(['items' => $items]))
+        ->assertUnprocessable()
+        ->assertJsonPath('message', 'Noor Colourist cannot do two services at the same time.');
+});
+
+it('moves a booking to a walk-in client named in the app', function (): void {
+    $appointment = SalonCalendar::appointment($this->world, "{$this->date} 10:00", "{$this->date} 10:45", [[$this->cut, $this->stylist]]);
+    Sanctum::actingAs($this->admin);
+
+    $this->putJson(($this->api)("/{$appointment->id}"), appointmentBooking(['account_id' => null, 'customer_name' => 'Huda Walk-in', 'customer_mobile' => '55598765']))
+        ->assertSuccessful()
+        ->assertJsonPath('data.customer.name', 'Huda Walk-in');
+});
+
+it('does not let a staff-scoped employee rewrite a booking, nor find an unknown one', function (): void {
+    $appointment = SalonCalendar::appointment($this->world, "{$this->date} 10:00", "{$this->date} 10:45", [[$this->cut, $this->stylist]]);
+
+    Sanctum::actingAs($this->stylist);
+    $this->putJson(($this->api)("/{$appointment->id}"), appointmentBooking(['start_time' => '12:00']))->assertUnprocessable();
+    expect($appointment->fresh()->start_time->format('H:i'))->toBe('10:00');
+
+    Sanctum::actingAs($this->admin);
+    $this->putJson(($this->api)('/999999'), appointmentBooking())->assertNotFound();
+});

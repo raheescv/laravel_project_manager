@@ -108,6 +108,8 @@ class LocalStorageKeys {
   /// The Products / Services table this user last set up — view, visible
   /// columns and sort — as JSON, one entry per type. Filters are not kept.
   static const String userCatalogList = 'astra.user.catalogList';
+  /// The appointment calendar as this user set it up (time format), as JSON.
+  static const String userAppointmentCalendar = 'astra.user.appointmentCalendar';
   /// How far this user's Office Bill count has got on this till, as
   /// `yyyy-MM-dd:n`. See `StaffBillCounter`.
   static const String userStaffBill = 'astra.user.staffBill';

@@ -211,7 +211,7 @@ class StaffWeekLanes extends StatelessWidget {
                     // Centred on its hour, but held inside the card at both ends.
                     left: ((h - from) * 60 / span * box.maxWidth - 16).clamp(-4.0, box.maxWidth - 30),
                     width: 34,
-                    child: Text('$h:00', textAlign: TextAlign.center, style: ui(size: 9.5, weight: FontWeight.w600, color: p.textMuted)),
+                    child: Text(AppointmentClock.twelveHour ? hourText(h) : '$h:00', textAlign: TextAlign.center, style: ui(size: 9.5, weight: FontWeight.w600, color: p.textMuted)),
                   ),
               ]),
             );
@@ -501,9 +501,9 @@ class StaffDayList extends StatelessWidget {
         decoration: BoxDecoration(border: first ? null : Border(top: BorderSide(color: p.hairline))),
         child: Row(children: [
           SizedBox(
-            width: 52,
+            width: AppointmentClock.twelveHour ? 60 : 52,
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(hm(a.start), style: ui(size: 12.5, weight: FontWeight.w800, color: p.ink)),
+              Text(timeText(a.start), style: ui(size: 12.5, weight: FontWeight.w800, color: p.ink)),
               Text(spanLabel(a.minutes), style: ui(size: 10, weight: FontWeight.w600, color: p.textMuted)),
             ]),
           ),
@@ -512,7 +512,7 @@ class StaffDayList extends StatelessWidget {
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(a.customerName, maxLines: 1, overflow: TextOverflow.ellipsis, style: ui(size: 12.5, weight: FontWeight.w800, color: p.ink)),
-              Text('${a.servicesLabel} · ${hm(a.start)}–${hm(a.end)}', maxLines: 1, overflow: TextOverflow.ellipsis,
+              Text('${a.servicesLabel} · ${timeRangeText(a.start, a.end)}', maxLines: 1, overflow: TextOverflow.ellipsis,
                   style: ui(size: 10.5, weight: FontWeight.w600, color: p.textSecondary)),
             ]),
           ),

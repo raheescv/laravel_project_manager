@@ -5,17 +5,22 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
+import 'package:invo/features/auth/logic/auth_cubit/auth_cubit.dart';
+import 'package:invo/shared/domain/constants/global_variables.dart';
 import 'package:invo/shared/domain/helpers/responsive.dart';
 import 'package:invo/shared/logic/branch_cubit/branch_cubit.dart';
 import 'package:invo/shared/utils/components/theme/index.dart';
+import 'package:invo/shared/utils/local_storage/local_storage_service.dart';
 import 'package:invo/shared/widgets/astra_snack.dart';
 import 'package:invo/shared/widgets/astra_widgets.dart';
 import 'package:invo/shared/widgets/tablet_widgets.dart';
 
 import '../../domain/models/appointment_models.dart';
 import '../../logic/appointment_cubit/appointment_cubit.dart';
+import '../../logic/booking_plan.dart';
 import '../../widgets/v3/appointment_sheet.dart';
 import '../../widgets/v3/appointment_widgets.dart';
+import '../../widgets/v3/calendar_settings_sheet.dart';
 import '../../widgets/v3/day_grid.dart';
 import '../../widgets/v3/staff_agenda.dart';
 import '../../widgets/v3/staff_period_views.dart';
@@ -57,9 +62,18 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
   final Set<String> _hidden = {...AppointmentStatus.released};
   StreamSubscription<int>? _branchSub;
 
+  /// Who may do each service, to show where a held card can go. Until they are
+  /// in, or when they cannot be had, the server refuses a wrong move.
+  List<SalonService>? _services;
+  bool _moving = false;
+
+  LocalStorageService get _storage => serviceLocator<LocalStorageService>();
+  String? get _userId => context.read<AuthCubit>().user?.id;
+
   @override
   void initState() {
     super.initState();
+    AppointmentClock.twelveHour = _storage.appointmentCalendarFor(_userId)['twelve_hour'] == true;
     WidgetsBinding.instance.addPostFrameCallback((_) => _load());
     _branchSub = context.read<BranchCubit>().onBranchChanged.listen((_) {
       if (mounted) _load();
@@ -99,6 +113,16 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
       _date = date;
       _day = day;
     });
+    if (day != null && _services == null && _canMove(day)) _services = await _cubit.services();
+  }
+
+  bool _canMove(CalendarDay day) => day.canEdit && !day.staffScoped;
+
+  Future<void> _settings() async {
+    final picked = await showCalendarSettings(context);
+    if (picked == null || !mounted) return;
+    setState(() => AppointmentClock.twelveHour = picked);
+    unawaited(_storage.setAppointmentCalendarFor(_userId, {'twelve_hour': picked}));
   }
 
   /// The days the current span loads around [date].
@@ -204,32 +228,77 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
       day: day,
       cubit: _cubit,
       onChanged: _replace,
-      onAddServices: _addServices,
+      onAddServices: (a) => _change(a, BookingMode.add),
+      onEdit: (a) => _change(a, BookingMode.edit),
     );
   }
 
-  Future<void> _addServices(SalonAppointment a) async {
+  Future<void> _change(SalonAppointment a, BookingMode mode) async {
     final day = _day;
     if (day == null) return;
-    final saved = await BookingScreen.open(context, day: day, date: _date!, appointment: a);
+    final saved = await BookingScreen.open(context, day: day, date: _date!, appointment: a, mode: mode);
     if (!mounted || saved == null) return;
-    _replace(saved);
+    _show(saved);
+  }
+
+  /// Brings a saved booking on screen, going to its day when it lies elsewhere.
+  void _show(SalonAppointment saved) {
+    if (!_staffPeriod && !DateUtils.isSameDay(saved.start, _date)) {
+      _select(saved.start);
+      return;
+    }
+    if (!_staffPeriod) _replace(saved);
     unawaited(_load());
   }
+
+  /// Saves a dragged card: only its services change employee and time. The
+  /// appointment is read again first, so a calendar left open cannot undo a
+  /// colleague's change.
+  Future<void> _move(DayBlock block, CalendarStaff staff, int from) async {
+    if (_moving) return;
+    final snack = AstraSnack.capture(context);
+    setState(() => _moving = true);
+    _replace(block.movedTo(block.appointment, staff: staff, from: from));
+    final fresh = (await _cubit.calendar(from: block.day, to: block.day))?.appointments.where((a) => a.id == block.appointment.id).firstOrNull;
+    final failed = _cubit.state.failed;
+    final unchanged = block.unchangedIn(fresh) && fresh!.status == block.appointment.status;
+    final saved = unchanged ? await _cubit.update(fresh.id, BookingDraft.of(block.movedTo(fresh, staff: staff, from: from))) : null;
+    if (!mounted) return;
+    setState(() => _moving = false);
+    if (saved == null) {
+      snack.error(failed || unchanged
+          ? _cubit.state.errorMessage ?? 'Could not move the booking.'
+          : 'This appointment was changed by someone else. Please check it and try again.');
+      unawaited(_load());
+      return;
+    }
+    _replace(saved);
+    final to = [
+      if (staff.id != block.staffId) staff.name,
+      if (from != block.from) clockRange(from, from + block.minutes),
+    ].join(', ');
+    snack.success('${block.appointment.customerName} moved to $to.');
+  }
+
+  Widget _grid(CalendarDay day, {double minColumn = 132, double hourHeight = 64}) => DayGrid(
+        date: _date!,
+        staff: day.staff,
+        appointments: _shown,
+        now: day.now,
+        onOpen: _open,
+        onSlot: day.canCreate ? (s, t) => _book(staff: s, start: t) : null,
+        onMove: _canMove(day) && !_moving ? _move : null,
+        whyNotTo: (block, staffId, from) => block.whyNotTo(day, _services ?? const [], staffId: staffId, from: from),
+        minColumn: minColumn,
+        hourHeight: hourHeight,
+      );
 
   Future<void> _book({CalendarStaff? staff, DateTime? start}) async {
     final day = _day;
     if (day == null || !day.canCreate) return;
     final saved = await BookingScreen.open(context, day: day, date: _date!, staffId: staff?.id, start: start);
     if (!mounted || saved == null) return;
-    if (_staffPeriod) {
-      unawaited(_load());
-    } else if (!DateUtils.isSameDay(saved.start, _date)) {
-      _select(saved.start);
-    } else {
-      _replace(saved);
-      unawaited(_load());
-    }
+    _show(saved);
   }
 
   Future<void> _advance(SalonAppointment a) async {
@@ -294,7 +363,12 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
         title: staff ? 'My appointments' : 'Appointments',
         subtitle: _subtitle,
         leading: context.canPop() ? HeaderIconButton(icon: Icons.arrow_back_ios_new, onTap: () => context.pop()) : null,
-        trailing: day == null || _staffPeriod ? null : _summaryButton(onTap: _openSummarySheet),
+        trailing: day == null
+            ? null
+            : Row(mainAxisSize: MainAxisSize.min, children: [
+                HeaderIconButton(key: const ValueKey('calendar-settings'), icon: Icons.settings_outlined, onTap: _settings),
+                if (!_staffPeriod) ...[const SizedBox(width: 8), _summaryButton(onTap: _openSummarySheet)],
+              ]),
         bottom: _date == null
             ? null
             : Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -323,14 +397,7 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
         child: _body(
           grid: (day) => Padding(
             padding: const EdgeInsets.fromLTRB(12, 10, 12, 0),
-            child: DayGrid(
-              date: _date!,
-              staff: day.staff,
-              appointments: _shown,
-              now: day.now,
-              onOpen: _open,
-              onSlot: day.canCreate ? (s, t) => _book(staff: s, start: t) : null,
-            ),
+            child: _grid(day),
           ),
           agenda: (day) => RefreshIndicator(
             onRefresh: _load,
@@ -503,7 +570,10 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
                 ]),
               ),
               if (inline && nav != null) ...[SizedBox(width: navWidth, child: nav), const SizedBox(width: 12)],
-              if (day != null)
+              if (day != null) ...[
+                TabletIconButton(
+                    key: const ValueKey('calendar-settings'), icon: Icons.settings_outlined, tooltip: 'Calendar settings', onTap: _settings),
+                const SizedBox(width: 8),
                 Visibility(
                   visible: !_staffPeriod,
                   maintainSize: true,
@@ -511,6 +581,7 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
                   maintainState: true,
                   child: _summaryButton(tablet: true, onTap: () => setState(() => _summaryOpen = !_summaryOpen)),
                 ),
+              ],
               if (day?.canCreate ?? false) ...[
                 const SizedBox(width: 8),
                 TabletActionButton(label: 'New booking', icon: Icons.add, primary: true, onTap: () => _book()),
@@ -541,7 +612,7 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
                       hidden: _hidden,
                       onToggle: _toggleStatus,
                       trailing: Text(
-                        day.canCreate ? 'Tap an empty slot to book it' : '',
+                        [if (day.canCreate) 'Tap an empty slot to book it', if (_canMove(day)) 'Hold a booking to move it'].join(' · '),
                         style: ui(size: 11, weight: FontWeight.w600, color: p.textMuted),
                       ),
                     ),
@@ -550,16 +621,7 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
                   child: _body(
                     grid: (day) => Padding(
                       padding: const EdgeInsets.fromLTRB(18, 0, 18, 18),
-                      child: DayGrid(
-                        date: _date!,
-                        staff: day.staff,
-                        appointments: _shown,
-                        now: day.now,
-                        onOpen: _open,
-                        onSlot: day.canCreate ? (s, t) => _book(staff: s, start: t) : null,
-                        minColumn: 120,
-                        hourHeight: 60,
-                      ),
+                      child: _grid(day, minColumn: 120, hourHeight: 60),
                     ),
                     agenda: (day) => RefreshIndicator(
                       onRefresh: _load,

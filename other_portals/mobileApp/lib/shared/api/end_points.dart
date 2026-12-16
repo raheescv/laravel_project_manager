@@ -98,6 +98,7 @@ class EndPoints {
 
   // ---- Salon appointments (`appointment.*`) ----
   static const String appointments = '/appointments';
+  static String appointment(int id) => '/appointments/$id';
   static const String appointmentCalendar = '/appointments/calendar';
   static const String appointmentServices = '/appointments/services';
   static String appointmentServicesOf(int id) => '/appointments/$id/services';

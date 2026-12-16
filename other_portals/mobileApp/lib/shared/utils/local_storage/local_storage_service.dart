@@ -400,6 +400,12 @@ class LocalStorageService {
   Future<void> setSalesListFor(String? userId, Map<String, dynamic> v) =>
       _setUserJson(LocalStorageKeys.userSalesList, userId, v);
 
+  // The appointment calendar's settings: `twelve_hour` writes 5:45 PM for 17:45.
+  Map<String, dynamic> appointmentCalendarFor(String? userId) => _userJson(LocalStorageKeys.userAppointmentCalendar, userId);
+
+  Future<void> setAppointmentCalendarFor(String? userId, Map<String, dynamic> v) =>
+      _setUserJson(LocalStorageKeys.userAppointmentCalendar, userId, v);
+
   // The catalog table [userId] last set up for one type (`product`/`service`).
   Map<String, dynamic> catalogListFor(String? userId, String type) =>
       _userJson('${LocalStorageKeys.userCatalogList}.$type', userId);

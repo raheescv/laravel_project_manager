@@ -25,7 +25,8 @@ class AppointmentCubit extends Cubit<AppointmentState> {
   final AppointmentRepository _repo;
 
   Future<T?> _run<T>(Future<T> Function() action) async {
-    emit(state.copyWith(status: DataFetchStatus.waiting, clearError: true));
+    // A save goes through even when its screen was left meanwhile.
+    if (!isClosed) emit(state.copyWith(status: DataFetchStatus.waiting, clearError: true));
     try {
       final result = await action();
       if (!isClosed) emit(state.copyWith(status: DataFetchStatus.success));
@@ -48,27 +49,12 @@ class AppointmentCubit extends Cubit<AppointmentState> {
 
   Future<List<SalonService>?> services() => _run(_repo.services);
 
-  Future<SalonAppointment?> book({
-    int? accountId,
-    String? customerName,
-    String? customerMobile,
-    required DateTime date,
-    required String startTime,
-    required String status,
-    String? notes,
-    required List<BookingLine> items,
-  }) =>
-      _run(() => _repo.book(
-          accountId: accountId,
-          customerName: customerName,
-          customerMobile: customerMobile,
-          date: date,
-          startTime: startTime,
-          status: status,
-          notes: notes,
-          items: items));
+  Future<SalonAppointment?> book(BookingDraft draft) => _run(() => _repo.book(draft));
 
-  Future<SalonAppointment?> addServices(int id, List<BookingLine> items) => _run(() => _repo.addServices(id, items));
+  Future<SalonAppointment?> update(int id, BookingDraft draft) => _run(() => _repo.update(id, draft));
+
+  Future<SalonAppointment?> addServices(int id, DateTime day, List<BookingLine> items) =>
+      _run(() => _repo.addServices(id, day, items));
 
   Future<SalonAppointment?> updateStatus(int id, String status) => _run(() => _repo.updateStatus(id, status));
 }

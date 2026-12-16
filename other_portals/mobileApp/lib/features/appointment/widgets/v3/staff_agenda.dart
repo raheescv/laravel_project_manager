@@ -126,11 +126,11 @@ class StaffAgenda extends StatelessWidget {
     return IntrinsicHeight(
       child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         SizedBox(
-          width: 50,
+          width: AppointmentClock.twelveHour ? 60 : 50,
           child: Padding(
             padding: const EdgeInsets.only(top: 12),
             child: Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-              Text(hm(a.start), style: ui(size: 12.5, weight: FontWeight.w800, color: p.ink)),
+              Text(timeText(a.start), style: ui(size: 12.5, weight: FontWeight.w800, color: p.ink)),
               Text(spanLabel(a.minutes), style: ui(size: 10, weight: FontWeight.w600, color: p.textMuted)),
             ]),
           ),
@@ -211,7 +211,7 @@ class StaffAgenda extends StatelessWidget {
                   decoration: BoxDecoration(border: Border(top: BorderSide(color: p.hairline))),
                   child: Row(children: [
                     Expanded(
-                      child: Text('${hm(a.start)} – ${hm(a.end)}', style: ui(size: 11, weight: FontWeight.w700, color: p.textMuted)),
+                      child: Text(timeRangeText(a.start, a.end), style: ui(size: 11, weight: FontWeight.w700, color: p.textMuted)),
                     ),
                     if (next != null && day.canEdit)
                       GestureDetector(

@@ -1,3 +1,4 @@
+import 'package:flutter/material.dart' show DateUtils;
 import 'package:invo/features/appointment/domain/models/appointment_models.dart';
 import 'package:invo/features/appointment/domain/repository/appointment_repository.dart';
 
@@ -8,7 +9,12 @@ class FakeAppointmentRepository implements AppointmentRepository {
   FakeAppointmentRepository({this.staffScoped = false});
 
   final bool staffScoped;
-  final List<({String status, List<BookingLine> items})> booked = [];
+  bool canDelete = true;
+  final List<BookingDraft> booked = [];
+  final List<(int, Map<String, dynamic>)> updates = [];
+
+  /// Appointments as changed since: what a colleague did, or [update].
+  final Map<int, SalonAppointment> changed = {};
   final List<(int, String)> statusChanges = [];
 
   /// Every range the calendar was asked for, in order.
@@ -43,6 +49,7 @@ class FakeAppointmentRepository implements AppointmentRepository {
       status: status,
       start: at(start),
       end: at(end),
+      customerId: 500 + id,
       customerName: client,
       customerMobile: staffScoped ? null : '5550 00$id',
       items: [
@@ -55,12 +62,19 @@ class FakeAppointmentRepository implements AppointmentRepository {
             name: catalog.firstWhere((s) => s.id == serviceId).name,
             minutes: catalog.firstWhere((s) => s.id == serviceId).minutes,
             price: staffScoped ? null : catalog.firstWhere((s) => s.id == serviceId).price,
+            // Two services on one appointment here are done side by side.
+            start: at(start),
+            end: lines.length == 1 ? at(end) : at(start).add(Duration(minutes: catalog.firstWhere((s) => s.id == serviceId).minutes)),
           ),
       ],
     );
   }
 
-  List<SalonAppointment> get _all => [
+  SalonAppointment byId(int id) => _all.firstWhere((a) => a.id == id);
+
+  List<SalonAppointment> get _all => [for (final a in _seed) changed[a.id] ?? a];
+
+  List<SalonAppointment> get _seed => [
         _a(1, AppointmentStatus.completed, '09:00', '09:45', 'Fatima Al-Sayed', [(11, 1)]),
         _a(2, AppointmentStatus.completed, '10:00', '12:00', 'Mariam Nasser', [(12, 1)]),
         _a(3, AppointmentStatus.confirmed, '12:00', '14:00', 'Reem Khalil', [(14, 1), (13, 3)]),
@@ -84,6 +98,7 @@ class FakeAppointmentRepository implements AppointmentRepository {
       staffScoped: staffScoped,
       canCreate: true,
       canEdit: true,
+      canDelete: canDelete,
       staff: staffScoped ? [staff.first] : staff,
       // Every booking is on the 11th: any range that holds it gets them.
       appointments: !from.isAfter(today) && !to.isBefore(today) ? list : const [],
@@ -95,35 +110,47 @@ class FakeAppointmentRepository implements AppointmentRepository {
   Future<List<SalonService>> services() async =>
       staffScoped ? [for (final s in catalog) SalonService(id: s.id, name: s.name, minutes: s.minutes, category: s.category)] : catalog;
 
-  @override
-  Future<SalonAppointment> book({
-    int? accountId,
-    String? customerName,
-    String? customerMobile,
-    required DateTime date,
-    required String startTime,
-    required String status,
-    String? notes,
-    required List<BookingLine> items,
-  }) async {
-    booked.add((status: status, items: items));
-    final start = DateTime(date.year, date.month, date.day, int.parse(startTime.split(':')[0]), int.parse(startTime.split(':')[1]));
-    final minutes = items.fold<int>(0, (s, l) => s + l.service.minutes);
+  SalonAppointment _saved(int id, BookingDraft draft) {
+    final day = DateUtils.dateOnly(draft.date);
     return SalonAppointment(
-      id: 99,
-      status: status,
-      start: start,
-      end: start.add(Duration(minutes: minutes)),
-      customerName: customerName ?? 'Client',
-      items: [
-        for (final l in items)
-          AppointmentLine(id: 990 + l.service.id, serviceId: l.service.id, employeeId: l.employeeId ?? 1, employee: 'Amira Haddad', name: l.service.name, minutes: l.service.minutes, price: l.service.price),
-      ],
-    );
+      id: id,
+      status: draft.status,
+      start: day,
+      end: day,
+      notes: draft.notes,
+      customerId: draft.accountId,
+      customerName: draft.customerName ?? 'Client',
+      items: const [],
+    ).withItems([
+      for (final l in draft.items)
+        AppointmentLine(
+          id: l.id ?? 990 + l.service.id,
+          serviceId: l.service.id,
+          employeeId: l.employeeId ?? 1,
+          employee: staff.firstWhere((s) => s.id == (l.employeeId ?? 1)).name,
+          name: l.service.name,
+          minutes: l.minutes,
+          price: l.service.price,
+          start: day.add(Duration(minutes: l.from!)),
+          end: day.add(Duration(minutes: l.to!)),
+        ),
+    ]);
   }
 
   @override
-  Future<SalonAppointment> addServices(int id, List<BookingLine> items) async => _all.firstWhere((a) => a.id == id);
+  Future<SalonAppointment> book(BookingDraft draft) async {
+    booked.add(draft);
+    return _saved(99, draft);
+  }
+
+  @override
+  Future<SalonAppointment> update(int id, BookingDraft draft) async {
+    updates.add((id, draft.toJson()));
+    return changed[id] = _saved(id, draft);
+  }
+
+  @override
+  Future<SalonAppointment> addServices(int id, DateTime day, List<BookingLine> items) async => byId(id);
 
   @override
   Future<SalonAppointment> updateStatus(int id, String status) async {

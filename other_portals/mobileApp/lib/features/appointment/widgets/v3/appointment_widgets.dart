@@ -352,7 +352,7 @@ class UpNextCard extends StatelessWidget {
         .toList();
     return SummaryCard(
       title: isToday ? 'Up next' : 'First up',
-      trailing: isToday ? hm(day.now) : null,
+      trailing: isToday ? timeText(day.now) : null,
       child: rows.isEmpty
           ? Padding(
               padding: const EdgeInsets.symmetric(vertical: 8),
@@ -368,7 +368,7 @@ class UpNextCard extends StatelessWidget {
                     decoration: BoxDecoration(border: i == 0 ? null : Border(top: BorderSide(color: p.hairline))),
                     child: IntrinsicHeight(
                       child: Row(children: [
-                        SizedBox(width: 40, child: Text(hm(rows[i].start), style: ui(size: 12, weight: FontWeight.w800, color: p.ink))),
+                        SizedBox(width: AppointmentClock.twelveHour ? 60 : 40, child: Text(timeText(rows[i].start), style: ui(size: 12, weight: FontWeight.w800, color: p.ink))),
                         Container(
                           width: 3,
                           margin: const EdgeInsets.only(right: 9),

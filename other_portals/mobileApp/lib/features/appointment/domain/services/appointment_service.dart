@@ -30,31 +30,17 @@ class AppointmentService implements AppointmentRepository {
   }
 
   @override
-  Future<SalonAppointment> book({
-    int? accountId,
-    String? customerName,
-    String? customerMobile,
-    required DateTime date,
-    required String startTime,
-    required String status,
-    String? notes,
-    required List<BookingLine> items,
-  }) async =>
-      _appointment(await _http.post(EndPoints.appointments, body: {
-        if (accountId != null) 'account_id': accountId,
-        if (accountId == null) 'customer_name': customerName,
-        if (accountId == null && customerMobile != null && customerMobile.isNotEmpty) 'customer_mobile': customerMobile,
-        'date': ymd(date),
-        'start_time': startTime,
-        'status': status,
-        if (notes != null && notes.isNotEmpty) 'notes': notes,
-        'items': [for (final l in items) l.toJson()],
-      }));
+  Future<SalonAppointment> book(BookingDraft draft) async =>
+      _appointment(await _http.post(EndPoints.appointments, body: draft.toJson()));
 
   @override
-  Future<SalonAppointment> addServices(int id, List<BookingLine> items) async =>
+  Future<SalonAppointment> update(int id, BookingDraft draft) async =>
+      _appointment(await _http.put(EndPoints.appointment(id), body: draft.toJson()));
+
+  @override
+  Future<SalonAppointment> addServices(int id, DateTime day, List<BookingLine> items) async =>
       _appointment(await _http.post(EndPoints.appointmentServicesOf(id), body: {
-        'items': [for (final l in items) l.toJson()],
+        'items': [for (final l in items) l.toJson(day)],
       }));
 
   @override

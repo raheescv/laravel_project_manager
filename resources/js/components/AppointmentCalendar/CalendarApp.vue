@@ -363,7 +363,6 @@ function whyNotTo({ appointment, items, staffId: currentId, from: currentFrom, t
         if (refusedItem) return `Does not do ${refusedItem.name}`
         if (others.some((other) => other.employee_id === staffId && items.some((item) => item.service_id === other.service_id))) return 'Already does this service here'
     }
-    if (from !== currentFrom && date.value === today && from < nowMinutes.value) return 'Already passed'
 
     const booked = [...appointmentsOfDay.value.filter((a) => a.id !== appointment.id), { ...appointment, items: others }]
     const clash = overlapping(busyStretches(booked, staffId, date.value), from, from + to - currentFrom)

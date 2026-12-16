@@ -13,7 +13,8 @@ import 'appointment_widgets.dart';
 /// Opens [appointment] as a bottom sheet (held to a readable width on a tablet).
 ///
 /// Status changes happen here and come back through [onChanged]; "Services"
-/// closes the sheet and calls [onAddServices] so the booking form can open.
+/// and the pencil close the sheet and call [onAddServices] / [onEdit] so the
+/// booking form can open.
 Future<void> showAppointmentSheet(
   BuildContext context, {
   required SalonAppointment appointment,
@@ -21,6 +22,7 @@ Future<void> showAppointmentSheet(
   required AppointmentCubit cubit,
   required ValueChanged<SalonAppointment> onChanged,
   required ValueChanged<SalonAppointment> onAddServices,
+  required ValueChanged<SalonAppointment> onEdit,
 }) =>
     showModalBottomSheet<void>(
       context: context,
@@ -33,6 +35,7 @@ Future<void> showAppointmentSheet(
         cubit: cubit,
         onChanged: onChanged,
         onAddServices: onAddServices,
+        onEdit: onEdit,
       ),
     );
 
@@ -43,6 +46,7 @@ class _AppointmentSheet extends StatefulWidget {
     required this.cubit,
     required this.onChanged,
     required this.onAddServices,
+    required this.onEdit,
   });
 
   final SalonAppointment appointment;
@@ -50,6 +54,7 @@ class _AppointmentSheet extends StatefulWidget {
   final AppointmentCubit cubit;
   final ValueChanged<SalonAppointment> onChanged;
   final ValueChanged<SalonAppointment> onAddServices;
+  final ValueChanged<SalonAppointment> onEdit;
 
   @override
   State<_AppointmentSheet> createState() => _AppointmentSheetState();
@@ -125,6 +130,8 @@ class _AppointmentSheetState extends State<_AppointmentSheet> {
     final next = AppointmentStatus.next(_a.status);
     final canEdit = widget.day.canEdit;
     final canAdd = canEdit && !_a.released && _a.status != AppointmentStatus.completed;
+    // Rewriting it needs each service's time, which an older server does not send.
+    final canRewrite = canEdit && !widget.day.staffScoped && _a.timed && _a.status != AppointmentStatus.completed;
     final total = _a.total;
     final staff = <int, (String, List<String>)>{};
     for (final i in _a.items) {
@@ -154,10 +161,22 @@ class _AppointmentSheetState extends State<_AppointmentSheet> {
               Row(children: [
                 AppointmentStatusPill(status: _a.status),
                 const Spacer(),
+                if (canRewrite) ...[
+                  _RoundButton(
+                    key: const ValueKey('edit-appointment'),
+                    icon: Icons.edit_outlined,
+                    onTap: () {
+                      if (_busy) return;
+                      Navigator.pop(context);
+                      widget.onEdit(_a);
+                    },
+                  ),
+                  const SizedBox(width: 8),
+                ],
                 _RoundButton(icon: Icons.close_rounded, onTap: () => Navigator.pop(context)),
               ]),
               const SizedBox(height: 8),
-              Text('${hm(_a.start)} – ${hm(_a.end)}', style: serif(size: 30, color: p.ink)),
+              Text(timeRangeText(_a.start, _a.end), style: serif(size: 30, color: p.ink)),
               const SizedBox(height: 2),
               Text('${DateFormat('EEEE d MMMM').format(_a.start)} · ${spanLabel(_a.minutes)}',
                   style: ui(size: 12, weight: FontWeight.w600, color: p.textSecondary)),
@@ -309,7 +328,7 @@ class _AppointmentSheetState extends State<_AppointmentSheet> {
 }
 
 class _RoundButton extends StatelessWidget {
-  const _RoundButton({required this.icon, required this.onTap});
+  const _RoundButton({super.key, required this.icon, required this.onTap});
 
   final IconData icon;
   final VoidCallback onTap;

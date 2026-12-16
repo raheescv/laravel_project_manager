@@ -43,6 +43,7 @@ class CalendarAction
             'can' => [
                 'create' => $user->can('appointment.create'),
                 'edit' => $user->can('appointment.edit'),
+                'delete' => $user->can('appointment.delete'),
             ],
             'staff' => $calendar->staff(),
             'appointments' => $calendar->appointments($from, $to),

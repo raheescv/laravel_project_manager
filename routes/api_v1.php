@@ -312,6 +312,7 @@ Route::prefix('v1')->group(function () {
                     Route::get('/calendar', [AppointmentController::class, 'calendar'])->middleware($can('view'))->name('calendar');
                     Route::get('/services', [AppointmentController::class, 'services'])->middleware($can('view'))->name('services');
                     Route::post('/', [AppointmentController::class, 'store'])->middleware($can('create'))->name('store');
+                    Route::match(['put', 'patch'], '/{id}', [AppointmentController::class, 'update'])->whereNumber('id')->middleware($can('edit'))->name('update');
                     Route::post('/{id}/services', [AppointmentController::class, 'addServices'])->whereNumber('id')->middleware($can('edit'))->name('add-services');
                     Route::match(['put', 'patch'], '/{id}/status', [AppointmentController::class, 'updateStatus'])->whereNumber('id')->middleware($can('edit'))->name('status');
                 });
