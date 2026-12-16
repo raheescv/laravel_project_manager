@@ -1,7 +1,6 @@
 <?php
 
 use App\Helpers\SaleHelper;
-use Illuminate\Support\Str;
 use Laravel\Sanctum\Sanctum;
 use Tests\Support\PosWorld;
 
@@ -23,7 +22,7 @@ it('hands the app everything the web invoice prints', function (): void {
 
     expect($data['items'][0]['name'])->toBe('mulak pack - Soda / Mango')
         ->and($data['items'][0]['print_name'])->toBe('mulak pack - Soda / Mango')
-        ->and($data['items'][0]['description'])->toBe(Str::limit('Fresh mint drink pack, 100 grams each', 30))
+        ->and($data['items'][0]['description'])->toBe('Fresh mint drink pack, 100 grams each')
         ->and($data['items'][0]['line_total'])->toEqual(400)
         ->and($data['payments'][0])->toHaveKey('alias')
         ->and($data['receipt']['barcode'])->toBe(SaleHelper::barcodeString('040000'))

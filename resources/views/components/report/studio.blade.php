@@ -205,11 +205,14 @@
         .wrx.is-busy .tbl-wrap { opacity: .5; pointer-events: none; }
         .wrx table.wt { width: 100%; border-collapse: collapse; margin: 0; min-width: 800px; }
         .wrx table.wt.wide { min-width: 1020px; }
+        .wrx table.wt.wider { min-width: 1240px; }
         .wrx table.wt thead th {
             text-align: start; background: var(--wrx-rail); font-size: 9.5px; font-weight: 800; letter-spacing: .08em;
             text-transform: uppercase; color: var(--wrx-mut); padding: 8px 12px; border-bottom: 1px solid var(--wrx-line); white-space: nowrap;
         }
         .wrx table.wt thead th.num { text-align: end; }
+        .wrx table.wt thead th.wrap { white-space: normal; min-width: 104px; }
+        .wrx table.wt thead th.num.wrap .th-sort { text-align: end; }
         .wrx table.wt tbody td {
             padding: 8px 12px; border-bottom: 1px solid var(--wrx-line-soft); font-size: 12px;
             font-weight: 500; color: var(--wrx-ink); vertical-align: middle;

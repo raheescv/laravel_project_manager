@@ -9,7 +9,6 @@ use App\Models\Sale;
 use App\Models\StudentDetail;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
-use Illuminate\Support\Str;
 
 /**
  * @mixin Sale
@@ -77,7 +76,7 @@ class SaleResource extends JsonResource
                     ? $item->product?->displayName()
                     : $item->product?->code.') '.$item->product?->mainCategory?->name,
                 'print_name_arabic' => $this->printItemLabel() === 'product' ? $item->product?->name_arabic : $item->product?->mainCategory?->name_arabic,
-                'description' => $item->product?->description ? Str::limit($item->product->description, 30) : null,
+                'description' => trim((string) $item->product?->description) ?: null,
                 'unit' => $item->unit?->name,
                 'type' => $item->product?->type,
                 'employee' => $item->employee?->name,

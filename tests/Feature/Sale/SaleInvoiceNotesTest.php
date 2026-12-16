@@ -88,6 +88,13 @@ it('prints no notes box for a sale without a note', function (): void {
     expect((new SaleHelper())->saleInvoice($this->saleId))->not->toContain('notes-box"');
 });
 
+it('prints the full product description under the item', function (): void {
+    $description = 'Refill available within 15–20 days of the first full set, after that a new set is charged';
+    $this->world->product->update(['description' => $description]);
+
+    expect((new SaleHelper())->saleInvoice($this->saleId))->toContain($description);
+});
+
 it('shows the switch off and saves it on from Settings → Sale', function (): void {
     $this->actingAs($this->world->user);
 

@@ -62,6 +62,12 @@ class WalletReport extends Component
         }
     }
 
+    /** @return array<string, string> */
+    protected function ranges(): array
+    {
+        return ['today' => 'Today', 'yesterday' => 'Yesterday', ...self::RANGES];
+    }
+
     public function resetFilters(): void
     {
         $this->reset(['search', 'grade', 'section', 'status', 'overdrawn_only']);
@@ -193,7 +199,7 @@ class WalletReport extends Component
         return view('livewire.report.student.wallet-report', [
             'rows' => $rows,
             'totals' => $totals,
-            'ranges' => self::RANGES,
+            'ranges' => $this->ranges(),
             'activeRange' => $this->currentRange(),
             'grades' => StudentDetail::whereNotNull('grade')->distinct()->orderBy('grade')->pluck('grade'),
             'sections' => StudentDetail::whereNotNull('section')->distinct()->orderBy('section')->pluck('section'),

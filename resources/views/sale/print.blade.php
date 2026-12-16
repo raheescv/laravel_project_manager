@@ -123,6 +123,8 @@
             color: #000;
             font-style: italic;
             margin-top: 1px;
+            white-space: pre-line;
+            overflow-wrap: anywhere;
         }
 
         .item-option {
@@ -642,7 +644,7 @@
                                 @endif
                             </div>
                             @if ($item->product->description)
-                                <div class="item-description">{{ Str::limit($item->product->description, 30) }}</div>
+                                <div class="item-description">{{ trim($item->product->description) }}</div>
                             @endif
                             @foreach ($item->options as $option)
                                 <div @class(['item-option', 'nested' => $option->parent_id])>{{ $option->receiptLabel() }}</div>

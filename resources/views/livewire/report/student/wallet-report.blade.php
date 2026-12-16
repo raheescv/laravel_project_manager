@@ -131,12 +131,12 @@
                 </div>
 
                 <div class="tbl-wrap">
-                    <table class="wt">
+                    <table class="wt wider">
                         <thead>
                             <tr>
                                 <th>
                                     <button type="button" class="th-sort {{ $sortField === 'student_details.admission_no' ? 'is-on' : '' }}" wire:click="sortBy('student_details.admission_no')">
-                                        Admission <i class="fa fa-sort{{ $sortField === 'student_details.admission_no' ? '-' . $sortDirection : '' }}"></i>
+                                        Admission No <i class="fa fa-sort{{ $sortField === 'student_details.admission_no' ? '-' . $sortDirection : '' }}"></i>
                                     </button>
                                 </th>
                                 <th>
@@ -146,10 +146,13 @@
                                 </th>
                                 <th>
                                     <button type="button" class="th-sort {{ $sortField === 'student_details.grade' ? 'is-on' : '' }}" wire:click="sortBy('student_details.grade')">
-                                        Class <i class="fa fa-sort{{ $sortField === 'student_details.grade' ? '-' . $sortDirection : '' }}"></i>
+                                        Grade <i class="fa fa-sort{{ $sortField === 'student_details.grade' ? '-' . $sortDirection : '' }}"></i>
                                     </button>
                                 </th>
+                                <th>Section</th>
+                                <th>Status</th>
                                 <th>Card</th>
+                                <th>Card Status</th>
                                 <th class="num">Opening</th>
                                 <th class="num">
                                     <button type="button" class="th-sort {{ $sortField === 'period_in' ? 'is-on' : '' }}" wire:click="sortBy('period_in')">
@@ -161,15 +164,15 @@
                                         Spent <i class="fa fa-sort{{ $sortField === 'period_out' ? '-' . $sortDirection : '' }}"></i>
                                     </button>
                                 </th>
-                                <th title="Paid pre-orders served after the period">Ordered Till</th>
-                                <th class="num">
+                                <th class="wrap" title="The last day with a paid pre-order after the period">Order Placed Till</th>
+                                <th class="num wrap" title="Paid pre-orders served after the period">
                                     <button type="button" class="th-sort {{ $sortField === 'order_placed_amount' ? 'is-on' : '' }}" wire:click="sortBy('order_placed_amount')">
-                                        Ordered <i class="fa fa-sort{{ $sortField === 'order_placed_amount' ? '-' . $sortDirection : '' }}"></i>
+                                        Order Placed Amount <i class="fa fa-sort{{ $sortField === 'order_placed_amount' ? '-' . $sortDirection : '' }}"></i>
                                     </button>
                                 </th>
                                 <th class="num">
                                     <button type="button" class="th-sort {{ $sortField === 'closing_balance' ? 'is-on' : '' }}" wire:click="sortBy('closing_balance')">
-                                        Balance <i class="fa fa-sort{{ $sortField === 'closing_balance' ? '-' . $sortDirection : '' }}"></i>
+                                        Closing Balance <i class="fa fa-sort{{ $sortField === 'closing_balance' ? '-' . $sortDirection : '' }}"></i>
                                     </button>
                                 </th>
                             </tr>
@@ -181,7 +184,12 @@
                                     <td>
                                         <a href="{{ route('student::view', $row->id) }}" class="nm">{{ $row->name }}</a>
                                     </td>
-                                    <td>{{ trim(implode(' - ', array_filter([$row->grade, $row->section]))) ?: '—' }}</td>
+                                    <td class="{{ filled($row->grade) ? '' : 'zero' }}">{{ filled($row->grade) ? $row->grade : '—' }}</td>
+                                    <td class="{{ filled($row->section) ? '' : 'zero' }}">{{ filled($row->section) ? $row->section : '—' }}</td>
+                                    <td>
+                                        <span class="tag {{ $row->student_status === 'active' ? '' : 'off' }}">{{ \App\Models\StudentDetail::STATUSES[$row->student_status] ?? ucfirst($row->student_status) }}</span>
+                                    </td>
+                                    <td class="nowrap {{ $row->card_uid ? '' : 'zero' }}">{{ $row->card_uid ?: '—' }}</td>
                                     <td>
                                         @if (! $row->card_uid)
                                             <span class="tag off">No card</span>
@@ -191,16 +199,16 @@
                                             <span class="tag">Active</span>
                                         @endif
                                     </td>
-                                    <td class="num {{ (float) $row->opening_balance == 0.0 ? 'zero' : '' }}">{{ currency($row->opening_balance) }}</td>
+                                    <td class="num {{ (float) $row->opening_balance == 0.0 ? 'zero' : '' }}">{{ (float) $row->opening_balance == 0.0 ? '—' : currency($row->opening_balance) }}</td>
                                     <td class="num {{ $row->period_in > 0 ? 'in' : 'zero' }}">{{ $row->period_in > 0 ? currency($row->period_in) : '—' }}</td>
                                     <td class="num {{ $row->period_out > 0 ? 'out' : 'zero' }}">{{ $row->period_out > 0 ? currency($row->period_out) : '—' }}</td>
-                                    <td class="{{ $row->order_placed_till ? '' : 'zero' }}">{{ $row->order_placed_till ? \Illuminate\Support\Carbon::parse($row->order_placed_till)->format('d M Y') : '—' }}</td>
+                                    <td class="nowrap {{ $row->order_placed_till ? '' : 'zero' }}">{{ $row->order_placed_till ? \Illuminate\Support\Carbon::parse($row->order_placed_till)->format('d-M-Y') : '—' }}</td>
                                     <td class="num {{ $row->order_placed_amount > 0 ? 'out' : 'zero' }}">{{ $row->order_placed_amount > 0 ? currency($row->order_placed_amount) : '—' }}</td>
                                     <td class="num bal {{ $row->closing_balance < 0 ? 'neg' : '' }}">{{ currency($row->closing_balance) }}</td>
                                 </tr>
                             @empty
                                 <tr>
-                                    <td colspan="10">
+                                    <td colspan="13">
                                         <div class="empty">
                                             <div class="empty__ring"><i class="fa fa-credit-card"></i></div>
                                             <h4>No students match these filters</h4>

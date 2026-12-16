@@ -2,6 +2,7 @@
 
 use App\Actions\Sale\CreateAction as SaleCreateAction;
 use App\Actions\Student\ManualEntryAction;
+use App\Exports\StudentWalletReportExport;
 use App\Livewire\Report\Student\QPayRechargeReport;
 use App\Livewire\Report\Student\WalletReport;
 use App\Models\Account;
@@ -53,6 +54,18 @@ it('lists every student with opening, movement and closing balance', function ()
         ->assertSee('-10.00'); // Omar: 20 in, 30 spent — overdrawn
 });
 
+it('shows the same columns as the Excel sheet, in the same order', function (): void {
+    $this->sara->studentDetail->update(['grade' => '12', 'section' => 'E']);
+
+    $report = Livewire::test(WalletReport::class)
+        ->assertSeeInOrder(['Omar Ahmed', 'Grade 2', 'Active', '0A0B0C0D', 'Sara Ahmed', '12', 'E', 'Active', $this->sara->studentDetail->card_uid]);
+
+    preg_match_all('/<th\b[^>]*>(.*?)<\/th>/s', $report->html(), $headings);
+
+    expect(array_map(fn (string $heading): string => trim(strip_tags($heading)), $headings[1]))
+        ->toBe((new StudentWalletReportExport())->headings());
+});
+
 it('totals to what the books say the school holds for families', function (): void {
     $ledger = -1 * JournalEntry::whereIn('account_id', Account::student()->pluck('id'))
         ->selectRaw('COALESCE(SUM(debit), 0) - COALESCE(SUM(credit), 0) as balance')
@@ -88,7 +101,26 @@ it('separates the opening balance from the period, and filters', function (): vo
         ->toBe(['Omar Ahmed']);
 });
 
+it('offers today and yesterday as period shortcuts', function (): void {
+    $this->travelTo('2026-12-16 10:00:00');
+
+    $report = Livewire::test(WalletReport::class)
+        ->assertSeeInOrder(['Today', 'Yesterday', 'This month', 'Last month', 'Last 30 days'])
+        ->call('setRange', 'today')
+        ->assertSet('from_date', '2026-12-16')
+        ->assertSet('to_date', '2026-12-16');
+    expect($report->instance()->currentRange())->toBe('today');
+
+    $report->call('setRange', 'yesterday')
+        ->assertSet('from_date', '2026-12-15')
+        ->assertSet('to_date', '2026-12-15');
+    expect($report->instance()->currentRange())->toBe('yesterday');
+});
+
 it('sets the period from the rail shortcuts and resets every filter', function (): void {
+    // Mid-month: on the 1st, "This month" and "Today" are the same dates.
+    $this->travelTo('2026-12-16 10:00:00');
+
     $report = Livewire::test(WalletReport::class)->call('setRange', 'last_month');
 
     expect($report->get('from_date'))->toBe(now()->subMonthNoOverflow()->startOfMonth()->toDateString())
