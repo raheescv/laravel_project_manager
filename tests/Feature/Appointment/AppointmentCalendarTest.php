@@ -1,11 +1,14 @@
 <?php
 
+use App\Livewire\Appointment\Page;
+use App\Livewire\Appointment\Table;
 use App\Models\Appointment;
 use App\Models\AppointmentItem;
 use App\Models\Sale;
 use App\Models\User;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
+use Livewire\Livewire;
 use Spatie\Permission\Models\Permission;
 use Tests\Support\PosWorld;
 use Tests\Support\SalonCalendar;
@@ -307,14 +310,13 @@ function editBooking(User $user, Appointment $appointment, array $data)
         'account_id' => test()->customer,
         'date' => test()->date,
         'start_time' => '10:00',
-        'minutes' => 45,
         'status' => 'pending',
         'notes' => null,
         ...$data,
     ]);
 }
 
-it('edits a booking in one go: day, time, length, status, notes and services', function (): void {
+it('edits a booking in one go: day, times, lengths, status, notes and services', function (): void {
     $this->admin->givePermissionTo(Permission::findOrCreate('appointment.delete', 'web'));
     $appointment = SalonCalendar::appointment($this->world, "{$this->date} 10:00", "{$this->date} 11:45", [[$this->cut, $this->stylist], [$this->colour, $this->stylist]]);
     $cutLine = $appointment->items()->where('service_id', $this->cut->id)->sole();
@@ -324,12 +326,11 @@ it('edits a booking in one go: day, time, length, status, notes and services', f
     editBooking($this->admin, $appointment, [
         'date' => $newDate,
         'start_time' => '14:15',
-        'minutes' => 90,
         'status' => 'confirmed',
         'notes' => 'Allergic to ammonia',
         'items' => [
-            ['id' => $cutLine->id, 'service_id' => $this->cut->id, 'employee_id' => $this->colourist->id],
-            ['service_id' => $blowDry->id, 'employee_id' => $this->stylist->id],
+            ['id' => $cutLine->id, 'service_id' => $this->cut->id, 'employee_id' => $this->colourist->id, 'start_time' => "{$newDate} 14:15", 'minutes' => 45],
+            ['service_id' => $blowDry->id, 'employee_id' => $this->stylist->id, 'start_time' => "{$newDate} 15:00", 'minutes' => 45],
         ],
     ])
         ->assertSuccessful()
@@ -347,7 +348,7 @@ it('replaces an appointment\'s only service without losing the appointment', fun
     $this->admin->givePermissionTo(Permission::findOrCreate('appointment.delete', 'web'));
     $appointment = SalonCalendar::appointment($this->world, "{$this->date} 10:00", "{$this->date} 10:45", [[$this->cut, $this->stylist]]);
 
-    editBooking($this->admin, $appointment, ['minutes' => 60, 'items' => [['service_id' => $this->colour->id, 'employee_id' => $this->stylist->id]]])
+    editBooking($this->admin, $appointment, ['items' => [['service_id' => $this->colour->id, 'employee_id' => $this->stylist->id]]])
         ->assertSuccessful();
 
     expect($appointment->fresh())->not->toBeNull()
@@ -393,4 +394,132 @@ it('refuses to edit a finished appointment, or as a staff-scoped employee', func
 
     editBooking($this->admin, $finished, ['items' => $items])->assertUnprocessable();
     editBooking($this->stylist, $own, ['items' => $items])->assertForbidden();
+});
+
+/** "HH:MM-HH:MM" of each service, by service id. */
+function serviceTimes(Appointment $appointment): array
+{
+    return $appointment->items()->orderBy('start_time')->get()
+        ->mapWithKeys(fn (AppointmentItem $item): array => [$item->service_id => $item->start_time->format('H:i').'-'.$item->end_time->format('H:i')])
+        ->all();
+}
+
+function bookAt(array $items, string $start = '10:00')
+{
+    return calendarAs(test()->admin)->postJson(test()->world->url('/appointment/calendar'), [
+        'account_id' => test()->customer,
+        'date' => test()->date,
+        'start_time' => $start,
+        'status' => 'pending',
+        'items' => $items,
+    ]);
+}
+
+it('gives each service its own time, one after another unless told otherwise', function (): void {
+    $id = bookAt([
+        ['service_id' => $this->cut->id, 'employee_id' => $this->stylist->id],
+        ['service_id' => $this->colour->id, 'employee_id' => $this->colourist->id],
+    ])
+        ->assertSuccessful()
+        ->assertJsonPath('data.items.0.start', "{$this->date} 10:00")
+        ->assertJsonPath('data.items.1.start', "{$this->date} 10:45")
+        ->assertJsonPath('data.items.1.end', "{$this->date} 11:45")
+        ->json('data.id');
+
+    expect(serviceTimes(Appointment::findOrFail($id)))->toBe([$this->cut->id => '10:00-10:45', $this->colour->id => '10:45-11:45']);
+});
+
+it('holds an employee only during their own service', function (): void {
+    SalonCalendar::appointment($this->world, "{$this->date} 10:00", "{$this->date} 11:45", [[$this->cut, $this->stylist], [$this->colour, $this->colourist]]);
+
+    bookAt([['service_id' => $this->cut->id, 'employee_id' => $this->colourist->id]])->assertSuccessful();
+    bookAt([['service_id' => $this->cut->id, 'employee_id' => $this->stylist->id]], '10:45')->assertSuccessful();
+    bookAt([['service_id' => $this->cut->id, 'employee_id' => $this->colourist->id]], '11:00')
+        ->assertUnprocessable()
+        ->assertJsonPath('message', 'Noor Colourist is busy 10:45 – 11:45 with another service.');
+});
+
+it('lets two employees serve a client at once, but not one employee do two services', function (): void {
+    $at = fn (User $colourist): array => [
+        ['service_id' => $this->cut->id, 'employee_id' => $this->stylist->id, 'start_time' => "{$this->date} 10:00"],
+        ['service_id' => $this->colour->id, 'employee_id' => $colourist->id, 'start_time' => "{$this->date} 10:00", 'minutes' => 75],
+    ];
+
+    bookAt($at($this->stylist))->assertUnprocessable()->assertJsonPath('message', 'Amira Stylist cannot do two services at the same time.');
+    bookAt($at($this->colourist))
+        ->assertSuccessful()
+        ->assertJsonPath('data.start', "{$this->date} 10:00")
+        ->assertJsonPath('data.end', "{$this->date} 11:15")
+        ->assertJsonPath('data.items.1.minutes', 75);
+});
+
+it('moves one service of a booking and leaves the other where it is', function (): void {
+    $appointment = SalonCalendar::appointment($this->world, "{$this->date} 10:00", "{$this->date} 11:45", [[$this->cut, $this->stylist], [$this->colour, $this->colourist]]);
+    [$cut, $colour] = $appointment->items()->orderBy('id')->get();
+
+    editBooking($this->admin, $appointment, ['items' => [
+        ['id' => $cut->id, 'service_id' => $this->cut->id, 'employee_id' => $this->stylist->id, 'start_time' => "{$this->date} 10:00", 'minutes' => 45],
+        ['id' => $colour->id, 'service_id' => $this->colour->id, 'employee_id' => $this->colourist->id, 'start_time' => "{$this->date} 14:00", 'minutes' => 60],
+    ]])
+        ->assertSuccessful()
+        ->assertJsonPath('data.end', "{$this->date} 15:00");
+
+    expect(serviceTimes($appointment))->toBe([$this->cut->id => '10:00-10:45', $this->colour->id => '14:00-15:00']);
+});
+
+it('adds a service at a time of its own', function (): void {
+    $appointment = SalonCalendar::appointment($this->world, "{$this->date} 10:00", "{$this->date} 10:45", [[$this->cut, $this->stylist]]);
+
+    calendarAs($this->admin)
+        ->postJson($this->world->url("/appointment/calendar/{$appointment->id}/services"), [
+            'items' => [['service_id' => $this->colour->id, 'employee_id' => $this->colourist->id, 'start_time' => "{$this->date} 09:30"]],
+        ])
+        ->assertSuccessful()
+        ->assertJsonPath('data.start', "{$this->date} 09:30")
+        ->assertJsonPath('data.end', "{$this->date} 10:45");
+});
+
+it('shows a staff-scoped employee the time of their own service', function (): void {
+    SalonCalendar::appointment($this->world, "{$this->date} 10:00", "{$this->date} 11:45", [[$this->cut, $this->stylist], [$this->colour, $this->colourist]]);
+
+    calendarAs($this->colourist->givePermissionTo('appointment.view'))
+        ->getJson($this->world->url("/appointment/calendar/data?from={$this->date}&to={$this->date}"))
+        ->assertSuccessful()
+        ->assertJsonPath('data.appointments.0.start', "{$this->date} 10:45")
+        ->assertJsonPath('data.appointments.0.end', "{$this->date} 11:45");
+});
+
+it('keeps the service times in the list page\'s form until the appointment itself moves', function (): void {
+    $appointment = SalonCalendar::appointment($this->world, "{$this->date} 10:00", "{$this->date} 11:45", [[$this->cut, $this->stylist], [$this->colour, $this->colourist]]);
+    calendarAs($this->admin);
+
+    $form = Livewire::test(Page::class)->call('edit', $appointment->id)->set('appointments.notes', 'Window seat')->call('save');
+    expect(serviceTimes($appointment))->toBe([$this->cut->id => '10:00-10:45', $this->colour->id => '10:45-11:45']);
+
+    $form->call('edit', $appointment->id)
+        ->set('appointments.start_time', "{$this->date} 12:00")
+        ->set('appointments.end_time', "{$this->date} 15:30")
+        ->call('save');
+    expect(serviceTimes($appointment))->toBe([$this->cut->id => '12:00-13:30', $this->colour->id => '13:30-15:30']);
+});
+
+it('lists each service with its own time', function (): void {
+    SalonCalendar::appointment($this->world, "{$this->date} 10:00", "{$this->date} 11:45", [[$this->cut, $this->stylist], [$this->colour, $this->colourist]]);
+    calendarAs($this->admin);
+
+    $rows = Livewire::test(Table::class)->set('filter.to_date', $this->date)->call('sortBy', 'appointment_items.start_time')->viewData('data');
+
+    expect($rows->map(fn ($row): string => $row->start_time->format('H:i').'-'.$row->end_time->format('H:i'))->sort()->values()->all())->toBe(['10:00-10:45', '10:45-11:45']);
+});
+
+it('gives the services of existing appointments their times when upgrading', function (): void {
+    $exact = SalonCalendar::appointment($this->world, "{$this->date} 10:00", "{$this->date} 11:45", [[$this->cut, $this->stylist], [$this->colour, $this->colourist]]);
+    $stretched = SalonCalendar::appointment($this->world, "{$this->date} 13:00", "{$this->date} 16:30", [[$this->cut, $this->stylist], [$this->colour, $this->colourist]]);
+    DB::table('appointment_items')->update(['start_time' => null, 'end_time' => null]);
+
+    $migration = require collect(glob(database_path('migrations/*_add_times_to_appointment_items_table.php')))->sole();
+    (fn () => $this->backfill())->call($migration);
+
+    expect(serviceTimes($exact))->toBe([$this->cut->id => '10:00-10:45', $this->colour->id => '10:45-11:45'])
+        ->and(serviceTimes($stretched))->toBe([$this->cut->id => '13:00-14:30', $this->colour->id => '14:30-16:30']);
 });

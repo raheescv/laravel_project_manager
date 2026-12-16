@@ -7,6 +7,7 @@ use App\Models\AppointmentItem;
 use App\Models\Product;
 use App\Models\User;
 use App\Models\UserHasBranch;
+use App\Services\Appointment\ServiceTimes;
 use Illuminate\Support\Str;
 
 /**
@@ -48,6 +49,8 @@ class SalonCalendar
     }
 
     /**
+     * One service after another, sharing out the appointment's time.
+     *
      * @param  list<array{0: Product, 1: User}>  $lines
      */
     public static function appointment(PosWorld $world, string $start, string $end, array $lines, string $status = 'pending'): Appointment
@@ -63,12 +66,12 @@ class SalonCalendar
             'created_by' => $world->user->id,
             'updated_by' => $world->user->id,
         ]);
-        foreach ($lines as [$service, $employee]) {
+        $items = array_map(fn (array $line): array => ['service_id' => $line[0]->id, 'employee_id' => $line[1]->id], $lines);
+        foreach (ServiceTimes::sharing($items, $appointment->start_time, $appointment->end_time) as $item) {
             AppointmentItem::create([
+                ...$item,
                 'tenant_id' => $world->tenant->id,
                 'appointment_id' => $appointment->id,
-                'service_id' => $service->id,
-                'employee_id' => $employee->id,
                 'created_by' => $world->user->id,
                 'updated_by' => $world->user->id,
             ]);

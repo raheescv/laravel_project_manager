@@ -549,6 +549,34 @@
 .sax-faces .sax-av:first-child { margin-left: 0; }
 .sax-ev.xs .sax-faces, .sax-ev.sm .sax-faces { display: none; }
 
+/* dragging a booking to another employee or start time */
+.sax-ev.movable { cursor: grab; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.sax-ev.dragging { z-index: 4; cursor: grabbing; transition: none; opacity: .92; box-shadow: 0 18px 30px -12px rgba(0, 0, 0, .5); }
+.sax-sh, .sax-col { transition: background-color .12s, opacity .12s; }
+.sax-sh.drop-no { opacity: .4; }
+.sax-col.drop-no { background-color: color-mix(in srgb, var(--text) 5%, transparent); }
+.sax-sh.drop-on { background-color: var(--surface); box-shadow: inset 2px 0 var(--acc), inset -2px 0 var(--acc), inset 0 2px var(--acc); }
+.sax-col.drop-on { background-color: var(--surface); box-shadow: inset 2px 0 var(--acc), inset -2px 0 var(--acc); }
+.sax-drop { position: absolute; left: 4px; right: 4px; border: 2px dashed var(--acc); border-radius: 10px; pointer-events: none; }
+.sax-drop.no { border-color: var(--now); }
+.sax-drop-tag {
+    position: absolute;
+    left: 50%;
+    z-index: 5;
+    transform: translate(-50%, calc(-100% - 5px));
+    width: max-content;
+    max-width: calc(100% - 8px);
+    padding: 4px 10px;
+    border-radius: 8px;
+    background: var(--acc);
+    color: #fff;
+    font-size: 12px;
+    font-weight: 600;
+    text-align: center;
+    pointer-events: none;
+}
+.sax-drop-tag.no { background: var(--now); }
+
 /* states ----------------------------------------------------------------- */
 .sax-empty {
     display: flex;
@@ -1117,11 +1145,20 @@
 .sax-slot.on { background: var(--acc); border-color: var(--acc); color: #fff; }
 .sax-slot:disabled { cursor: not-allowed; background: transparent; border-style: dashed; color: var(--text-3); }
 .sax-slot.busy:disabled { text-decoration: line-through; opacity: .75; }
-.sax-ends { display: flex; align-items: center; gap: 10px; margin-top: 9px; font-size: 12.5px; font-weight: 500; color: var(--text-2); }
-.sax-ends input { height: 36px; padding: 0 10px; border: 1px solid var(--border-2); border-radius: 10px; background: var(--surface); color: var(--text); color-scheme: light; font: inherit; font-weight: 600; font-variant-numeric: tabular-nums; }
-[data-bs-theme="dark"] .sax-ends input { color-scheme: dark; }
+.sax-ln .ln-time { margin-top: 6px; }
+.sax-chosen.when { --c: var(--acc); background: var(--surface); border-color: var(--border-2); }
+.sax-chosen.when .ic { display: grid; place-items: center; width: 26px; height: 26px; flex: none; border-radius: 50%; background: var(--acc-soft); color: var(--acc); font-size: 12px; }
+.sax-chosen.when b { font-variant-numeric: tabular-nums; }
+.sax-ln .sax-slots { max-height: 170px; overflow-y: auto; scrollbar-width: thin; }
+/* AM/PM times are wider */
+.sax.h12 .sax-slots { grid-template-columns: repeat(4, 1fr); }
+.sax.h12 .sax-upn .tm { width: 60px; }
+.sax.h12 .sax-nowtag { font-size: 9px; letter-spacing: -.02em; padding: 0; }
+.sax.h12 .sax-tl .tm b { font-size: 12px; white-space: nowrap; }
+.sax-ends { display: flex; flex-wrap: wrap; gap: 8px 14px; margin-top: 9px; }
+.sax-ends label { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 12px; font-weight: 500; color: var(--text-2); }
+.sax-ends input { width: 92px; height: 36px; padding: 0 10px; border: 1px solid var(--border-2); border-radius: 10px; background: var(--surface); color: var(--text); font: inherit; font-weight: 600; font-variant-numeric: tabular-nums; }
 .sax-ends input:focus { outline: 0; border-color: var(--acc); box-shadow: 0 0 0 3px color-mix(in srgb, var(--acc) 18%, transparent); }
-.sax-ends em { font-style: normal; color: var(--text-2); }
 .sax-bseg { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; }
 .sax-bseg button {
     height: 34px;
@@ -1154,9 +1191,6 @@
     outline: 0;
 }
 .sax-notes:focus { border-color: var(--acc); box-shadow: 0 0 0 3px color-mix(in srgb, var(--acc) 18%, transparent); }
-.sax-fixed { display: flex; align-items: flex-start; gap: 10px; padding: 9px 12px; border-radius: 12px; background: var(--surface); border: 1px solid var(--border); font-size: 12px; color: var(--text-2); }
-.sax-fixed > i { margin-top: 2px; color: var(--acc); }
-.sax-fixed b { color: var(--text); font-variant-numeric: tabular-nums; }
 .sax-bk-f { display: flex; align-items: center; gap: 14px; padding: 10px 18px; border-top: 1px solid var(--border); background: var(--surface); }
 .sax-bk-f .tot { margin-right: auto; min-width: 0; }
 .sax-bk-f .tot b { display: block; font-size: 17px; font-weight: 700; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }

@@ -182,24 +182,37 @@ class _BookingScreenState extends State<BookingScreen> {
     setState(() => _lines.add(BookingLine(service: s, employeeId: employeeId)));
   }
 
-  /// "Busy 10:00 – 10:45" when [staffId] has another booking while this one
-  /// runs with [s] added. Only the loaded day and a picked time can tell.
+  /// "Busy 10:00 – 10:45" when [staffId] is taken at the time [s] would get,
+  /// after the services already chosen. Only the loaded day and a picked time can tell.
   String? _staffNote(int staffId, SalonService s) {
-    final booked = widget.appointment;
-    final DateTime start, end;
-    if (booked != null) {
-      start = booked.start;
-      end = booked.end.add(Duration(minutes: _minutes + s.minutes));
-    } else {
-      if (_time == null || !DateUtils.isSameDay(_date, widget.date)) return null;
-      start = DateUtils.dateOnly(_date).add(Duration(minutes: _minuteOf(_time!)));
-      end = start.add(Duration(minutes: _minutes + s.minutes));
-    }
-    final clash = widget.day.appointments
-        .where((a) => !a.released && a.id != booked?.id && a.employeeIds.contains(staffId) && a.start.isBefore(end) && a.end.isAfter(start))
-        .firstOrNull;
-    return clash == null ? null : 'Busy ${hm(clash.start)} – ${hm(clash.end)}';
+    final begins = _begins;
+    if (begins == null) return null;
+    final from = begins + _minutes;
+    final clash = _busyOf(staffId).where((b) => b.from < from + s.minutes && b.to > from).firstOrNull;
+    return clash == null ? null : 'Busy ${_clock(clash.from)} – ${_clock(clash.to)}';
   }
+
+  /// Minute of the day the first chosen service starts: the picked time, or
+  /// where the appointment they are added to ends.
+  int? get _begins {
+    final booked = widget.appointment;
+    if (booked != null) return booked.end.difference(DateUtils.dateOnly(booked.start)).inMinutes;
+    return _time == null ? null : _minuteOf(_time!);
+  }
+
+  /// "10:45 – 11:45 · " of a chosen service: each has its own time, right after
+  /// the one before it. '' until a start is picked.
+  String _lineTime(BookingLine l) {
+    final begins = _begins;
+    if (begins == null) return '';
+    final from = begins + _offsetOf(l);
+    return '${_clock(from)} – ${_clock(from + l.service.minutes)} · ';
+  }
+
+  /// Minutes between the booking's start and [l]'s.
+  int _offsetOf(BookingLine l) => _lines.takeWhile((x) => x != l).fold(0, (s, x) => s + x.service.minutes);
+
+  String _clock(int minutes) => '${(minutes ~/ 60 % 24).toString().padLeft(2, '0')}:${(minutes % 60).toString().padLeft(2, '0')}';
 
   int get _minutes => _lines.fold(0, (s, l) => s + l.service.minutes);
 
@@ -214,18 +227,29 @@ class _BookingScreenState extends State<BookingScreen> {
     return int.parse(parts[0]) * 60 + int.parse(parts[1]);
   }
 
-  /// The bookings the chosen staff already have, in minutes of the loaded day.
-  /// Other days are not loaded; the server still refuses a clash there.
-  List<({int from, int to})> get _busyStretches {
-    if (!DateUtils.isSameDay(_date, widget.date)) return const [];
-    final staff = {for (final l in _lines) if (l.employeeId != null) l.employeeId!};
-    final midnight = DateUtils.dateOnly(_date);
+  /// When [staffId] already works that day, in minutes of it: during their own
+  /// services only. Other days are not loaded; the server still refuses a clash there.
+  List<({int from, int to})> _busyOf(int staffId) {
+    final date = widget.appointment?.start ?? _date;
+    if (!DateUtils.isSameDay(date, widget.date)) return const [];
+    final midnight = DateUtils.dateOnly(date);
     return [
       for (final a in widget.day.appointments)
-        if (!a.released && a.employeeIds.any(staff.contains))
-          (from: a.start.difference(midnight).inMinutes, to: a.end.difference(midnight).inMinutes),
+        if (!a.released)
+          for (final t in a.stretchesOf(staffId))
+            (from: t.start.difference(midnight).inMinutes, to: t.end.difference(midnight).inMinutes),
     ];
   }
+
+  /// What keeps the booking from starting, whoever it is that is busy. Each
+  /// stylist has to be free for their own service alone, so their stretches are
+  /// moved by where that service sits in the booking.
+  List<({int from, int to})> get _busyStretches => [
+        for (final l in _lines)
+          if (l.employeeId != null)
+            for (final b in _busyOf(l.employeeId!))
+              (from: b.from - _offsetOf(l) - l.service.minutes + _minutes, to: b.to - _offsetOf(l)),
+      ];
 
   /// Start times from 9:00 to 21:30, as far apart as the booking is long, from
   /// the next half hour on today. A time already picked stays on offer when
@@ -238,10 +262,10 @@ class _BookingScreenState extends State<BookingScreen> {
       if (_time != null && _minuteOf(_time!) >= now) _minuteOf(_time!),
     }.toList()
       ..sort();
-    return [for (final m in times) '${(m ~/ 60).toString().padLeft(2, '0')}:${(m % 60).toString().padLeft(2, '0')}'];
+    return [for (final m in times) _clock(m)];
   }
 
-  /// Whether a chosen staff member is already booked during [time].
+  /// Whether a chosen staff member is taken during their service when it all starts at [time].
   bool _busy(String time) {
     final from = _minuteOf(time);
     return _busyStretches.any((b) => b.from < from + _minutes && b.to > from);
@@ -606,7 +630,7 @@ class _BookingScreenState extends State<BookingScreen> {
                 Expanded(child: Text(i.name, style: ui(size: 12, weight: FontWeight.w700, color: p.ink))),
                 Text(i.employee.split(' ').first, style: ui(size: 11, weight: FontWeight.w600, color: p.textMuted)),
                 const SizedBox(width: 8),
-                Text('${i.minutes} min', style: ui(size: 11, weight: FontWeight.w600, color: p.textMuted)),
+                Text(i.timeLabel, style: ui(size: 11, weight: FontWeight.w600, color: p.textMuted)),
               ]),
             ),
         ]),
@@ -941,7 +965,7 @@ class _BookingScreenState extends State<BookingScreen> {
                 child: Text.rich(TextSpan(children: [
                   TextSpan(text: l.service.displayName, style: ui(size: 12.5, weight: FontWeight.w800, color: p.ink)),
                   TextSpan(
-                      text: '  ${l.service.minutes} min${l.service.price == null ? '' : ' · ${Money.plain(l.service.price)}'}',
+                      text: '  ${_lineTime(l)}${l.service.minutes} min${l.service.price == null ? '' : ' · ${Money.plain(l.service.price)}'}',
                       style: ui(size: 10.5, weight: FontWeight.w600, color: p.textMuted)),
                 ])),
               ),
@@ -1041,9 +1065,14 @@ class _BookingScreenState extends State<BookingScreen> {
     final names = [for (final s in widget.day.staff) if (staffIds.contains(s.id)) s.firstName];
     final loaded = DateUtils.isSameDay(_date, widget.date);
     final booked = loaded
-        ? (widget.day.appointments.where((a) => !a.released && a.employeeIds.any(staffIds.contains)).toList()
-          ..sort((a, b) => a.start.compareTo(b.start)))
-        : const <SalonAppointment>[];
+        ? ([
+            for (final a in widget.day.appointments)
+              if (!a.released)
+                for (final s in widget.day.staff)
+                  if (staffIds.contains(s.id))
+                    for (final t in a.stretchesOf(s.id)) (appointment: a, staff: s, start: t.start, end: t.end),
+          ]..sort((a, b) => a.start.compareTo(b.start)))
+        : const <({SalonAppointment appointment, CalendarStaff staff, DateTime start, DateTime end})>[];
     String? message;
     if (staffIds.isEmpty) {
       message = 'Pick who does a service to see their day.';
@@ -1061,30 +1090,28 @@ class _BookingScreenState extends State<BookingScreen> {
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
           decoration: BoxDecoration(color: p.cardSolid, borderRadius: BorderRadius.circular(14), border: Border.all(color: p.hairline)),
           child: Column(children: [
-            for (final a in booked)
+            for (final b in booked)
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: 7),
                 child: Row(children: [
                   Container(
                     width: 4,
                     height: 30,
-                    decoration: BoxDecoration(color: AppointmentStatus.color(a.status), borderRadius: BorderRadius.circular(2)),
+                    decoration: BoxDecoration(color: AppointmentStatus.color(b.appointment.status), borderRadius: BorderRadius.circular(2)),
                   ),
                   const SizedBox(width: 9),
                   Expanded(
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text('${hm(a.start)} – ${hm(a.end)}', style: ui(size: 12, weight: FontWeight.w800, color: p.ink)),
-                      Text(a.customerName, maxLines: 1, overflow: TextOverflow.ellipsis,
+                      Text('${hm(b.start)} – ${hm(b.end)}', style: ui(size: 12, weight: FontWeight.w800, color: p.ink)),
+                      Text(b.appointment.customerName, maxLines: 1, overflow: TextOverflow.ellipsis,
                           style: ui(size: 11, weight: FontWeight.w600, color: p.textMuted)),
                     ]),
                   ),
                   if (staffIds.length > 1)
-                    for (final s in widget.day.staff)
-                      if (a.employeeIds.contains(s.id) && staffIds.contains(s.id))
-                        Padding(
-                          padding: const EdgeInsets.only(left: 4),
-                          child: StaffAvatar(name: s.name, color: staffColor(s.id), size: 20),
-                        ),
+                    Padding(
+                      padding: const EdgeInsets.only(left: 4),
+                      child: StaffAvatar(name: b.staff.name, color: staffColor(b.staff.id), size: 20),
+                    ),
                 ]),
               ),
           ]),

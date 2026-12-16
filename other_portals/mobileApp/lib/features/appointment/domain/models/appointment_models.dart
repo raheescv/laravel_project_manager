@@ -68,8 +68,8 @@ class CalendarStaff extends Equatable {
   List<Object?> get props => [id, name, role];
 }
 
-/// One service of an appointment and who does it. [price] is null for a
-/// staff-scoped viewer.
+/// One service of an appointment, who does it and when. [price] is null for a
+/// staff-scoped viewer; [start] and [end] when the server is too old to send them.
 class AppointmentLine extends Equatable {
   const AppointmentLine({
     required this.id,
@@ -79,6 +79,8 @@ class AppointmentLine extends Equatable {
     required this.name,
     required this.minutes,
     this.price,
+    this.start,
+    this.end,
   });
 
   factory AppointmentLine.fromJson(Map<String, dynamic> j) => AppointmentLine(
@@ -89,6 +91,8 @@ class AppointmentLine extends Equatable {
         name: asStr(j['name']),
         minutes: asNum(j['minutes']).toInt(),
         price: j['price'] == null ? null : asNum(j['price']).toDouble(),
+        start: DateTime.tryParse(asStr(j['start'])),
+        end: DateTime.tryParse(asStr(j['end'])),
       );
 
   final int id;
@@ -98,10 +102,18 @@ class AppointmentLine extends Equatable {
   final String name;
   final int minutes;
   final double? price;
+  final DateTime? start;
+  final DateTime? end;
+
+  /// "10:00 – 10:45", or "45 min" when its time is not known.
+  String get timeLabel => start == null || end == null ? '$minutes min' : '${hm(start!)} – ${hm(end!)}';
 
   @override
-  List<Object?> get props => [id, serviceId, employeeId, employee, name, minutes, price];
+  List<Object?> get props => [id, serviceId, employeeId, employee, name, minutes, price, start, end];
 }
+
+/// A stretch of one employee's time on an appointment, and what they do in it.
+typedef StaffStretch = ({DateTime start, DateTime end, List<AppointmentLine> lines});
 
 class SalonAppointment extends Equatable {
   const SalonAppointment({
@@ -147,6 +159,23 @@ class SalonAppointment extends Equatable {
   int get minutes => end.difference(start).inMinutes;
   bool get released => AppointmentStatus.released.contains(status);
   Set<int> get employeeIds => {for (final i in items) i.employeeId};
+
+  /// When [employeeId] works on it: only during their own services, those back
+  /// to back as one stretch. Without service times, the whole appointment.
+  List<StaffStretch> stretchesOf(int employeeId) {
+    final out = <StaffStretch>[];
+    for (final i in items.where((i) => i.employeeId == employeeId)) {
+      final from = i.start ?? start, to = i.end ?? end;
+      final last = out.lastOrNull;
+      if (last != null && !from.isAfter(last.end)) {
+        out.last = (start: last.start, end: to.isAfter(last.end) ? to : last.end, lines: [...last.lines, i]);
+      } else {
+        out.add((start: from, end: to, lines: [i]));
+      }
+    }
+    return out;
+  }
+
   String get servicesLabel => items.map((i) => i.name).join(' · ');
 
   /// Null when any price is hidden.

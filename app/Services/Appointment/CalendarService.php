@@ -9,6 +9,7 @@ use App\Models\User;
 use App\Support\ProductColours;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Carbon;
 use RuntimeException;
 
@@ -24,7 +25,7 @@ class CalendarService
     public const DEFAULT_SERVICE_MINUTES = 30;
 
     /** What present() reads; eager-load it on every appointment passed in. */
-    public const RELATIONS = ['account:id,name,mobile', 'items:id,appointment_id,service_id,employee_id', 'items.service:id,name,time,mrp', 'items.employee:id,name'];
+    public const RELATIONS = ['account:id,name,mobile', 'items:id,appointment_id,service_id,employee_id,start_time,end_time', 'items.service:id,name,time,mrp', 'items.employee:id,name'];
 
     /** Statuses that no longer hold the staff member's time. */
     public const RELEASED_STATUSES = ['cancelled', 'no response'];
@@ -98,22 +99,22 @@ class CalendarService
     }
 
     /**
-     * One appointment as the page needs it.
+     * One appointment as the page needs it. Each service carries its own start
+     * and end; for a staff-scoped viewer the appointment lasts as long as theirs.
      *
      * @return array<string, mixed>
      */
     public function present(Appointment $appointment): array
     {
         $scoped = $this->staffScoped();
-        $items = $scoped
-            ? $appointment->items->where('employee_id', $this->viewer->id)
-            : $appointment->items;
+        $items = $this->visibleItems($appointment);
+        [$start, $end] = $this->visibleWindow($appointment);
 
         return [
             'id' => $appointment->id,
             'status' => $appointment->status,
-            'start' => $appointment->start_time->format('Y-m-d H:i'),
-            'end' => $appointment->end_time->format('Y-m-d H:i'),
+            'start' => $start->format('Y-m-d H:i'),
+            'end' => $end->format('Y-m-d H:i'),
             'notes' => $appointment->notes,
             'customer' => [
                 'id' => $scoped ? null : $appointment->account_id,
@@ -126,10 +127,38 @@ class CalendarService
                 'employee_id' => $item->employee_id,
                 'employee' => $item->employee?->name,
                 'name' => $item->service?->name,
-                'minutes' => self::minutesFor($item->service),
+                'start' => $item->start_time->format('Y-m-d H:i'),
+                'end' => $item->end_time->format('Y-m-d H:i'),
+                'minutes' => (int) $item->start_time->diffInMinutes($item->end_time),
                 'price' => $scoped ? null : (float) $item->service?->mrp,
             ])->values()->all(),
         ];
+    }
+
+    /**
+     * The services of an appointment this viewer may see, in the order they take place.
+     *
+     * @return Collection<int, AppointmentItem>
+     */
+    private function visibleItems(Appointment $appointment): Collection
+    {
+        return $appointment->items
+            ->when($this->staffScoped(), fn (Collection $items): Collection => $items->where('employee_id', $this->viewer->id))
+            ->sortBy(['start_time', 'id'])
+            ->values();
+    }
+
+    /**
+     * When the appointment takes place for this viewer: the whole of it, or for
+     * a staff-scoped one only their own services.
+     *
+     * @return array{0: CarbonInterface, 1: CarbonInterface}
+     */
+    private function visibleWindow(Appointment $appointment): array
+    {
+        $items = $this->staffScoped() ? $this->visibleItems($appointment) : collect();
+
+        return $items->isEmpty() ? [$appointment->start_time, $appointment->end_time] : ServiceTimes::window($items);
     }
 
     /**
@@ -213,13 +242,13 @@ class CalendarService
 
     /**
      * What Appointment\CreateAction needs for a new booking: each service with
-     * who does it (a staff-scoped viewer does all of them), ending once the
-     * services are done.
+     * who does it (a staff-scoped viewer does all of them) and when: at its own
+     * time, or right after the one before it, from start_time on.
      *
-     * @param  array{account_id: int|string, date: string, start_time: string, status: string, notes?: ?string, items: list<array{service_id: int|string, employee_id?: int|string|null}>}  $data
+     * @param  array{account_id: int|string, date: string, start_time: string, status: string, notes?: ?string, items: list<array{service_id: int|string, employee_id?: int|string|null, start_time?: ?string, minutes?: int|string|null}>}  $data
      * @return array<string, mixed>
      *
-     * @throws RuntimeException when one of the staff is busy in that window
+     * @throws RuntimeException when one of the staff is busy then
      */
     public function bookingPayload(array $data): array
     {
@@ -227,27 +256,34 @@ class CalendarService
             ->unique(fn (array $item): string => $item['service_id'].'-'.$item['employee_id'])
             ->values()
             ->all();
-        $start = Carbon::parse($data['date'].' '.$data['start_time']);
-        $end = $start->copy()->addMinutes(self::minutesOfItems($items));
-
-        $this->guardClash(array_values(array_unique(array_column($items, 'employee_id'))), $start, $end);
+        $attributes = $this->bookingAttributes($data, $items);
+        $this->guardClash($attributes['items']);
 
         return [
-            ...$this->bookingAttributes($data, $start, $end, $items),
+            ...$attributes,
             'branch_id' => $this->branchId,
             'color' => '#3788d8',
         ];
     }
 
     /**
-     * What a new and an edited booking save alike.
+     * What a new and an edited booking save alike: the appointment runs from
+     * its first service to its last.
      *
      * @param  array<string, mixed>  $data
-     * @param  list<array{id?: int, service_id: int, employee_id: int}>  $items
+     * @param  list<array<string, mixed>>  $items
      * @return array<string, mixed>
+     *
+     * @throws RuntimeException when the services lie more than a day apart
      */
-    private function bookingAttributes(array $data, CarbonInterface $start, CarbonInterface $end, array $items): array
+    private function bookingAttributes(array $data, array $items): array
     {
+        $items = ServiceTimes::inSequence($items, Carbon::parse($data['date'].' '.$data['start_time']));
+        [$start, $end] = ServiceTimes::window($items);
+        if ($start->diffInMinutes($end) > 1440) {
+            throw new RuntimeException('An appointment cannot be longer than a day.');
+        }
+
         return [
             'account_id' => (int) $data['account_id'],
             'start_time' => $start->format('Y-m-d H:i:s'),
@@ -263,10 +299,10 @@ class CalendarService
      * A service sent without its line id takes over the line of the same
      * service that was left out, so removing and re-adding one only changes it.
      *
-     * @param  array{account_id: int|string, date: string, start_time: string, minutes: int|string, status: string, notes?: ?string, items: list<array{id?: int|string|null, service_id: int|string, employee_id: int|string}>}  $data
+     * @param  array{account_id: int|string, date: string, start_time: string, status: string, notes?: ?string, items: list<array{id?: int|string|null, service_id: int|string, employee_id: int|string, start_time?: ?string, minutes?: int|string|null}>}  $data
      * @return array<string, mixed>
      *
-     * @throws RuntimeException when one of the staff is busy in that window
+     * @throws RuntimeException when one of the staff is busy then
      */
     public function editedPayload(Appointment $appointment, array $data): array
     {
@@ -286,28 +322,28 @@ class CalendarService
                 ...($line ? ['id' => $line->id] : []),
                 'service_id' => (int) $item['service_id'],
                 'employee_id' => (int) $item['employee_id'],
+                ...self::sentTime($item),
             ];
         }
 
-        $start = Carbon::parse($data['date'].' '.$data['start_time']);
-        $end = $start->copy()->addMinutes((int) $data['minutes']);
+        $attributes = $this->bookingAttributes($data, $items);
         if (! in_array($data['status'], self::RELEASED_STATUSES, true)) {
-            $this->guardClash(array_values(array_unique(array_column($items, 'employee_id'))), $start, $end, $appointment->id);
+            $this->guardClash($attributes['items'], $appointment->id);
         }
 
         return [
-            ...$this->bookingAttributes($data, $start, $end, $items),
+            ...$attributes,
             'branch_id' => $appointment->branch_id,
             'removed_item_ids' => $left->modelKeys(),
         ];
     }
 
     /**
-     * The services to add to an appointment, each with who does it, once the
-     * longer appointment is known to fit everyone's day.
+     * The services to add to an appointment, each with who does it and when: at
+     * its own time, or after the services already there.
      *
-     * @param  list<array{service_id: int|string, employee_id?: int|string|null}>  $items
-     * @return list<array{service_id: int, employee_id: int}>
+     * @param  list<array{service_id: int|string, employee_id?: int|string|null, start_time?: ?string, minutes?: int|string|null}>  $items
+     * @return list<array<string, mixed>>
      *
      * @throws RuntimeException when a service has nobody on it or someone is busy
      */
@@ -318,15 +354,15 @@ class CalendarService
             throw new RuntimeException('Choose who does each service.');
         }
 
-        $employees = $appointment->items->pluck('employee_id')->merge(array_column($items, 'employee_id'))->unique()->values()->all();
-        $this->guardClash($employees, $appointment->start_time, $appointment->end_time->copy()->addMinutes(self::minutesOfItems($items)), $appointment->id);
+        $items = ServiceTimes::inSequence($items, $this->visibleWindow($appointment)[1]);
+        $this->guardClash($items);
 
         return $items;
     }
 
     /**
-     * @param  list<array{service_id: int|string, employee_id?: int|string|null}>  $items
-     * @return list<array{service_id: int, employee_id: int}>
+     * @param  list<array<string, mixed>>  $items
+     * @return list<array<string, mixed>>
      */
     private function assignStaff(array $items): array
     {
@@ -335,30 +371,32 @@ class CalendarService
         return array_values(array_map(fn (array $item): array => [
             'service_id' => (int) $item['service_id'],
             'employee_id' => $scoped ? (int) $this->viewer->id : (int) ($item['employee_id'] ?? 0),
+            ...self::sentTime($item),
         ], $items));
     }
 
     /**
-     * @param  list<int>  $employeeIds
+     * The time a service was sent with, if any.
      *
-     * @throws RuntimeException
+     * @param  array<string, mixed>  $item
+     * @return array<string, mixed>
      */
-    private function guardClash(array $employeeIds, CarbonInterface $start, CarbonInterface $end, ?int $ignoreAppointmentId = null): void
+    private static function sentTime(array $item): array
     {
-        $clash = self::clash($employeeIds, $start, $end, $ignoreAppointmentId);
-        if ($clash) {
-            throw new RuntimeException($clash);
-        }
+        return array_filter(array_intersect_key($item, ['start_time' => true, 'minutes' => true]));
     }
 
     /**
-     * @param  list<array{service_id: int}>  $items
+     * @param  list<array<string, mixed>>  $items
+     *
+     * @throws RuntimeException
      */
-    public static function minutesOfItems(array $items): int
+    private function guardClash(array $items, ?int $ignoreAppointmentId = null): void
     {
-        $services = Product::query()->whereKey(array_column($items, 'service_id'))->get(['id', 'time'])->keyBy('id');
-
-        return array_sum(array_map(fn (array $item): int => self::minutesFor($services->get($item['service_id'])), $items));
+        $clash = self::clash($items, $ignoreAppointmentId);
+        if ($clash) {
+            throw new RuntimeException($clash);
+        }
     }
 
     public static function minutesFor(?Product $service): int
@@ -369,31 +407,40 @@ class CalendarService
     }
 
     /**
-     * The first booking that keeps one of these employees busy inside the window, as a sentence, or null.
+     * Why these services cannot take place when they are planned, as a sentence,
+     * or null: an employee is held only during their own services, by another
+     * booking or by another of these services.
      *
-     * @param  list<int>  $employeeIds
+     * @param  list<array<string, mixed>>  $items  each with employee_id, start_time and end_time
      */
-    public static function clash(array $employeeIds, CarbonInterface $start, CarbonInterface $end, ?int $ignoreAppointmentId = null): ?string
+    public static function clash(array $items, ?int $ignoreAppointmentId = null): ?string
     {
-        $item = AppointmentItem::query()
-            ->whereIn('employee_id', $employeeIds)
-            ->whereHas('appointment', fn (Builder $q) => $q
-                ->whereNotIn('status', self::RELEASED_STATUSES)
-                ->where('start_time', '<', $end)
-                ->where('end_time', '>', $start)
-                ->when($ignoreAppointmentId, fn (Builder $q, int $id) => $q->whereKeyNot($id)))
-            ->with(['employee:id,name', 'appointment:id,start_time,end_time'])
-            ->first();
-
-        if (! $item) {
-            return null;
+        foreach ($items as $index => $item) {
+            foreach (array_slice($items, $index + 1) as $other) {
+                if ($item['employee_id'] === $other['employee_id'] && $item['start_time'] < $other['end_time'] && $item['end_time'] > $other['start_time']) {
+                    return sprintf('%s cannot do two services at the same time.', User::query()->whereKey($item['employee_id'])->value('name') ?? 'The staff member');
+                }
+            }
         }
 
-        return sprintf(
-            '%s is busy %s – %s with another appointment.',
-            $item->employee?->name ?? 'The staff member',
-            $item->appointment->start_time->format('H:i'),
-            $item->appointment->end_time->format('H:i'),
-        );
+        $busy = AppointmentItem::query()
+            ->where(function (Builder $query) use ($items): void {
+                foreach ($items as $item) {
+                    $query->orWhere(fn (Builder $q) => $q
+                        ->where('employee_id', $item['employee_id'])
+                        ->where('start_time', '<', $item['end_time'])
+                        ->where('end_time', '>', $item['start_time']));
+                }
+            })
+            ->whereHas('appointment', fn (Builder $q) => $q
+                ->whereNotIn('status', self::RELEASED_STATUSES)
+                ->when($ignoreAppointmentId, fn (Builder $q, int $id) => $q->whereKeyNot($id)))
+            ->with('employee:id,name')
+            ->orderBy('start_time')
+            ->first();
+
+        return $busy
+            ? sprintf('%s is busy %s – %s with another service.', $busy->employee?->name ?? 'The staff member', $busy->start_time->format('H:i'), $busy->end_time->format('H:i'))
+            : null;
     }
 }

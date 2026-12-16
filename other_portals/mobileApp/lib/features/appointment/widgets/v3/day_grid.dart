@@ -265,14 +265,15 @@ class _DayGridState extends State<DayGrid> {
   List<Widget> _blocks(CalendarStaff s, int index, double column, int fromHour) {
     final dayStart = _at(fromHour);
     return [
-      for (final a in widget.appointments.where((a) => a.employeeIds.contains(s.id)))
-        Positioned(
-          left: index * column + 4,
-          width: column - 8,
-          top: (a.start.difference(dayStart).inMinutes * _perMinute).clamp(0.0, double.infinity) + 1,
-          height: (a.minutes * _perMinute - 3).clamp(22.0, double.infinity),
-          child: _Block(appointment: a, staffId: s.id, onTap: () => widget.onOpen(a)),
-        ),
+      for (final a in widget.appointments)
+        for (final t in a.stretchesOf(s.id))
+          Positioned(
+            left: index * column + 4,
+            width: column - 8,
+            top: (t.start.difference(dayStart).inMinutes * _perMinute).clamp(0.0, double.infinity) + 1,
+            height: (t.end.difference(t.start).inMinutes * _perMinute - 3).clamp(22.0, double.infinity),
+            child: _Block(appointment: a, stretch: t, onTap: () => widget.onOpen(a)),
+          ),
     ];
   }
 
@@ -316,10 +317,10 @@ class _DayGridState extends State<DayGrid> {
 /// One booking in a staff column: time, client, and, when tall enough, the
 /// services this person does and the status.
 class _Block extends StatelessWidget {
-  const _Block({required this.appointment, required this.staffId, required this.onTap});
+  const _Block({required this.appointment, required this.stretch, required this.onTap});
 
   final SalonAppointment appointment;
-  final int staffId;
+  final StaffStretch stretch;
   final VoidCallback onTap;
 
   @override
@@ -328,7 +329,7 @@ class _Block extends StatelessWidget {
     final a = appointment;
     final c = AppointmentStatus.color(a.status);
     final released = a.released;
-    final services = a.items.where((i) => i.employeeId == staffId).map((i) => i.name).join(' · ');
+    final services = stretch.lines.map((i) => i.name).join(' · ');
     return GestureDetector(
       onTap: onTap,
       child: LayoutBuilder(builder: (context, box) {
@@ -347,7 +348,7 @@ class _Block extends StatelessWidget {
                 padding: EdgeInsets.fromLTRB(7, h < 40 ? 2 : 6, 6, 4),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   if (h >= 40)
-                    Text('${hm(a.start)} – ${hm(a.end)}',
+                    Text('${hm(stretch.start)} – ${hm(stretch.end)}',
                         maxLines: 1, style: ui(size: 9.5, weight: FontWeight.w800, color: c)),
                   Text(
                     a.customerName,

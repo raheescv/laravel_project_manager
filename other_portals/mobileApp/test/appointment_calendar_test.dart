@@ -278,4 +278,39 @@ void main() {
     expect(find.descendant(of: find.byType(BookingScreen), matching: find.textContaining('Hair Wash · Long', findRichText: true)),
         findsOneWidget);
   });
+
+  test('an employee is held only during their own services', () {
+    Map<String, dynamic> line(int id, int staff, String from, String to) =>
+        {'id': id, 'service_id': id, 'employee_id': staff, 'name': 'S$id', 'minutes': 30, 'start': '2026-12-11 $from', 'end': '2026-12-11 $to'};
+    SalonAppointment read(List<Map<String, dynamic>> items) =>
+        SalonAppointment.fromJson({'id': 1, 'status': 'pending', 'start': '2026-12-11 17:45', 'end': '2026-12-11 19:10', 'items': items});
+    List<String> of(SalonAppointment a, int staff) => [for (final t in a.stretchesOf(staff)) '${hm(t.start)}-${hm(t.end)} ${t.lines.length}'];
+
+    final a = read([line(1, 1, '17:45', '18:45'), line(2, 1, '18:45', '18:50'), line(3, 2, '18:50', '19:10')]);
+    expect(of(a, 1), ['17:45-18:50 2']);
+    expect(of(a, 2), ['18:50-19:10 1']);
+    expect(of(a, 3), isEmpty);
+    expect(a.items.last.timeLabel, '18:50 – 19:10');
+    // An older server sends no service times: the whole appointment, as before.
+    expect(of(read([line(1, 1, '17:45', '18:45')..remove('start')..remove('end')]), 1), ['17:45-19:10 1']);
+  });
+
+  testWidgets('each service of a booking shows its own time', (tester) async {
+    await pumpAt(tester, tablet);
+
+    await tester.tap(find.text('New booking'));
+    await tester.pumpAndSettle();
+    Finder inForm(String text) => find.descendant(of: find.byType(BookingScreen), matching: find.text(text));
+    for (final (service, staff) in [('Gel Manicure', 'Hana Yusuf'), ('Haircut & Blow-dry', 'Amira Haddad')]) {
+      await tester.tap(inForm(service));
+      await tester.pumpAndSettle();
+      await tester.tap(find.descendant(of: find.byKey(const ValueKey('staff-picker')), matching: find.text(staff)));
+      await tester.pumpAndSettle();
+    }
+    await tester.tap(inForm('16:30'));
+    await tester.pump();
+    Finder line(String text) => find.descendant(of: find.byType(BookingScreen), matching: find.textContaining(text, findRichText: true));
+    expect(line('16:30 – 17:00 · 30 min'), findsOneWidget);
+    expect(line('17:00 – 17:45 · 45 min'), findsOneWidget);
+  });
 }

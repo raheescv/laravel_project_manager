@@ -82,14 +82,27 @@
                         <div class="sax-have">
                             <div v-for="item in existing" :key="item.id" class="row-have">
                                 <span class="sax-av" :style="{ '--c': staffColour(item.employee_id) }">{{ initials(item.employee || viewer.name) }}</span>
-                                <span class="x"><b>{{ item.name }}</b><small>{{ item.employee || viewer.name }} · {{ item.minutes }} min</small></span>
+                                <span class="x"><b>{{ item.name }}</b><small>{{ item.employee || viewer.name }} · {{ timeRange(item) }}</small></span>
                                 <span v-if="item.price !== null" class="sp">{{ formatMoney(item.price) }}</span>
                             </div>
                             <div v-if="!existing.length" class="sax-hint">No services on this appointment yet.</div>
                         </div>
                     </template>
-                    <div class="sax-step" :class="{ gap: !isWhole }">
-                        <span v-if="isWhole">3</span><span v-else><i class="fa fa-plus"></i></span>{{ !isWhole ? 'New services' : viewer.staff ? 'Added services' : 'Staff for each service' }}<em v-if="lines.length">{{ lines.length }} {{ isEdit ? 'booked' : 'added' }}</em>
+                    <template v-else>
+                        <div class="sax-step"><span>3</span>Day</div>
+                        <div class="sax-days">
+                            <button v-for="day in dayChoices" :key="day" type="button" class="sax-day" :class="{ on: day === bookingDate }" @click="bookingDate = day">
+                                <small>{{ day === today ? 'Today' : dayLabel(day, { weekday: 'short' }) }}</small>
+                                <b>{{ Number(day.slice(8, 10)) }}</b>
+                            </button>
+                            <label class="sax-day pick" title="Another date">
+                                <small>Other</small><b><i class="fa fa-calendar"></i></b>
+                                <input type="date" :min="today" :value="bookingDate" @change="bookingDate = $event.target.value || bookingDate" />
+                            </label>
+                        </div>
+                    </template>
+                    <div class="sax-step gap">
+                        <span v-if="isWhole">4</span><span v-else><i class="fa fa-plus"></i></span>{{ !isWhole ? 'New services' : viewer.staff ? 'Time for each service' : 'Staff & time for each service' }}<em v-if="lines.length">{{ lines.length }} {{ isEdit ? 'booked' : 'added' }}</em>
                     </div>
                     <div v-if="viewer.staff" class="sax-privacy block"><i class="fa fa-lock"></i>Services you add are assigned to you</div>
                     <div v-if="!lines.length" class="sax-empty slim dashed">
@@ -112,7 +125,7 @@
                                 <div v-else-if="line.employee_id && !line.picking" class="sax-chosen" :style="{ '--c': staffColour(line.employee_id) }">
                                     <span class="sax-av" :style="{ '--c': staffColour(line.employee_id) }">{{ initials(staffName(line)) }}</span>
                                     <b>{{ staffName(line) }}</b>
-                                    <em v-if="busyFor(line.employee_id, clashWindow.from, clashWindow.to)"><i class="fa fa-clock-o"></i>Busy then</em>
+                                    <em v-if="clashFor(line)"><i class="fa fa-clock-o"></i>Busy then</em>
                                     <button type="button" class="chg" @click="line.picking = true"><i class="fa fa-pencil"></i>Change</button>
                                 </div>
                                 <div v-else-if="!staffFor(line).length" class="sax-privacy block"><i class="fa fa-user-times"></i>Nobody in this branch does {{ line.category || 'these' }} services (Employee → Service Staff)</div>
@@ -124,12 +137,40 @@
                                         class="sax-stc"
                                         :class="{ on: line.employee_id === member.id }"
                                         :style="{ '--c': staffColour(member.id) }"
-                                        :title="busyFor(member.id, clashWindow.from, clashWindow.to) ? `${member.name} is busy then` : member.name"
+                                        :title="clashFor(line, member.id) ? `${member.name} is busy then` : member.name"
                                         @click="pickStaff(line, member.id)"
                                     >
                                         <span class="sax-av" :style="{ '--c': staffColour(member.id) }">{{ initials(member.name) }}</span>{{ member.name.split(' ')[0] }}
-                                        <span v-if="busyFor(member.id, clashWindow.from, clashWindow.to)" class="bz"></span>
+                                        <span v-if="clashFor(line, member.id)" class="bz"></span>
                                     </button>
+                                </template>
+                            </div>
+                            <!-- When this service takes place: its own time, whatever the others do -->
+                            <div class="ln-time">
+                                <div class="sax-chosen when">
+                                    <span class="ic"><i class="fa fa-clock-o"></i></span>
+                                    <b>{{ line.from === null ? 'No time yet' : fromTo(line.from, line.from + line.minutes) }}</b>
+                                    <button type="button" class="chg" @click="line.timing = !line.timing"><i class="fa" :class="line.timing ? 'fa-check' : 'fa-pencil'"></i>{{ line.timing ? 'Done' : 'Change' }}</button>
+                                </div>
+                                <template v-if="line.timing">
+                                    <div class="sax-slots">
+                                        <button
+                                            v-for="slot in slotsFor(line)"
+                                            :key="slot.time"
+                                            type="button"
+                                            class="sax-slot"
+                                            :class="[slot.state, { on: minutesOf(slot.time) === line.from }]"
+                                            :disabled="!!slot.state"
+                                            :title="slot.state ? 'Busy then' : fromTo(minutesOf(slot.time), minutesOf(slot.time) + line.minutes)"
+                                            @click="setStart(line, minutesOf(slot.time), true)"
+                                        >
+                                            {{ clock(minutesOf(slot.time)) }}
+                                        </button>
+                                    </div>
+                                    <div class="sax-ends">
+                                        <label>Starts <TimeInput :model-value="line.from" @update:model-value="setStart(line, $event)" /></label>
+                                        <label>Ends <TimeInput :model-value="line.from === null ? null : line.from + line.minutes" @update:model-value="setEnd(line, $event)" /></label>
+                                    </div>
                                 </template>
                             </div>
                             <div v-if="lineProblems[index]" class="ln-warn"><i class="fa fa-exclamation-triangle"></i>{{ lineProblems[index] }}</div>
@@ -137,37 +178,6 @@
                     </div>
 
                     <template v-if="isWhole">
-                        <div class="sax-step gap"><span>4</span>Day &amp; start time<em v-if="totalMinutes">every {{ span(bookingMinutes) }}</em></div>
-                        <div class="sax-days">
-                            <button v-for="day in dayChoices" :key="day" type="button" class="sax-day" :class="{ on: day === bookingDate }" @click="bookingDate = day">
-                                <small>{{ day === today ? 'Today' : dayLabel(day, { weekday: 'short' }) }}</small>
-                                <b>{{ Number(day.slice(8, 10)) }}</b>
-                            </button>
-                            <label class="sax-day pick" title="Another date">
-                                <small>Other</small><b><i class="fa fa-calendar"></i></b>
-                                <input type="date" :min="today" :value="bookingDate" @change="bookingDate = $event.target.value || bookingDate" />
-                            </label>
-                        </div>
-                        <div class="sax-slots">
-                            <button
-                                v-for="slot in slots"
-                                :key="slot.time"
-                                type="button"
-                                class="sax-slot"
-                                :class="[slot.state, { on: slot.time === startTime }]"
-                                :disabled="!!slot.state"
-                                :title="slotTitle(slot)"
-                                @click="pickStart(slot.time)"
-                            >
-                                {{ slot.time }}
-                            </button>
-                        </div>
-                        <label v-if="isEdit && startTime" class="sax-ends">
-                            <span>Ends at</span>
-                            <input type="time" :value="hm(slotWindow.to % 1440)" @change="setEnd($event.target.value)" />
-                            <em>{{ span(bookingMinutes) }}</em>
-                        </label>
-                        <div v-if="!slots.length" class="sax-hint">No times left that day. Pick another one.</div>
                         <div class="sax-step gap"><span>5</span>Status &amp; notes</div>
                         <div class="sax-bseg">
                             <button type="button" class="bk" :class="{ on: status === 'pending' }" @click="status = 'pending'"><span class="d"></span>Booked</button>
@@ -176,26 +186,17 @@
                         </div>
                         <textarea v-model="notes" class="sax-notes" rows="2" maxlength="1000" placeholder="Notes for the team (optional)"></textarea>
                     </template>
-                    <template v-else>
-                        <div class="sax-step gap"><span><i class="fa fa-clock-o"></i></span>Timing</div>
-                        <div class="sax-fixed">
-                            <i class="fa fa-clock-o"></i>
-                            <div>
-                                Starts right after the current services at <b>{{ hm(slotWindow.from) }}</b><template v-if="lines.length">, the appointment now ends at <b>{{ hm(slotWindow.to % 1440) }}</b></template>.
-                            </div>
-                        </div>
-                    </template>
                 </aside>
             </div>
 
             <footer class="sax-bk-f">
                 <div v-if="isWhole" class="tot">
                     <b>{{ viewer.staff ? span(totalMinutes || 0) : formatMoney(totalPrice) }}</b>
-                    <small>{{ lines.length }} {{ lines.length === 1 ? 'service' : 'services' }} · {{ span(bookingMinutes) }}<template v-if="lines.length"> · {{ hm(slotWindow.from) }} – {{ hm(slotWindow.to % 1440) }}</template></small>
+                    <small>{{ lines.length }} {{ lines.length === 1 ? 'service' : 'services' }} · <template v-if="bookingWindow">{{ span(bookingWindow.to - bookingWindow.from) }} · {{ fromTo(bookingWindow.from, bookingWindow.to) }}</template><template v-else>{{ span(0) }}</template></small>
                 </div>
                 <div v-else class="tot">
                     <b>{{ viewer.staff ? span(existingMinutes + totalMinutes) : formatMoney(existingPrice + totalPrice) }}</b>
-                    <small>{{ existing.length }} booked + {{ lines.length }} new · ends {{ hm(slotWindow.to % 1440) }}</small>
+                    <small>{{ existing.length }} booked + {{ lines.length }} new<template v-if="bookingWindow"> · {{ fromTo(bookingWindow.from, bookingWindow.to) }}</template></small>
                 </div>
                 <span v-if="hint" class="sax-bk-hint"><i class="fa fa-info-circle"></i>{{ hint }}</span>
                 <button type="button" class="sax-pbtn" :disabled="!ready || saving" @click="save">
@@ -217,8 +218,9 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useToast } from 'vue-toastification'
 import VariantPickerModal from '@/components/VariantPickerModal.vue'
 import StaffPickerModal from './StaffPickerModal.vue'
+import TimeInput from './TimeInput.vue'
 import { calendarApi, errorMessage, formatMoney } from './api.js'
-import { addDays, appointmentDate, dayLabel, hm, initials, lengthOf, minutesOf, RELEASED, span, staffColour, startTimes, STATUS } from './calendar.js'
+import { addDays, appointmentDate, busyStretches, clock, dayLabel, fromTo, hm, initials, minutesOf, overlapping, RELEASED, servicePayload, span, staffColour, startTimes, STATUS, timeRange, windowOf } from './calendar.js'
 
 const props = defineProps({
     mode: { type: String, required: true },
@@ -256,24 +258,31 @@ const clientResults = ref([])
 const clientInput = ref(null)
 const searching = ref(false)
 
-/** An edited booking opens with the services it holds; each line keeps its id. */
+const bookingDate = ref(props.appointment ? appointmentDate(props.appointment) : props.initialDate < props.today ? props.today : props.initialDate)
+
+/**
+ * The services being booked. Each has its own time: `from` is its start in
+ * minutes of the booking's day. An `auto` line has not been given one, so it
+ * follows the lines above it. An edited booking opens as it was saved.
+ */
 const lines = ref(
     isEdit.value
-        ? props.appointment.items.map((item) => ({
-              id: item.id,
-              service_id: item.service_id,
-              name: item.name,
-              minutes: item.minutes,
-              price: item.price,
-              employee_id: item.employee_id,
-              employee: item.employee,
-          }))
+        ? props.appointment.items.map((item, index, all) => {
+              const { from, to } = windowOf(item, bookingDate.value)
+              return {
+                  id: item.id,
+                  service_id: item.service_id,
+                  name: item.name,
+                  minutes: to - from,
+                  price: item.price,
+                  employee_id: item.employee_id,
+                  employee: item.employee,
+                  from,
+                  auto: index > 0 && item.start === all.slice(0, index).map((above) => above.end).sort().at(-1),
+              }
+          })
         : []
 )
-const original = isEdit.value ? { date: appointmentDate(props.appointment), time: props.appointment.start.slice(11, 16) } : null
-const bookingDate = ref(props.appointment ? appointmentDate(props.appointment) : props.initialDate < props.today ? props.today : props.initialDate)
-const startTime = ref(original?.time ?? '')
-const autoStart = ref(!isEdit.value)
 const status = ref(isEdit.value ? props.appointment.status : 'pending')
 const notes = ref((isEdit.value && props.appointment.notes) || '')
 const dayAppointments = ref([])
@@ -282,7 +291,7 @@ const saving = ref(false)
 const title = computed(() => {
     if (props.appointment) {
         const a = props.appointment
-        return `${a.customer.name || 'Walk-in'} · ${a.start.slice(11, 16)} – ${hm((minutesOf(a.start) + lengthOf(a)) % 1440)}`
+        return `${a.customer.name || 'Walk-in'} · ${timeRange(a)}`
     }
     return client.value ? client.value.name : 'Who is it for, and what are they having?'
 })
@@ -378,38 +387,38 @@ const existingServiceIds = computed(() => new Set(existing.value.map((item) => i
 const existingMinutes = computed(() => existing.value.reduce((sum, item) => sum + (item.minutes ?? 0), 0))
 const existingPrice = computed(() => existing.value.reduce((sum, item) => sum + (item.price ?? 0), 0))
 const totalMinutes = computed(() => lines.value.reduce((sum, line) => sum + line.minutes, 0))
-/** What reception added to (or took off) the services' own minutes: an edited booking keeps its length. */
-const extraMinutes = ref(isEdit.value ? lengthOf(props.appointment) - totalMinutes.value : 0)
-const bookingMinutes = computed(() => (lines.value.length ? Math.max(5, totalMinutes.value + extraMinutes.value) : 0))
 const totalPrice = computed(() => lines.value.reduce((sum, line) => sum + (line.price ?? 0), 0))
 
-/** The minutes the services occupy: from the chosen start, or added after the appointment's end. */
-const slotWindow = computed(() => {
-    if (!isWhole.value) {
-        const end = minutesOf(props.appointment.start) + lengthOf(props.appointment)
-        return { from: end, to: end + totalMinutes.value }
-    }
-    const from = startTime.value ? minutesOf(startTime.value) : 0
-    return { from, to: from + bookingMinutes.value }
+/** From the first service to the last, counting those already booked when adding; null while there is none. */
+const bookingWindow = computed(() => {
+    const windows = [
+        ...existing.value.map((item) => windowOf(item, bookingDate.value)),
+        ...lines.value.filter((line) => line.from !== null).map((line) => ({ from: line.from, to: line.from + line.minutes })),
+    ]
+    return windows.length ? { from: Math.min(...windows.map((w) => w.from)), to: Math.max(...windows.map((w) => w.to)) } : null
 })
 
-/** Staff must be free for this: a new booking's minutes, or the whole stretched appointment (as the server checks). */
-const clashWindow = computed(() =>
-    isWhole.value ? slotWindow.value : { from: minutesOf(props.appointment.start), to: slotWindow.value.to }
-)
-
-/** Another booking that keeps this staff member busy inside the minutes, or null. */
-function busyFor(employeeId, from, to) {
-    if (to <= from || RELEASED.includes(status.value)) return null
-    return (
-        dayAppointments.value.find((a) => {
-            if (RELEASED.includes(a.status) || a.id === props.appointment?.id) return false
-            if (!a.items.some((item) => item.employee_id === employeeId)) return false
-            const start = minutesOf(a.start)
-            return start < to && start + lengthOf(a) > from
-        }) ?? null
+/**
+ * When an employee is taken that day: by other bookings, and by the other
+ * services of this one. While a line's time is being chosen, the lines that
+ * follow it do not count: they move along.
+ */
+const busyFor = (employeeId, line = null, choosing = false) => {
+    if (!employeeId || RELEASED.includes(status.value)) return []
+    const position = lines.value.indexOf(line)
+    const own = lines.value.filter(
+        (other, index) => other !== line && other.employee_id === employeeId && other.from !== null && !(choosing && other.auto && index > position)
     )
+    return [
+        ...busyStretches(dayAppointments.value, employeeId, bookingDate.value, isEdit.value ? props.appointment.id : null),
+        ...own.map((other) => ({ from: other.from, to: other.from + other.minutes, who: other.name })),
+    ]
 }
+
+const employeeOf = (line) => (props.viewer.staff ? props.viewer.id : line.employee_id)
+
+/** What else the line's employee (or another one) has on during it, or undefined. */
+const clashFor = (line, employeeId = employeeOf(line)) => (line.from === null ? undefined : overlapping(busyFor(employeeId, line), line.from, line.from + line.minutes))
 
 const lineProblems = computed(() =>
     lines.value.map((line) => {
@@ -419,10 +428,9 @@ const lineProblems = computed(() =>
         if ([...existing.value, ...lines.value].some((other) => other !== line && other.service_id === line.service_id && other.employee_id === line.employee_id)) {
             return 'This staff member already has this service in the appointment.'
         }
-        const clash = busyFor(line.employee_id, clashWindow.value.from, clashWindow.value.to)
-        if (!clash) return ''
-        const who = props.staff.find((member) => member.id === line.employee_id)?.name.split(' ')[0] ?? 'They'
-        return `${who} is busy ${clash.start.slice(11, 16)} – ${hm((minutesOf(clash.start) + lengthOf(clash)) % 1440)} with ${clash.customer.name || 'another client'}`
+        if (line.from === null) return 'No times left that day. Pick another one.'
+        const clash = clashFor(line)
+        return clash ? `${staffName(line).split(' ')[0]} is busy ${fromTo(clash.from, clash.to)} with ${clash.who}` : ''
     })
 )
 
@@ -434,28 +442,19 @@ const nowMinutes = () => {
 const OPENS = 8 * 60
 const LAST_START = 21 * 60 + 30
 
-/** Start times as far apart as the booking is long, around what its staff already have that day. */
-const slots = computed(() => {
-    const isToday = bookingDate.value === props.today
-    const now = nowMinutes()
-    const staffIds = new Set(lines.value.map((line) => line.employee_id))
-    const busy = dayAppointments.value
-        .filter((a) => !RELEASED.includes(status.value) && !RELEASED.includes(a.status) && a.id !== props.appointment?.id && a.items.some((item) => staffIds.has(item.employee_id)))
-        .map((a) => ({ from: minutesOf(a.start), to: minutesOf(a.start) + lengthOf(a) }))
-    const first = isToday ? Math.max(OPENS, Math.ceil((now + 1) / 30) * 30) : OPENS
-    const list = startTimes({ first, last: LAST_START, length: bookingMinutes.value, busy })
+/** Start times for one service, as far apart as it is long, around what its employee already has that day. */
+function slotsFor(line) {
+    const first = bookingDate.value === props.today ? Math.max(OPENS, Math.ceil((nowMinutes() + 1) / 30) * 30) : OPENS
+    const busy = busyFor(employeeOf(line), line, true)
+    const list = startTimes({ first, last: LAST_START, length: line.minutes, busy })
 
-    // A time the user picked stays on offer when more services change the steps,
-    // and an edited booking may keep its own time even once that has passed.
-    const isOriginal = original?.date === bookingDate.value && original.time === startTime.value
-    const picked = autoStart.value || !startTime.value ? null : minutesOf(startTime.value)
-    if (picked !== null && !list.some((slot) => slot.time === startTime.value) && (isOriginal || !(isToday && picked < now))) {
-        const clash = busy.some((b) => b.from < picked + bookingMinutes.value && b.to > picked)
-        list.push({ time: startTime.value, state: clash ? 'busy' : '' })
+    // The time it has now stays on offer when it falls between the steps.
+    if (line.from !== null && line.from < 1440 && !list.some((slot) => minutesOf(slot.time) === line.from)) {
+        list.push({ time: hm(line.from), state: overlapping(busy, line.from, line.from + line.minutes) ? 'busy' : '' })
         list.sort((x, y) => x.time.localeCompare(y.time))
     }
     return list
-})
+}
 
 /** The next two weeks, plus the chosen day when it lies outside them. */
 const dayChoices = computed(() => {
@@ -466,44 +465,50 @@ const dayChoices = computed(() => {
 const hint = computed(() => {
     if (isWhole.value && !client.value) return 'Pick a client'
     if (!lines.value.length) return 'Add at least one service'
-    if (isWhole.value && !startTime.value) return 'Pick a start time'
     if (!props.viewer.staff && lines.value.some((line) => !line.employee_id)) return 'Choose staff for each service'
     if (lineProblems.value.some(Boolean)) return 'Resolve the clash'
     return ''
 })
 const ready = computed(() => !hint.value)
 
-const slotTitle = (slot) => {
-    if (slot.state) return 'Staff busy then'
-    return bookingMinutes.value ? `${slot.time} – ${hm((minutesOf(slot.time) + bookingMinutes.value) % 1440)}` : ''
+/** Gives a service its own start; a tap on an offered time also closes the choice. */
+function setStart(line, minutes, close = false) {
+    line.from = minutes
+    line.auto = false
+    if (close) line.timing = false
 }
 
-/** The end time of an edited booking; one before the start means the next day. */
-function setEnd(value) {
-    if (!value) return
-    const minutes = (minutesOf(value) - slotWindow.value.from + 1440) % 1440
-    extraMinutes.value = (minutes || 1440) - totalMinutes.value
+/** Stretches or shortens a service; an end before its start means the next day. */
+function setEnd(line, minutes) {
+    if (line.from === null) return
+    line.minutes = (minutes - line.from + 2880) % 1440 || 1440
 }
 
-function pickStart(time) {
-    startTime.value = time
-    autoStart.value = false
-}
-
-/**
- * Until the user picks a time, move the start to the first one that works for
- * the chosen staff (from 10:00 on a later day). A picked time that the day no
- * longer offers is let go.
- */
-function settleStart() {
-    if (!isWhole.value) return
-    const current = slots.value.find((slot) => slot.time === startTime.value)
-    if (!autoStart.value && current) return
-    if (current && !current.state) return
-    autoStart.value = true
-    const free = slots.value.filter((slot) => !slot.state)
+/** The first start that works for the line's employee (from 10:00 on a later day), or null when the day is full. */
+function firstStart(line) {
+    const free = slotsFor(line).filter((slot) => !slot.state)
     const preferred = bookingDate.value === props.today ? null : free.find((slot) => slot.time >= '10:00')
-    startTime.value = (preferred ?? free[0] ?? slots.value[0])?.time ?? ''
+    const slot = preferred ?? free[0]
+    return slot ? minutesOf(slot.time) : null
+}
+
+/** Where a line goes that was given no time: after the lines above it, once its employee is free. */
+function nextStart(line, above) {
+    const ends = above.filter((other) => other.from !== null).map((other) => other.from + other.minutes)
+    if (!ends.length && isWhole.value) return firstStart(line)
+    const busy = busyFor(employeeOf(line), line)
+    let from = ends.length ? Math.max(...ends) : windowOf(props.appointment, bookingDate.value).to
+    for (let clash; (clash = overlapping(busy, from, from + line.minutes)); ) from = Math.ceil(clash.to / 5) * 5
+    return from
+}
+
+/** Places the lines that were given no time of their own. */
+function settleTimes() {
+    const waiting = lines.value.filter((line) => line.auto)
+    waiting.forEach((line) => (line.from = null))
+    lines.value.forEach((line, index) => {
+        if (waiting.includes(line)) line.from = nextStart(line, lines.value.slice(0, index))
+    })
 }
 
 /**
@@ -520,12 +525,12 @@ const asking = ref(null)
 const askingMembers = computed(() => {
     const line = asking.value
     if (!line) return []
-    const { from, to } = clashWindow.value
+    const from = nextStart(line, lines.value)
     return staffFor(line).map((member) => {
-        const clash = busyFor(member.id, from, to + line.minutes)
+        const clash = from === null ? undefined : overlapping(busyFor(member.id), from, from + line.minutes)
         return {
             ...member,
-            busy: clash ? `Busy ${clash.start.slice(11, 16)} – ${hm((minutesOf(clash.start) + lengthOf(clash)) % 1440)}` : '',
+            busy: clash ? `Busy ${fromTo(clash.from, clash.to)}` : '',
             taken: existing.value.some((item) => item.service_id === line.service_id && item.employee_id === member.id),
         }
     })
@@ -549,7 +554,10 @@ function removeLine(index) {
         toast.error('You do not have permission to remove a booked service.')
         return
     }
-    lines.value.splice(index, 1)
+    const [removed] = lines.value.splice(index, 1)
+    // The booking keeps its start when its first service goes.
+    const first = lines.value[0]
+    if (index === 0 && first?.auto && !removed.auto) Object.assign(first, { from: removed.from, auto: false })
 }
 
 function toggleService(service) {
@@ -560,7 +568,7 @@ function toggleService(service) {
     }
     const label = variantLabel(service)
     const name = label ? `${service.family_name || service.name} · ${label}` : service.name
-    const line = { service_id: service.id, name, minutes: service.minutes, price: service.price, category: service.category, employee_id: null }
+    const line = { service_id: service.id, name, minutes: service.minutes, price: service.price, category: service.category, employee_id: null, from: null, auto: true }
     const candidates = props.viewer.staff ? [props.viewer] : staffFor(line)
     if (candidates.length > 1) {
         asking.value = line
@@ -598,11 +606,17 @@ function onClientCreated(event) {
     if (data?.id) client.value = { id: data.id, name: data.name, mobile: data.mobile ?? null }
 }
 
+/** A new day keeps the times that were picked, unless they have already passed. */
+function changeDay() {
+    if (bookingDate.value === props.today) lines.value.forEach((line) => (line.auto ||= line.from < nowMinutes()))
+    loadDay()
+}
+
 async function loadDay() {
     try {
         const data = await calendarApi.data(bookingDate.value, bookingDate.value)
         dayAppointments.value = data.appointments
-        settleStart()
+        if (!isEdit.value || bookingDate.value !== appointmentDate(props.appointment)) settleTimes()
     } catch {
         dayAppointments.value = []
     }
@@ -611,12 +625,12 @@ async function loadDay() {
 async function save() {
     if (!ready.value || saving.value) return
     saving.value = true
-    const items = lines.value.map(({ id, service_id, employee_id }) => ({ ...(id ? { id } : {}), service_id, employee_id }))
-    const whole = { account_id: client.value?.id, date: bookingDate.value, start_time: startTime.value, status: status.value, notes: notes.value || null, items }
+    const items = lines.value.map((line) => servicePayload(bookingDate.value, line))
+    const whole = { account_id: client.value?.id, date: bookingDate.value, start_time: hm(bookingWindow.value.from), status: status.value, notes: notes.value || null, items }
     try {
         const response = await {
             new: () => calendarApi.book(whole),
-            edit: () => calendarApi.update(props.appointment.id, { ...whole, minutes: bookingMinutes.value }),
+            edit: () => calendarApi.update(props.appointment.id, whole),
             add: () => calendarApi.addServices(props.appointment.id, items),
         }[props.mode]()
         emit('saved', { appointment: response.data, message: response.message })
@@ -631,17 +645,16 @@ async function save() {
 const onKey = (event) => event.key === 'Escape' && !pickerFamily.value && !asking.value && !document.querySelector('.modal.show') && emit('close')
 
 watch(clientQuery, searchClients)
-watch(bookingDate, loadDay)
+watch(bookingDate, changeDay)
 watch(
-    () => lines.value.map((line) => `${line.service_id}:${line.employee_id}`).join(','),
-    () => settleStart()
+    () => lines.value.map((line) => [line.service_id, line.employee_id, line.minutes, line.auto ? '' : line.from].join(':')).join(','),
+    settleTimes
 )
 
 onMounted(async () => {
     document.addEventListener('keydown', onKey)
     window.addEventListener('AddToCustomerSelectBox', onClientCreated)
     if (isWhole.value) {
-        settleStart()
         searchClients()
         nextTick(() => clientInput.value?.focus())
     }

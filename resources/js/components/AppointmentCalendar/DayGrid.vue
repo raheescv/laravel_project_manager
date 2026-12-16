@@ -8,7 +8,7 @@
         <div v-else class="sax-grid" :style="{ '--n': columns.length, '--hours': hours.end - hours.start }">
             <div class="sax-hrow">
                 <div class="sax-corner"><i class="fa fa-clock-o"></i></div>
-                <div v-for="column in columns" :key="column.id" class="sax-sh">
+                <div v-for="column in columns" :key="column.id" class="sax-sh" :class="{ 'drop-no': refused[column.id], 'drop-on': dropsOn(column.id) && !drag.reason }">
                     <span class="sax-av" :style="{ '--c': staffColour(column.id) }">{{ initials(column.name) }}</span>
                     <div class="sax-who">
                         <div class="sax-nm" :title="column.name">{{ column.name }}</div>
@@ -26,20 +26,32 @@
 
             <div class="sax-brow">
                 <div class="sax-gut">
-                    <span v-for="hour in hourList" :key="hour" :style="{ top: `calc(${hour - hours.start} * var(--hpx))` }">{{ pad(hour) }}:00</span>
+                    <span v-for="hour in hourList" :key="hour" :style="{ top: `calc(${hour - hours.start} * var(--hpx))` }">{{ hourLabel(hour) }}</span>
                 </div>
-                <div v-for="column in columns" :key="column.id" class="sax-col">
+                <div
+                    v-for="column in columns"
+                    :key="column.id"
+                    class="sax-col"
+                    :class="{ 'drop-no': refused[column.id], 'drop-on': dropsOn(column.id) && !drag.reason }"
+                    :data-staff="column.id"
+                >
+                    <template v-if="dropsOn(column.id)">
+                        <div class="sax-drop" :class="{ no: drag.reason }" :style="{ top: topOf(drag.from), height: drag.block.style.height }"></div>
+                        <span class="sax-drop-tag" :class="{ no: drag.reason }" :style="{ top: topOf(drag.from) }">{{ drag.reason || dropLabel(column) }}</span>
+                    </template>
                     <button
                         v-for="block in blocks[column.id] ?? []"
                         :key="block.key"
                         type="button"
                         class="sax-ev"
-                        :class="[block.status, block.size]"
-                        :style="block.style"
-                        :title="`${block.customer} — ${block.services}`"
-                        @click="$emit('open', block.id)"
+                        :class="[block.status, block.size, { movable: block.movable, dragging: isDragged(block) }]"
+                        :style="isDragged(block) ? { ...block.style, transform: `translate(${drag.x}px, ${drag.y}px)` } : block.style"
+                        :title="`${block.customer} — ${block.services}${block.movable ? '\nDrag to another employee or time' : ''}`"
+                        @pointerdown="start($event, block)"
+                        @dragstart.prevent
+                        @click="wasDragged() || $emit('open', block.id)"
                     >
-                        <span class="t">{{ block.time }}</span>
+                        <span class="t">{{ isDragged(block) ? timeFrom(block, drag.from) : block.time }}</span>
                         <span class="c">{{ block.customer }}</span>
                         <span class="s">{{ block.services }}</span>
                         <span v-if="block.size === ''" class="sax-pill" :class="block.status">{{ block.label }}</span>
@@ -47,7 +59,7 @@
                 </div>
                 <template v-if="showNow">
                     <div class="sax-now" :style="{ top: nowTop }"></div>
-                    <span class="sax-nowtag" :style="{ top: nowTop }">{{ hm(nowMinutes) }}</span>
+                    <span class="sax-nowtag" :style="{ top: nowTop }">{{ clock(nowMinutes) }}</span>
                 </template>
             </div>
         </div>
@@ -57,7 +69,8 @@
 
 <script setup>
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
-import { appointmentDate, hm, initials, layoutLanes, lengthOf, minutesOf, pad, RELEASED, span, staffColour, STATUS } from './calendar.js'
+import { appointmentDate, clock, fromTo, hourLabel, initials, layoutLanes, lengthOf, minutesOf, RELEASED, span, staffColour, STATUS, windowOf } from './calendar.js'
+import { useBookingDrag } from './useBookingDrag.js'
 
 const props = defineProps({
     columns: { type: Array, required: true },
@@ -67,57 +80,99 @@ const props = defineProps({
     today: { type: String, required: true },
     hours: { type: Object, required: true },
     nowMinutes: { type: Number, required: true },
+    /** Whether bookings may be dragged to another employee or time. */
+    movable: { type: Boolean, default: false },
+    /** (block, staffId, from) => why the booking cannot go to that employee and start minute, or ''. */
+    whyNotTo: { type: Function, default: () => '' },
 })
-defineEmits(['open'])
+const emit = defineEmits(['open', 'move'])
 
 const scroller = ref(null)
+const { drag, start, wasDragged } = useBookingDrag({
+    scroller,
+    hours: () => props.hours,
+    whyNotTo: (...move) => props.whyNotTo(...move),
+    onDrop: (block, staffId, from) => emit('move', { block, staffId, from }),
+})
+const isDragged = (block) => drag.value?.block.key === block.key
+
+const dropsOn = (columnId) => !!drag.value?.changed && drag.value.over === columnId
+const topOf = (minutes) => `calc(${(minutes - props.hours.start * 60) / 60} * var(--hpx) + 2px)`
+const timeFrom = (block, from) => fromTo(from, from + block.to - block.from)
+
+/** "Move to Sabina", "16:30 – 17:30", or "Sabina · 16:30 – 17:30" when both change. */
+function dropLabel(column) {
+    const { block, from } = drag.value
+    const name = column.name.split(' ')[0]
+    if (from === block.from) return `Move to ${name}`
+    return column.id === block.staffId ? timeFrom(block, from) : `${name} · ${timeFrom(block, from)}`
+}
+
+/** While a card is dragged: the columns that cannot take it at the time it is held at. */
+const draggedBlock = computed(() => drag.value?.block ?? null)
+const draggedFrom = computed(() => drag.value?.from ?? null)
+const refused = computed(() =>
+    draggedBlock.value ? Object.fromEntries(props.columns.map((column) => [column.id, !!props.whyNotTo(draggedBlock.value, column.id, draggedFrom.value)])) : {}
+)
+
 const isToday = computed(() => props.date === props.today)
 const hourList = computed(() => Array.from({ length: props.hours.end - props.hours.start }, (_, i) => props.hours.start + i))
 const showNow = computed(() => isToday.value && props.nowMinutes >= props.hours.start * 60 && props.nowMinutes <= props.hours.end * 60)
 const nowTop = computed(() => `calc(${(props.nowMinutes - props.hours.start * 60) / 60} * var(--hpx))`)
 
-/** Start and end minutes of an appointment on the shown day. */
-const windowOf = (appointment) => {
-    const from = appointmentDate(appointment) < props.date ? props.hours.start * 60 : minutesOf(appointment.start)
-    return { from, to: Math.min(props.hours.end * 60, minutesOf(appointment.start) + lengthOf(appointment)) }
-}
+/** A card is at least this many minutes tall, so a five-minute service can still be read and tapped. */
+const SHORTEST_CARD = 20
 
-/** Bookings per staff column, laid out side by side where they overlap. */
+/**
+ * Bookings per staff column, each at the time that employee works on it.
+ * Services one after another for the same client share a card; overlapping
+ * cards are laid out side by side.
+ */
 const blocks = computed(() => {
     const byColumn = {}
     props.appointments.forEach((appointment) => {
-        const perEmployee = new Map()
+        const cards = []
         appointment.items.forEach((item) => {
-            if (!perEmployee.has(item.employee_id)) perEmployee.set(item.employee_id, [])
-            perEmployee.get(item.employee_id).push(item.name)
+            const { from, to } = windowOf(item, props.date)
+            const before = cards.findLast((card) => card.staffId === item.employee_id)
+            if (before && from <= before.to) {
+                before.items.push(item)
+                before.to = Math.max(before.to, to)
+            } else {
+                cards.push({ staffId: item.employee_id, items: [item], from, to })
+            }
         })
-        const { from, to } = windowOf(appointment)
         const status = STATUS[appointment.status] ?? STATUS.pending
-        perEmployee.forEach((services, employeeId) => {
-            ;(byColumn[employeeId] ??= []).push({
-                key: `${appointment.id}-${employeeId}`,
+        cards.forEach(({ staffId, items, from, to }) => {
+            ;(byColumn[staffId] ??= []).push({
+                key: `${appointment.id}-${items[0].id}`,
                 id: appointment.id,
+                appointment,
+                staffId,
+                items,
+                movable: props.movable && ['pending', 'confirmed'].includes(appointment.status) && appointmentDate(appointment) === props.date,
                 from,
                 to,
                 status: status.key,
                 label: status.label,
-                time: `${hm(from)} – ${hm(minutesOf(appointment.start) + lengthOf(appointment))}`,
+                time: fromTo(from, to),
                 customer: appointment.customer.name || 'Walk-in',
-                services: services.join(' · '),
+                services: items.map((item) => item.name).join(' · '),
             })
         })
     })
     Object.keys(byColumn).forEach((columnId) => {
-        byColumn[columnId] = layoutLanes(byColumn[columnId]).map((block) => {
-            const minutes = block.to - block.from
+        const cards = byColumn[columnId].map((block) => ({ block, from: block.from, to: Math.min(props.hours.end * 60, Math.max(block.to, block.from + SHORTEST_CARD)) }))
+        byColumn[columnId] = layoutLanes(cards).map(({ block, from, to, lane, lanes }) => {
+            const minutes = to - from
             return {
                 ...block,
                 size: minutes <= 30 ? 'xs' : minutes < 90 ? 'sm' : '',
                 style: {
-                    top: `calc(${(block.from - props.hours.start * 60) / 60} * var(--hpx) + 2px)`,
+                    top: topOf(block.from),
                     height: `calc(${minutes / 60} * var(--hpx) - 4px)`,
-                    left: `calc(${(block.lane / block.lanes) * 100}% + 4px)`,
-                    width: `calc(${100 / block.lanes}% - 8px)`,
+                    left: `calc(${(lane / lanes) * 100}% + 4px)`,
+                    width: `calc(${100 / lanes}% - 8px)`,
                 },
             }
         })
@@ -137,7 +192,7 @@ const stats = computed(() => {
                 const row = result[employeeId]
                 if (!row) return
                 row.count += 1
-                row.minutes += lengthOf(appointment)
+                row.minutes += appointment.items.filter((item) => item.employee_id === employeeId).reduce((sum, item) => sum + lengthOf(item), 0)
                 row.parts[key] += 1
             })
         })
@@ -152,7 +207,7 @@ function scrollToFocus() {
     const element = scroller.value
     if (!element) return
     const hourPx = parseFloat(getComputedStyle(element).getPropertyValue('--hpx')) || 64
-    const first = props.appointments.length ? Math.min(...props.appointments.map((a) => windowOf(a).from)) : 9 * 60
+    const first = props.appointments.length ? Math.min(...props.appointments.map((a) => minutesOf(a.start))) : 9 * 60
     const focus = isToday.value ? Math.max(props.hours.start * 60, props.nowMinutes - 90) : first - 30
     element.scrollTop = Math.max(0, ((focus - props.hours.start * 60) / 60) * hourPx)
 }

@@ -6,7 +6,7 @@
                     <span class="sax-pill" :class="status.key">{{ status.label }}</span>
                     <button type="button" class="sax-ibtn" title="Close" @click="$emit('close')"><i class="fa fa-times"></i></button>
                 </div>
-                <div class="big">{{ startLabel }} – {{ endLabel }}</div>
+                <div class="big">{{ timeRange(appointment) }}</div>
                 <div class="sub">{{ dayLabel(appointment.start.slice(0, 10), { weekday: 'long', day: 'numeric', month: 'long' }) }} · {{ span(minutes) }}</div>
                 <div class="sax-by-list">
                     <div v-for="group in staffGroups" :key="group.id" class="sax-by">
@@ -42,8 +42,8 @@
                     <h5>Services</h5>
                     <div v-for="item in appointment.items" :key="item.id" class="sax-svrow">
                         <span class="si"><i class="fa fa-scissors"></i></span>
-                        <span class="sn">{{ item.name }}<small v-if="!viewer.staff && item.employee">{{ item.employee }}</small></span>
-                        <span class="sd">{{ item.minutes }} min</span>
+                        <span class="sn">{{ item.name }}<small>{{ [viewer.staff ? '' : item.employee, `${item.minutes} min`].filter(Boolean).join(' · ') }}</small></span>
+                        <span class="sd">{{ timeRange(item) }}</span>
                         <span v-if="item.price !== null" class="sp">{{ formatMoney(item.price) }}</span>
                     </div>
                     <div v-if="!viewer.staff" class="sax-svtot"><span>Total</span><span>{{ formatMoney(total) }}</span></div>
@@ -78,7 +78,7 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { formatMoney } from './api.js'
-import { dayLabel, hm, initials, lengthOf, minutesOf, RELEASED, span, staffColour, STATUS } from './calendar.js'
+import { dayLabel, initials, lengthOf, RELEASED, span, staffColour, STATUS, timeRange } from './calendar.js'
 
 const props = defineProps({
     appointment: { type: Object, required: true },
@@ -91,8 +91,6 @@ const emit = defineEmits(['close', 'status', 'add-services', 'edit', 'checkout']
 const menu = ref(false)
 const status = computed(() => STATUS[props.appointment.status] ?? STATUS.pending)
 const minutes = computed(() => lengthOf(props.appointment))
-const startLabel = computed(() => props.appointment.start.slice(11, 16))
-const endLabel = computed(() => hm((minutesOf(props.appointment.start) + minutes.value) % (24 * 60)))
 const total = computed(() => props.appointment.items.reduce((sum, item) => sum + (item.price ?? 0), 0))
 const isReleased = computed(() => RELEASED.includes(props.appointment.status))
 const whatsApp = computed(() => `https://wa.me/${String(props.appointment.customer.mobile || '').replace(/\D/g, '')}`)

@@ -80,7 +80,7 @@ class AppointmentSource extends DashboardSource
             ->get();
 
         $rows = $items->map(function (AppointmentItem $item): array {
-            $start = Carbon::parse($item->appointment?->start_time);
+            $start = Carbon::parse($item->start_time ?? $item->appointment?->start_time);
 
             return [
                 'icon' => 'calendar',

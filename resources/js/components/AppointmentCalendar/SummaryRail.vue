@@ -33,7 +33,7 @@
             <h4>Up next <em v-if="nowLabel">{{ nowLabel }}</em></h4>
             <div v-if="!upNext.length" class="sax-card-empty">Nothing left to start.</div>
             <button v-for="appointment in upNext" :key="appointment.id" type="button" class="sax-upn" :class="key(appointment)" @click="$emit('open', appointment.id)">
-                <span class="tm">{{ appointment.start.slice(11, 16) }}</span>
+                <span class="tm">{{ clock(minutesOf(appointment.start)) }}</span>
                 <span class="bar"></span>
                 <span class="x">
                     <b>{{ appointment.customer.name || 'Walk-in' }}</b>
@@ -60,7 +60,7 @@
 
 <script setup>
 import { computed } from 'vue'
-import { lengthOf, minutesOf, pad, parseDate, span, STATUS } from './calendar.js'
+import { clock, lengthOf, minutesOf, pad, parseDate, span, STATUS } from './calendar.js'
 
 const props = defineProps({
     date: { type: String, required: true },

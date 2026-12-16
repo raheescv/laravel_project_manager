@@ -11,8 +11,8 @@ use RuntimeException;
 
 /**
  * More services on an existing appointment from the app, through the web
- * calendar's rules and Appointment\AddServicesAction: the appointment runs
- * longer by their durations, if everyone involved is free that long.
+ * calendar's rules and Appointment\AddServicesAction: each at the time it was
+ * sent with, or after the services already there, if whoever does it is free.
  */
 class AddServicesAction
 {
@@ -23,7 +23,7 @@ class AddServicesAction
     {
         $user = $request->user();
         $calendar = CalendarService::forOperatingBranch($user, $request->input('branch_id'));
-        $appointment = Appointment::query()->visibleTo($user)->with('items:id,appointment_id,employee_id')->findOrFail($id);
+        $appointment = Appointment::query()->visibleTo($user)->with('items')->findOrFail($id);
 
         return DB::transaction(function () use ($appointment, $calendar, $request, $user): array {
             $response = (new AppointmentAddServicesAction())->execute($appointment->id, $calendar->addedServices($appointment, $request->validated('items')), $user->id);

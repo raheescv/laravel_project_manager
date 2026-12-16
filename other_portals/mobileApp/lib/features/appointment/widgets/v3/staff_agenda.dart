@@ -202,7 +202,7 @@ class StaffAgenda extends StatelessWidget {
                       ),
                       const SizedBox(width: 8),
                       Expanded(child: Text(i.name, style: ui(size: 12, weight: FontWeight.w700, color: p.ink))),
-                      Text('${i.minutes} min', style: ui(size: 10.5, weight: FontWeight.w600, color: p.textMuted)),
+                      Text(i.timeLabel, style: ui(size: 10.5, weight: FontWeight.w600, color: p.textMuted)),
                     ]),
                   ),
                 Container(

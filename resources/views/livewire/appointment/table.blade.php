@@ -153,8 +153,8 @@
                         </th>
                         <th> <x-sortable-header :direction="$sortDirection" :sortField="$sortField" field="customer_name" label="Customer" /> </th>
                         <th> <x-sortable-header :direction="$sortDirection" :sortField="$sortField" field="date" label="date" /> </th>
-                        <th> <x-sortable-header :direction="$sortDirection" :sortField="$sortField" field="start_time" label="start time" /> </th>
-                        <th> <x-sortable-header :direction="$sortDirection" :sortField="$sortField" field="end_time" label="end time" /> </th>
+                        <th> <x-sortable-header :direction="$sortDirection" :sortField="$sortField" field="appointment_items.start_time" label="start time" /> </th>
+                        <th> <x-sortable-header :direction="$sortDirection" :sortField="$sortField" field="appointment_items.end_time" label="end time" /> </th>
                         <th> <x-sortable-header :direction="$sortDirection" :sortField="$sortField" field="employee_name" label="Employee" /> </th>
                         <th> <x-sortable-header :direction="$sortDirection" :sortField="$sortField" field="service_name" label="Service" /> </th>
                         <th> <x-sortable-header :direction="$sortDirection" :sortField="$sortField" field="creator_name" label="creator" /> </th>

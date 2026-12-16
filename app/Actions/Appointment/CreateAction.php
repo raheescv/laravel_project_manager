@@ -3,6 +3,7 @@
 namespace App\Actions\Appointment;
 
 use App\Models\Appointment;
+use App\Services\Appointment\ServiceTimes;
 
 class CreateAction
 {
@@ -14,6 +15,9 @@ class CreateAction
 
             validationHelper(Appointment::rules(), $data);
             $model = Appointment::create($data);
+            if (! ServiceTimes::complete($data['items'])) {
+                $data['items'] = ServiceTimes::sharing($data['items'], $model->start_time, $model->end_time);
+            }
 
             foreach ($data['items'] as $item) {
                 $item['appointment_id'] = $model->id;

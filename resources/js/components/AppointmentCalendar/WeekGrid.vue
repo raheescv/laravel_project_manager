@@ -20,7 +20,7 @@
 
             <div class="sax-brow">
                 <div class="sax-gut">
-                    <span v-for="hour in hourList" :key="hour" :style="{ top: `calc(${hour - hours.start} * var(--hpx))` }">{{ pad(hour) }}:00</span>
+                    <span v-for="hour in hourList" :key="hour" :style="{ top: `calc(${hour - hours.start} * var(--hpx))` }">{{ hourLabel(hour) }}</span>
                 </div>
                 <div v-for="day in days" :key="day" class="sax-col" :class="{ today: day === today }">
                     <button
@@ -50,7 +50,7 @@
 
 <script setup>
 import { computed } from 'vue'
-import { appointmentDate, dayLabel, hm, initials, layoutLanes, lengthOf, minutesOf, pad, staffColour, STATUS } from './calendar.js'
+import { appointmentDate, dayLabel, fromTo, hourLabel, initials, layoutLanes, lengthOf, minutesOf, staffColour, STATUS } from './calendar.js'
 
 const props = defineProps({
     days: { type: Array, required: true },
@@ -72,7 +72,7 @@ const perDay = computed(() => {
         const day = appointmentDate(appointment)
         if (!result[day]) return
         const from = minutesOf(appointment.start)
-        const to = Math.min(props.hours.end * 60, from + lengthOf(appointment))
+        const to = Math.min(props.hours.end * 60, from + Math.max(20, lengthOf(appointment)))
         const staff = new Map()
         appointment.items.forEach((item) => staff.set(item.employee_id, { id: item.employee_id, name: item.employee || 'Staff' }))
         const status = STATUS[appointment.status] ?? STATUS.pending
@@ -81,7 +81,7 @@ const perDay = computed(() => {
             from,
             to,
             status: status.key,
-            time: `${hm(from)} – ${hm(from + lengthOf(appointment))}`,
+            time: fromTo(from, from + lengthOf(appointment)),
             customer: appointment.customer.name || 'Walk-in',
             services: appointment.items.map((item) => item.name).join(' · '),
             staff: [...staff.values()].slice(0, 3),

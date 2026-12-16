@@ -3,7 +3,9 @@
 namespace App\Actions\Appointment;
 
 use App\Models\Appointment;
+use App\Services\Appointment\ServiceTimes;
 use Exception;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
 
 class UpdateAction
@@ -24,6 +26,7 @@ class UpdateAction
             }
             $data['updated_by'] = $userId;
             validationHelper(Appointment::rules($id), $data);
+            $data['items'] = $this->timed($data, $model);
             $model->update($data);
 
             foreach ($data['items'] as $item) {
@@ -56,5 +59,26 @@ class UpdateAction
         }
 
         return $return;
+    }
+
+    /**
+     * The services with their times. Sent without (a form that only knows the
+     * appointment's window), they keep theirs while the window stays as it was,
+     * and else share the window out.
+     *
+     * @param  array<string, mixed>  $data
+     * @return array<array-key, array<string, mixed>>
+     */
+    private function timed(array $data, Appointment $model): array
+    {
+        $items = $data['items'];
+        $start = Carbon::parse($data['start_time']);
+        $end = Carbon::parse($data['end_time']);
+        if ($start->equalTo($model->start_time) && $end->equalTo($model->end_time)) {
+            $lines = $model->items->keyBy('id');
+            $items = array_map(fn (array $item): array => $item + ($lines->get($item['id'] ?? 0)?->only(['start_time', 'end_time']) ?? []), $items);
+        }
+
+        return ServiceTimes::complete($items) ? $items : ServiceTimes::sharing($items, $start, $end);
     }
 }

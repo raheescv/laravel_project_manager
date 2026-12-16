@@ -40,11 +40,11 @@
                 </div>
                 <ul class="svl">
                     <li v-for="item in row.items" :key="item.id">
-                        <i class="fa fa-scissors"></i><span>{{ item.name }}</span><em>{{ item.minutes }} min</em>
+                        <i class="fa fa-scissors"></i><span>{{ item.name }}</span><em>{{ row.items.length > 1 ? `${timeRange(item)} · ` : '' }}{{ item.minutes }} min</em>
                     </li>
                 </ul>
                 <div class="tc-f">
-                    <span><i class="fa fa-clock-o"></i> {{ row.time }} – {{ row.end }}</span>
+                    <span><i class="fa fa-clock-o"></i> {{ row.range }}</span>
                     <button
                         v-if="can.edit && row.next"
                         type="button"
@@ -64,7 +64,7 @@
 <script setup>
 import { computed } from 'vue'
 import { pageConfig } from './api.js'
-import { dayLabel, hm, lengthOf, minutesOf, RELEASED, span, STATUS } from './calendar.js'
+import { clock, dayLabel, fromTo, lengthOf, minutesOf, RELEASED, span, STATUS, timeRange } from './calendar.js'
 
 const props = defineProps({
     viewer: { type: Object, required: true },
@@ -99,8 +99,8 @@ const rows = computed(() =>
         const status = STATUS[appointment.status] ?? STATUS.pending
         return {
             id: appointment.id,
-            time: hm(from),
-            end: hm(from + minutes),
+            time: clock(from),
+            range: fromTo(from, from + minutes),
             minutes,
             status: status.key,
             label: status.label,

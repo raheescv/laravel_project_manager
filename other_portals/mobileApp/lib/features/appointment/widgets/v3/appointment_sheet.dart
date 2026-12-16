@@ -231,10 +231,10 @@ class _AppointmentSheetState extends State<_AppointmentSheet> {
                       Expanded(
                         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                           Text(i.name, style: ui(size: 12.5, weight: FontWeight.w700, color: p.ink)),
-                          Text(i.employee, style: ui(size: 10.5, weight: FontWeight.w600, color: p.textMuted)),
+                          Text('${i.employee} · ${i.minutes} min', style: ui(size: 10.5, weight: FontWeight.w600, color: p.textMuted)),
                         ]),
                       ),
-                      Text('${i.minutes} min', style: ui(size: 11, weight: FontWeight.w600, color: p.textMuted)),
+                      Text(i.timeLabel, style: ui(size: 11, weight: FontWeight.w600, color: p.textMuted)),
                       if (i.price != null) ...[
                         const SizedBox(width: 14),
                         SizedBox(

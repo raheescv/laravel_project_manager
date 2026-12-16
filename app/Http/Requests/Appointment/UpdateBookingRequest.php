@@ -7,8 +7,8 @@ use Illuminate\Validation\Rule;
 
 /**
  * A booked appointment as rewritten in the salon calendar's booking sheet. Adds
- * to a new booking: how long it takes (reception may stretch or shorten it),
- * the ids of the services it already held, and any status it may already have.
+ * to a new booking: the ids of the services it already held, and any status it
+ * may already have.
  */
 class UpdateBookingRequest extends CalendarBookingRequest
 {
@@ -21,7 +21,6 @@ class UpdateBookingRequest extends CalendarBookingRequest
 
         return [
             ...parent::rules(),
-            'minutes' => ['required', 'integer', 'min:5', 'max:1440'],
             'status' => ['required', Rule::in(['pending', 'confirmed', 'cancelled', 'no response'])],
             'items.*.id' => ['nullable', 'integer'],
             // A service taken off the list since stays on the appointments that have it.
@@ -36,8 +35,6 @@ class UpdateBookingRequest extends CalendarBookingRequest
     {
         return [
             ...parent::messages(),
-            'minutes.min' => 'The end time must be after the start time.',
-            'minutes.max' => 'An appointment cannot be longer than a day.',
             'status.in' => 'That status cannot be set here.',
         ];
     }

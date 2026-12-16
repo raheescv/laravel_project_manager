@@ -28,6 +28,8 @@ class AddServicesRequest extends FormRequest
             'items' => ['required', 'array', 'min:1', 'max:20'],
             'items.*.service_id' => ['required', 'integer', Rule::exists('products', 'id')->where('tenant_id', $tenantId)->where('type', 'service')->whereNull('deleted_at')],
             'items.*.employee_id' => ['nullable', 'integer', Rule::exists('users', 'id')->where('tenant_id', $tenantId)],
+            'items.*.start_time' => ['nullable', 'date_format:Y-m-d H:i'],
+            'items.*.minutes' => ['nullable', 'integer', 'min:1', 'max:1440'],
         ];
     }
 
@@ -41,6 +43,8 @@ class AddServicesRequest extends FormRequest
             'items.min' => 'Add at least one service.',
             'items.*.service_id.exists' => 'One of the services is no longer available.',
             'items.*.employee_id.exists' => 'One of the staff members no longer exists.',
+            'items.*.minutes.min' => 'A service must end after it starts.',
+            'items.*.minutes.max' => 'A service cannot be longer than a day.',
         ];
     }
 }

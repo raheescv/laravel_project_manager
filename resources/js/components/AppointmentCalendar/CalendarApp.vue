@@ -1,5 +1,5 @@
 <template>
-    <div ref="shell" class="sax" :class="{ 'rail-on': railOpen, 'is-staff': staffMode }" :style="{ height: shellHeight }">
+    <div ref="shell" class="sax" :class="{ 'rail-on': railOpen, 'is-staff': staffMode, h12: timeFormat === '12' }" :style="{ height: shellHeight }">
         <div class="sax-frame">
         <header class="sax-top">
             <div class="sax-brand">
@@ -38,7 +38,7 @@
 
             <div class="sax-actions">
                 <div v-if="!staffMode && staff.length > 1" class="sax-pop">
-                    <button type="button" class="sax-tbtn sax-staffbtn" :class="{ on: staffFilter.length }" @click.stop="staffMenu = !staffMenu">
+                    <button type="button" class="sax-tbtn sax-staffbtn" :class="{ on: staffFilter.length }" @click.stop="toggleMenu('staff')">
                         <i class="fa fa-users"></i><span>{{ staffFilter.length ? `${staffFilter.length} staff` : 'All staff' }}</span>
                     </button>
                     <div v-if="staffMenu" class="sax-menu" @click.stop>
@@ -65,6 +65,16 @@
                 <div v-if="!staffMode" class="sax-seg">
                     <button type="button" :class="{ on: view === 'day' }" @click="view = 'day'">Day</button>
                     <button type="button" :class="{ on: view === 'week' }" @click="view = 'week'">Week</button>
+                </div>
+                <div class="sax-pop">
+                    <button type="button" class="sax-ibtn" :class="{ on: settingsMenu }" title="Calendar settings" aria-label="Calendar settings" @click.stop="toggleMenu('settings')"><i class="fa fa-cog"></i></button>
+                    <div v-if="settingsMenu" class="sax-menu" @click.stop>
+                        <div class="sax-menu-h"><b>Time format</b></div>
+                        <label v-for="option in TIME_FORMATS" :key="option.value" class="sax-check">
+                            <input v-model="timeFormat" type="radio" name="sax-time-format" :value="option.value" />
+                            <span>{{ option.label }}</span>
+                        </label>
+                    </div>
                 </div>
                 <button v-if="can.create" type="button" class="sax-pbtn" title="New booking" @click="openBooking('new')">
                     <i class="fa fa-plus"></i><span>New booking</span>
@@ -97,7 +107,10 @@
                     :today="today"
                     :hours="hours"
                     :now-minutes="nowMinutes"
+                    :movable="!!can.edit"
+                    :why-not-to="whyNotTo"
                     @open="selectedId = $event"
+                    @move="moveBooking"
                 />
                 <WeekGrid
                     v-else
@@ -122,7 +135,7 @@
                 :up-next="upNext"
                 :totals="totals"
                 :staff-mode="staffMode"
-                :now-label="date === today ? hm(nowMinutes) : ''"
+                :now-label="date === today ? clock(nowMinutes) : ''"
                 :scope-label="view === 'week' && !staffMode ? 'this week' : date === today ? 'today' : 'this day'"
                 @pick="pickDay"
                 @month="changeMonth"
@@ -170,7 +183,7 @@ import StaffAgenda from './StaffAgenda.vue'
 import SummaryRail from './SummaryRail.vue'
 import WeekGrid from './WeekGrid.vue'
 import { calendarApi, errorMessage, pageConfig } from './api.js'
-import { addDays, appointmentDate, dayLabel, hm, initials, LEGEND, lengthOf, minutesOf, RELEASED, serviceTotals, staffColour, STATUS, weekStart } from './calendar.js'
+import { addDays, appointmentDate, busyStretches, clock, dateTimeAt, dayLabel, fromTo, hm, initials, LEGEND, lengthOf, minutesOf, overlapping, RELEASED, servicePayload, serviceTotals, staffColour, STATUS, timeFormat, weekStart, windowOf } from './calendar.js'
 
 const STORAGE = { rail: 'appointment-calendar.rail', staff: 'appointment-calendar.staff', view: 'appointment-calendar.view' }
 
@@ -188,17 +201,23 @@ const railOpen = ref(localStorage.getItem(STORAGE.rail) !== null ? localStorage.
 const hidden = reactive({ bk: false, cf: false, fn: false, xx: true })
 const staffFilter = ref(JSON.parse(localStorage.getItem(STORAGE.staff) || '[]'))
 const staffMenu = ref(false)
+const settingsMenu = ref(false)
+const TIME_FORMATS = [
+    { value: '24', label: '24-hour (17:45)' },
+    { value: '12', label: 'AM/PM (5:45 PM)' },
+]
 const month = ref(today.slice(0, 7))
 
 const staff = ref([])
 const appointments = ref([])
+const services = ref([])
 const busyDays = ref([])
 const loading = ref(false)
 const loaded = ref(false)
 const selectedId = ref(null)
 const busyId = ref(null)
 const booking = ref(null)
-const clock = ref(new Date())
+const now = ref(new Date())
 
 const range = computed(() => {
     if (view.value === 'week' && !staffMode) {
@@ -260,7 +279,7 @@ const hours = computed(() => {
     return { start, end }
 })
 
-const nowMinutes = computed(() => clock.value.getHours() * 60 + clock.value.getMinutes())
+const nowMinutes = computed(() => now.value.getHours() * 60 + now.value.getMinutes())
 
 const upNext = computed(() => {
     const list = dayAppointments.value
@@ -332,6 +351,72 @@ async function setStatus({ id, status }) {
     }
 }
 
+/** Why dragged services cannot go to an employee and start minute, as the server would refuse it; '' when they can. */
+function whyNotTo({ appointment, items, staffId: currentId, from: currentFrom, to }, staffId, from) {
+    const others = appointment.items.filter((item) => !items.some((moved) => moved.id === item.id))
+    if (staffId !== currentId) {
+        if (!staff.value.some((member) => member.id === staffId)) return 'Not in this branch'
+        const refusedItem = items.find((item) => {
+            const allowed = services.value.find((service) => service.id === item.service_id)?.staff_ids
+            return allowed && !allowed.includes(staffId)
+        })
+        if (refusedItem) return `Does not do ${refusedItem.name}`
+        if (others.some((other) => other.employee_id === staffId && items.some((item) => item.service_id === other.service_id))) return 'Already does this service here'
+    }
+    if (from !== currentFrom && date.value === today && from < nowMinutes.value) return 'Already passed'
+
+    const booked = [...appointmentsOfDay.value.filter((a) => a.id !== appointment.id), { ...appointment, items: others }]
+    const clash = overlapping(busyStretches(booked, staffId, date.value), from, from + to - currentFrom)
+    return clash ? `Busy ${fromTo(clash.from, clash.to)}` : ''
+}
+
+/**
+ * Saves dragged services: only they change employee and time, the rest of the
+ * client's appointment stays where it is. The appointment is read again first,
+ * so a page left open cannot undo a colleague's change.
+ */
+async function moveBooking({ block, staffId, from }) {
+    const { appointment } = block
+    const name = staffId === block.staffId ? null : staff.value.find((member) => member.id === staffId)?.name
+    const day = appointmentDate(appointment)
+    const wasAt = new Map(block.items.map((item) => [item.id, item]))
+    const move = (items) =>
+        items.map((item) => {
+            const slot = windowOf(item, day)
+            const line = { ...item, minutes: slot.to - slot.from, from: slot.from }
+            return wasAt.has(item.id) ? { ...line, from: slot.from + from - block.from, employee_id: staffId, employee: name ?? item.employee } : line
+        })
+
+    const shown = move(appointment.items).map((line) => ({ ...line, start: dateTimeAt(day, line.from), end: dateTimeAt(day, line.from + line.minutes) }))
+    replaceAppointment({ ...appointment, start: shown.map((line) => line.start).sort()[0], end: shown.map((line) => line.end).sort().at(-1), items: shown })
+    try {
+        const fresh = (await calendarApi.data(day, day)).appointments.find((a) => a.id === appointment.id)
+        const unchanged = [...wasAt.values()].every((was) =>
+            fresh?.items.some((item) => item.id === was.id && item.employee_id === was.employee_id && item.start === was.start && item.end === was.end)
+        )
+        if (!unchanged) {
+            toast.warning('This appointment was changed by someone else. Please check it and try again.')
+            load()
+            return
+        }
+        const lines = move(fresh.items)
+        const response = await calendarApi.update(fresh.id, {
+            account_id: fresh.customer.id,
+            date: day,
+            start_time: hm(Math.min(...lines.map((line) => line.from))),
+            status: fresh.status,
+            notes: fresh.notes,
+            items: lines.map((line) => servicePayload(day, line)),
+        })
+        replaceAppointment(response.data)
+        const moved = [name, from === block.from ? null : fromTo(from, from + block.to - block.from)].filter(Boolean).join(', ')
+        toast.success(`${block.customer} moved to ${moved}.`)
+    } catch (error) {
+        toast.error(errorMessage(error, 'Could not move the booking.'))
+        load()
+    }
+}
+
 async function checkout(id) {
     busyId.value = id
     try {
@@ -374,7 +459,14 @@ function measure() {
     shellHeight.value = `${Math.max(window.innerWidth < 760 ? 560 : 600, window.innerHeight - top - 16)}px`
 }
 
-const closeMenus = () => (staffMenu.value = false)
+const closeMenus = () => (staffMenu.value = settingsMenu.value = false)
+/** Opens one toolbar menu and closes the other. */
+function toggleMenu(name) {
+    const menu = { staff: staffMenu, settings: settingsMenu }[name]
+    const open = !menu.value
+    closeMenus()
+    menu.value = open
+}
 let timer = null
 
 watch(range, (now, before) => {
@@ -390,9 +482,11 @@ watch(staffFilter, (value) => localStorage.setItem(STORAGE.staff, JSON.stringify
 onMounted(() => {
     measure()
     load()
+    // Who may do each service, to show where a dragged booking can go; the server checks it anyway.
+    if (can.edit && !staffMode) calendarApi.services().then((list) => (services.value = list)).catch(() => {})
     window.addEventListener('resize', measure)
     document.addEventListener('click', closeMenus)
-    timer = setInterval(() => (clock.value = new Date()), 60000)
+    timer = setInterval(() => (now.value = new Date()), 60000)
 })
 
 onBeforeUnmount(() => {

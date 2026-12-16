@@ -20,8 +20,15 @@ class AppointmentItem extends Model implements AuditableContracts
         'appointment_id',
         'service_id',
         'employee_id',
+        'start_time',
+        'end_time',
         'created_by',
         'updated_by',
+    ];
+
+    protected $casts = [
+        'start_time' => 'datetime',
+        'end_time' => 'datetime',
     ];
 
     public static function rules($data, $id = null, $merge = [])
@@ -53,6 +60,8 @@ class AppointmentItem extends Model implements AuditableContracts
                         })
                         ->ignore($id),
                 ],
+                'start_time' => ['required', 'date'],
+                'end_time' => ['required', 'date', 'after_or_equal:start_time'],
                 'updated_by' => ['required', 'exists:users,id'],
             ],
             $merge,

@@ -22,7 +22,7 @@
                         </div>
                         <div class="text-end">
                             <div class="badge bg-light text-dark">
-                                {{ Carbon\Carbon::parse($item->appointment->start_time)->diffForHumans() }}
+                                {{ Carbon\Carbon::parse($item->start_time ?? $item->appointment->start_time)->diffForHumans() }}
                             </div>
                         </div>
                     </div>

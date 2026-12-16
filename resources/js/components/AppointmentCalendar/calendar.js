@@ -1,3 +1,5 @@
+import { ref, watch } from 'vue'
+
 /** Status keys of the page: Blue booked, Green confirmed, Orange finished, grey for released ones. */
 export const STATUS = {
     pending: { key: 'bk', label: 'Booked', icon: 'fa-calendar' },
@@ -73,6 +75,7 @@ export const startTimes = ({ first, last, length, busy = [] }) => {
     return list
 }
 
+/** 'HH:MM' as the server reads it; what people read goes through clock(). */
 export const hm = (minutes) => `${pad(Math.floor(minutes / 60))}:${pad(minutes % 60)}`
 
 export const span = (minutes) => {
@@ -86,8 +89,74 @@ export const dayLabel = (iso, options = { weekday: 'short', day: 'numeric', mont
 
 export const appointmentDate = (appointment) => appointment.start.slice(0, 10)
 
-/** Length of an appointment in minutes (it may run past midnight). */
-export const lengthOf = (appointment) => Math.max(15, Math.round((new Date(appointment.end.replace(' ', 'T')) - new Date(appointment.start.replace(' ', 'T'))) / 60000))
+/** Length in minutes of an appointment or one of its services (it may run past midnight). */
+export const lengthOf = (slot) => Math.max(1, Math.round((new Date(slot.end.replace(' ', 'T')) - new Date(slot.start.replace(' ', 'T'))) / 60000))
+
+/** Minutes of a day { from, to } that an appointment or one of its services takes; past 24:00 is the next day. */
+export const windowOf = (slot, day = slot.start.slice(0, 10)) => {
+    const days = Math.round((parseDate(slot.start.slice(0, 10)) - parseDate(day)) / 86400000)
+    const from = days * 1440 + minutesOf(slot.start)
+    return { from, to: from + lengthOf(slot) }
+}
+
+/** 'YYYY-MM-DD HH:MM' of a minute of the day; past 24:00 is the next day. */
+export const dateTimeAt = (day, minutes) => `${addDays(day, Math.floor(minutes / 1440))} ${hm(((minutes % 1440) + 1440) % 1440)}`
+
+const TIME_FORMAT = 'appointment-calendar.time-format'
+
+/** How the calendar writes times: '24' (17:45) or '12' (5:45 PM), remembered in this browser. */
+export const timeFormat = ref(localStorage.getItem(TIME_FORMAT) === '12' ? '12' : '24')
+watch(timeFormat, (value) => localStorage.setItem(TIME_FORMAT, value))
+
+const meridiem = (minutes) => (minutes % 1440 < 720 ? 'AM' : 'PM')
+const twelve = (minutes) => `${Math.floor((minutes % 1440) / 60) % 12 || 12}:${pad(minutes % 60)}`
+
+/** A minute of the day as people read it: "17:45" or "5:45 PM". */
+export const clock = (minutes) => (timeFormat.value === '12' ? `${twelve(minutes)} ${meridiem(minutes)}` : hm(minutes % 1440))
+
+/** An hour line of the grid: "17:00" or "5 PM". */
+export const hourLabel = (hour) => (timeFormat.value === '12' ? `${hour % 12 || 12} ${meridiem(hour * 60)}` : `${pad(hour)}:00`)
+
+/** "10:00 – 10:45" of two minutes of the day, or "10:00 – 10:45 AM". */
+export const fromTo = (from, to) =>
+    timeFormat.value === '12' && meridiem(from) === meridiem(to) ? `${twelve(from)} – ${clock(to)}` : `${clock(from)} – ${clock(to)}`
+
+/**
+ * The minute of the day someone typed: "17:45", "1745", "5:45 pm", "5pm"; null
+ * when it is no time. In AM/PM, one typed without either keeps that of `near`.
+ */
+export const parseClock = (text, near = 0) => {
+    const [, h, m = '0', half] = text.trim().match(/^(\d{1,2})(?:[:. ]?(\d{2}))?\s*([ap])?\.?m?\.?$/i) ?? []
+    let hour = Number(h)
+    if (h === undefined || hour > 23 || Number(m) > 59) return null
+    const pm = half ? half.toLowerCase() === 'p' : timeFormat.value === '12' && hour <= 12 && near % 1440 >= 720
+    if ((half || timeFormat.value === '12') && hour >= 1 && hour <= 12) hour = (hour % 12) + (pm ? 12 : 0)
+    return hour * 60 + Number(m)
+}
+
+/** "10:00 – 10:45" of an appointment or one of its services. */
+export const timeRange = (slot) => fromTo(minutesOf(slot.start), minutesOf(slot.start) + lengthOf(slot))
+
+/**
+ * When an employee is taken on a day: only during their own services, not for
+ * the whole of each client's appointment. Each stretch says with whom.
+ */
+export const busyStretches = (appointments, employeeId, day, ignoreId = null) =>
+    appointments
+        .filter((a) => !RELEASED.includes(a.status) && a.id !== ignoreId)
+        .flatMap((a) => a.items.filter((item) => item.employee_id === employeeId).map((item) => ({ ...windowOf(item, day), who: a.customer.name || 'another client' })))
+
+/** The first stretch that overlaps the minutes, or undefined. */
+export const overlapping = (stretches, from, to) => stretches.find((b) => b.from < to && b.to > from)
+
+/** A service as the server saves it: who does it, when it starts and how long it takes. */
+export const servicePayload = (day, { id, service_id, employee_id, from, minutes }) => ({
+    ...(id ? { id } : {}),
+    service_id,
+    employee_id,
+    start_time: dateTimeAt(day, from),
+    minutes,
+})
 
 /**
  * Side-by-side lanes for overlapping blocks in one column.

@@ -129,7 +129,7 @@ class AppointmentController extends Controller
 
     public function addServices(AddServicesRequest $request, int $id): JsonResponse
     {
-        $appointment = Appointment::query()->visibleTo(Auth::user())->with('items:id,appointment_id,employee_id')->findOrFail($id);
+        $appointment = Appointment::query()->visibleTo(Auth::user())->with('items')->findOrFail($id);
 
         return $this->saved(
             fn (CalendarService $calendar): array => (new AddServicesAction())->execute($appointment->id, $calendar->addedServices($appointment, $request->validated('items')), Auth::id()),
