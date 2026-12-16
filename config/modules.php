@@ -524,6 +524,7 @@ return [
                 'report.sale and sales return items',
                 'report.day wise sale',
                 'report.monthly sale',
+                'report.moq day close sync',
             ],
         ],
 

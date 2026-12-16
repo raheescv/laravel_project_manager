@@ -148,6 +148,7 @@ return [
         'tax report',
         'day wise tax report',
         'monthly sale',
+        'moq day close sync',
         'issue item',
         'issue aging',
         'tailoring order item',

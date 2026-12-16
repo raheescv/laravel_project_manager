@@ -136,7 +136,7 @@
                                         <h5 class="flex-grow-1 m-0">Report</h5>
                                     </div>
                                     <div class="header-mega-grid">
-                                        @canany(['report.daily sales insights', 'report.monthly sale', 'report.sales overview', 'report.sale and sales return items', 'report.sale calendar', 'report.day wise sale', 'report.sale category'])
+                                        @canany(['report.daily sales insights', 'report.monthly sale', 'report.sales overview', 'report.sale and sales return items', 'report.sale calendar', 'report.day wise sale', 'report.sale category', 'report.moq day close sync'])
                                         <div class="header-mega-section">
                                             <div class="header-mega-title">
                                                 <i class="fa fa-line-chart"></i>
@@ -175,6 +175,11 @@
                                             @can('report.sale category')
                                                 <a href="{{ route('report::sale_category') }}" class="list-group-item list-group-item-action header-mega-child">
                                                     <i class="fa fa-th-large fs-5 me-2"></i>Category Wise Sale Report
+                                                </a>
+                                            @endcan
+                                            @can('report.moq day close sync')
+                                                <a href="{{ route('report::moq_day_close_sync') }}" class="list-group-item list-group-item-action header-mega-child">
+                                                    <i class="fa fa-refresh fs-5 me-2"></i>MOQ Day Close Sync
                                                 </a>
                                             @endcan
                                         </div>

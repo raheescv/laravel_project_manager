@@ -163,6 +163,11 @@ class ReportController extends Controller
         return view('report.monthly_sale');
     }
 
+    public function moq_day_close_sync()
+    {
+        return view('report.moq_day_close_sync');
+    }
+
     public function issue_item()
     {
         return view('report.issue_item');
