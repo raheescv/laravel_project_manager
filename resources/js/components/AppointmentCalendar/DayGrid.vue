@@ -44,9 +44,9 @@
                         :key="block.key"
                         type="button"
                         class="sax-ev"
-                        :class="[block.status, block.size, { movable: block.movable, dragging: isDragged(block) }]"
+                        :class="[block.status, block.size, { movable: block.movable, dragging: isDragged(block), noted: block.notes }]"
                         :style="isDragged(block) ? { ...block.style, transform: `translate(${drag.x}px, ${drag.y}px)` } : block.style"
-                        :title="`${block.customer} — ${block.services}${block.movable ? '\nDrag to another employee or time' : ''}`"
+                        :title="blockTitle(block)"
                         @pointerdown="start($event, block)"
                         @dragstart.prevent
                         @click="wasDragged() || $emit('open', block.id)"
@@ -54,6 +54,8 @@
                         <span class="t">{{ isDragged(block) ? timeFrom(block, drag.from) : block.time }}</span>
                         <span class="c">{{ block.customer }}</span>
                         <span class="s">{{ block.services }}</span>
+                        <span v-if="block.notes && block.size !== 'xs'" class="n"><span>{{ block.notes }}</span></span>
+                        <i v-if="block.notes" class="fa fa-comment-o n-i" aria-label="Has a note"></i>
                         <span v-if="block.size === ''" class="sax-pill" :class="block.status">{{ block.label }}</span>
                     </button>
                 </div>
@@ -69,7 +71,7 @@
 
 <script setup>
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
-import { appointmentDate, clock, fromTo, hourLabel, initials, layoutLanes, lengthOf, minutesOf, RELEASED, span, staffColour, STATUS, windowOf } from './calendar.js'
+import { appointmentDate, blockTitle, clock, fromTo, hourLabel, initials, layoutLanes, lengthOf, minutesOf, RELEASED, span, staffColour, STATUS, windowOf } from './calendar.js'
 import { useBookingDrag } from './useBookingDrag.js'
 
 const props = defineProps({
@@ -158,6 +160,7 @@ const blocks = computed(() => {
                 time: fromTo(from, to),
                 customer: appointment.customer.name || 'Walk-in',
                 services: items.map((item) => item.name).join(' · '),
+                notes: (appointment.notes ?? '').trim(),
             })
         })
     })

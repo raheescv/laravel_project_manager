@@ -68,6 +68,15 @@ it('gives an admin every staff column with phone numbers and prices', function (
         ->and($data['busy_days'])->toContain($this->date);
 });
 
+it('sends each booking\'s note so the calendar card can show it', function (): void {
+    SalonCalendar::appointment($this->world, "{$this->date} 10:00", "{$this->date} 10:45", [[$this->cut, $this->stylist]])->update(['notes' => 'Allergic to latex']);
+
+    calendarAs($this->admin)
+        ->getJson($this->world->url("/appointment/calendar/data?from={$this->date}&to={$this->date}"))
+        ->assertSuccessful()
+        ->assertJsonPath('data.appointments.0.notes', 'Allergic to latex');
+});
+
 it('shows an employee only their own appointments, without phone or prices', function (): void {
     SalonCalendar::appointment($this->world, "{$this->date} 10:00", "{$this->date} 11:45", [[$this->cut, $this->stylist], [$this->colour, $this->colourist]]);
     SalonCalendar::appointment($this->world, "{$this->date} 13:00", "{$this->date} 14:00", [[$this->colour, $this->colourist]]);

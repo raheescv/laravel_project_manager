@@ -158,6 +158,11 @@ export const servicePayload = (day, { id, service_id, employee_id, from, minutes
     minutes,
 })
 
+/** What hovering a booking on the grid says: who, what, the full note, and that it can be dragged. */
+export function blockTitle(block) {
+    return [`${block.customer} — ${block.services}`, block.notes && `Note: ${block.notes}`, block.movable && 'Drag to another employee or time'].filter(Boolean).join('\n')
+}
+
 /**
  * Side-by-side lanes for overlapping blocks in one column.
  * Each block needs `from` and `to` (minutes); gets `lane` and `lanes`.

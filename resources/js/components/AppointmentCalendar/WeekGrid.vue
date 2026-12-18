@@ -30,7 +30,7 @@
                         class="sax-ev"
                         :class="[block.status, block.size]"
                         :style="block.style"
-                        :title="`${block.customer} — ${block.services}`"
+                        :title="blockTitle(block)"
                         @click="$emit('open', block.id)"
                     >
                         <span class="t">{{ block.time }}</span>
@@ -50,7 +50,7 @@
 
 <script setup>
 import { computed } from 'vue'
-import { appointmentDate, dayLabel, fromTo, hourLabel, initials, layoutLanes, lengthOf, minutesOf, staffColour, STATUS } from './calendar.js'
+import { appointmentDate, blockTitle, dayLabel, fromTo, hourLabel, initials, layoutLanes, lengthOf, minutesOf, staffColour, STATUS } from './calendar.js'
 
 const props = defineProps({
     days: { type: Array, required: true },
@@ -84,6 +84,7 @@ const perDay = computed(() => {
             time: fromTo(from, from + lengthOf(appointment)),
             customer: appointment.customer.name || 'Walk-in',
             services: appointment.items.map((item) => item.name).join(' · '),
+            notes: (appointment.notes ?? '').trim(),
             staff: [...staff.values()].slice(0, 3),
         })
     })

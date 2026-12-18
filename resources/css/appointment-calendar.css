@@ -537,10 +537,18 @@
     -webkit-box-orient: vertical;
     overflow: hidden;
 }
-.sax-ev .sax-pill { align-self: flex-start; margin-top: auto; }
+/* the note takes the height the card has left, in whole lines; the corner icon shows even when none fit */
+.sax-ev .n { flex: 1 1 0; min-height: 0; container-type: size; }
+.sax-ev .n > span { display: block; max-height: round(down, 100cqh, 15px); overflow: hidden; font-size: 11px; font-style: italic; line-height: 15px; color: var(--text-2); white-space: pre-line; overflow-wrap: anywhere; }
+.sax-ev .n-i { position: absolute; top: 6px; right: 0; padding: 1px 8px 1px 3px; font-size: 11px; line-height: 1; color: var(--st-ink); background: inherit; }
+.sax-ev.noted { padding: 4px 24px 4px 10px; }
+.sax-ev.xs .n-i { top: calc(50% - 6.5px); }
+.sax-ev .sax-pill { align-self: flex-start; margin-top: auto; flex: none; }
 .sax-ev.xs { flex-direction: row; align-items: center; gap: 6px; padding-block: 1px; }
 .sax-ev.xs .s { display: none; }
 .sax-ev.sm { display: grid; grid-template-columns: auto minmax(0, 1fr); align-content: start; column-gap: 7px; row-gap: 1px; padding-block: 4px; }
+.sax-ev.sm.noted { grid-template-rows: auto auto minmax(0, 1fr); align-content: stretch; }
+.sax-ev.sm .n { grid-column: 1 / -1; }
 .sax-ev.sm .s { grid-column: 1 / -1; -webkit-line-clamp: 1; }
 .sax-ev.xx { background: repeating-linear-gradient(-45deg, var(--surface-2) 0 6px, var(--surface) 6px 12px); border-style: dashed; border-left-style: solid; opacity: .8; }
 .sax-ev.xx .c { text-decoration: line-through; color: var(--text-2); }
