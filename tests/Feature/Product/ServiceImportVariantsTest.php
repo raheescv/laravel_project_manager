@@ -122,3 +122,54 @@ it('updates the family member the row design and size point at', function (): vo
     expect((float) $head->mrp)->toBe(50.0)
         ->and((float) Product::where('parent_id', $head->id)->sole()->mrp)->toBe(95.0);
 });
+
+it('reports its progress as a service import, the type the service import page listens for', function (): void {
+    importServiceRows($this->world, [
+        ['name', 'main_category', 'price'],
+        ['Blow Dry', 'Hair Styling', '30'],
+    ]);
+
+    Event::assertDispatched(FileImportProgress::class, fn (FileImportProgress $event) => $event->type === 'Service' && (int) $event->progress === 100);
+});
+
+it('restores a deleted family head, never a deleted variant that would point at it', function (): void {
+    importServiceRows($this->world, [
+        ['name', 'main_category', 'size', 'price'],
+        ['Braids Style', 'Hair Styling', 'Short', '50'],
+        ['Braids Style', 'Hair Styling', 'Long', '80'],
+    ]);
+    $head = Product::whereNull('parent_id')->where('name', 'Braids Style')->sole();
+    $long = Product::where('parent_id', $head->id)->sole();
+    $long->delete();
+    $head->delete();
+
+    importServiceRows($this->world, [
+        ['name', 'main_category', 'size', 'price'],
+        ['Braids Style', 'Hair Styling', 'Long', '90'],
+    ]);
+
+    expect(Product::where('name', 'Braids Style')->get(['id', 'parent_id'])->toArray())->toBe([['id' => $head->id, 'parent_id' => null]])
+        ->and($long->fresh()->trashed())->toBeTrue();
+});
+
+it('rebuilds the whole family around a variant whose head was deleted', function (): void {
+    $rows = [
+        ['name', 'main_category', 'size', 'price'],
+        ['Braids Style', 'Hair Styling', 'Short', '50'],
+        ['Braids Style', 'Hair Styling', 'Medium', '60'],
+        ['Braids Style', 'Hair Styling', 'Long', '80'],
+    ];
+    importServiceRows($this->world, $rows);
+    $head = Product::whereNull('parent_id')->where('name', 'Braids Style')->sole();
+    $long = Product::where('parent_id', $head->id)->where('size', 'Long')->sole();
+    Product::where('parent_id', $head->id)->where('size', 'Medium')->delete();
+    $head->delete();
+
+    importServiceRows($this->world, $rows);
+
+    $family = Product::where('name', 'Braids Style')->orderBy('id')->get();
+    expect($head->fresh()->trashed())->toBeFalse()
+        ->and($family->pluck('size')->sort()->values()->all())->toBe(['Long', 'Medium', 'Short'])
+        ->and($family->where('id', '!=', $head->id)->pluck('parent_id')->unique()->all())->toBe([$head->id])
+        ->and($long->fresh()->parent_id)->toBe($head->id);
+});

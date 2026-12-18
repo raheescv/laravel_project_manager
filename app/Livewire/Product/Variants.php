@@ -138,8 +138,9 @@ class Variants extends Component
             return;
         }
 
-        $this->isVariant = $product->isVariant();
-        $head = $this->isVariant ? $product->parent : $product;
+        $head = $product->isVariant() ? $product->parent : null;
+        $this->isVariant = $head !== null;
+        $head ??= $product;
         $this->type = (string) $head->type;
         $this->option = $head->optionName();
         $this->sizeOption = $head->sizeName();

@@ -638,3 +638,15 @@ it('fills in a service from its category setup', function (): void {
     expect($this->shoe->fresh()->size)->toBe('s')
         ->and(Product::where('parent_id', $this->shoe->id)->where('type', 'service')->orderBy('id')->pluck('size')->all())->toBe(['m', 'l', 'xl']);
 });
+
+it('opens a variant whose family head was deleted as a product of its own', function (): void {
+    $orphan = Product::create(array_merge($this->shoe->only(Product::VARIANT_SHARED_FIELDS), [
+        'parent_id' => $this->shoe->id, 'is_selling' => 1, 'code' => 'RS-42', 'size' => '42', 'color' => 'Black', 'cost' => 10, 'mrp' => 20, 'barcode_number' => '62910044142',
+    ]));
+    Product::whereKey($this->shoe->id)->delete();
+
+    Livewire::test(Variants::class, ['product_id' => $orphan->id])
+        ->assertOk()
+        ->assertSet('isVariant', false)
+        ->assertSet('head.id', $orphan->id);
+});

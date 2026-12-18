@@ -94,7 +94,8 @@ class ServiceImport implements ToCollection, WithBatchInserts, WithChunkReading,
                     $model = Product::create(array_merge($data, $head->only(Product::VARIANT_SHARED_FIELDS), ['parent_id' => $head->id]));
                     Inventory::selfCreateByProduct($model, $this->userId, $quantity = 0, $this->branchId);
                 } else {
-                    $trashedExists = Product::withTrashed()->where('type', 'service')->firstWhere('name', $data['name']);
+                    // Only a deleted head or plain service comes back: a restored variant would point at a deleted head.
+                    $trashedExists = Product::onlyTrashed()->where('type', 'service')->whereNull('parent_id')->firstWhere('name', $data['name']);
                     if ($trashedExists) {
                         $trashedExists->restore();
                         $trashedExists->update($data);
@@ -126,7 +127,7 @@ class ServiceImport implements ToCollection, WithBatchInserts, WithChunkReading,
         }
         $this->processedRows += count($rows);
         $progress = ($this->processedRows / $this->totalRows) * 100;
-        event(new FileImportProgress($this->userId, 'Product', $progress));
+        event(new FileImportProgress($this->userId, 'Service', $progress));
     }
 
     /**
