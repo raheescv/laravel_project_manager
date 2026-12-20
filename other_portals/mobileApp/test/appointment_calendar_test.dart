@@ -60,6 +60,9 @@ void main() {
     expect(find.text('New booking'), findsOneWidget);
     // Cancelled bookings are hidden until their chip is turned on.
     expect(find.text('Aisha Rahman'), findsNothing);
+    // The legend scrolls sideways on a phone; Cancelled is its last chip.
+    await tester.ensureVisible(find.text('Cancelled'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Cancelled'));
     await tester.pump();
     expect(find.text('Aisha Rahman'), findsOneWidget);
@@ -76,7 +79,7 @@ void main() {
     await tester.tap(find.text('Confirm'));
     await tester.pumpAndSettle();
     expect(repo.statusChanges, [(5, 'confirmed')]);
-    expect(find.text('Mark as finished'), findsOneWidget);
+    expect(find.text('Check in'), findsOneWidget);
   });
 
   testWidgets('the tablet keeps the summary docked and can fold it away', (tester) async {
@@ -290,6 +293,36 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.descendant(of: find.byType(BookingScreen), matching: find.textContaining('Hair Wash · Long', findRichText: true)),
         findsOneWidget);
+  });
+
+  testWidgets('a family with a single size adds it on one tap, without the picker', (tester) async {
+    await pumpAt(tester, tablet);
+
+    await tester.tap(find.text('New booking'));
+    await tester.pumpAndSettle();
+    Finder inForm(String text) => find.descendant(of: find.byType(BookingScreen), matching: find.text(text));
+    expect(inForm('Bleaching · Long'), findsOneWidget);
+
+    await tester.tap(inForm('Bleaching · Long'));
+    await tester.pumpAndSettle();
+    expect(find.text('Tap to add'), findsNothing);
+    expect(find.text('Who does it?'), findsOneWidget);
+  });
+
+  test('a booking steps through check-in to finished and reads its visit times', () {
+    expect([for (String? s = AppointmentStatus.pending; s != null; s = AppointmentStatus.next(s)) s],
+        ['pending', 'confirmed', 'arrived', 'in progress', 'completed']);
+    expect(AppointmentStatus.nextAction(AppointmentStatus.confirmed), 'Check in');
+    expect(AppointmentStatus.nextShort(AppointmentStatus.arrived), 'Start');
+    expect(AppointmentStatus.label(AppointmentStatus.inProgress), 'In progress');
+    expect(AppointmentStatus.active.containsAll(AppointmentStatus.checkedIn), isTrue);
+
+    final a = SalonAppointment.fromJson({'id': 1, 'status': 'in progress', 'start': '2026-12-11 10:00', 'end': '2026-12-11 10:45',
+        'checked_in_at': '2026-12-11 09:55', 'started_at': '2026-12-11 10:02', 'items': const []});
+    expect(a.checkedInAt, DateTime(2026, 12, 11, 9, 55));
+    expect(a.startedAt, DateTime(2026, 12, 11, 10, 2));
+    expect(a.copyWithStatus(AppointmentStatus.completed).checkedInAt, a.checkedInAt);
+    expect(SalonAppointment.fromJson({'id': 2, 'status': 'pending', 'start': '2026-12-11 10:00', 'end': '2026-12-11 10:45'}).checkedInAt, isNull);
   });
 
   test('an employee is held only during their own services', () {

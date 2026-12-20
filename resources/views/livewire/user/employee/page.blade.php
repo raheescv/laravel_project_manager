@@ -976,14 +976,37 @@
                                 {{ html()->input('name')->value('')->class('empx-control')->autofocus()->required(true)->attribute('wire:model', 'users.name')->placeholder('Enter full name') }}
                             </div>
                         </div>
-                        <div class="c8" wire:ignore>
-                            <label for="designation_id" class="empx-label"><i class="fa fa-briefcase"></i> Designation <span class="req">*</span></label>
-                            <div class="empx-input empx-input-select">
-                                <span class="empx-input-ic"><i class="fa fa-briefcase"></i></span>
-                                {{ html()->select('designation_id', [])->value('')->class('select-designation_id')->id('model_designation_id')->placeholder('Select designation') }}
+                        <div class="{{ $table_id ? 'c8' : 'c6' }}">
+                            <div wire:ignore>
+                                <label for="designation_id" class="empx-label"><i class="fa fa-briefcase"></i> Designation <span class="req">*</span></label>
+                                <div class="empx-input empx-input-select">
+                                    <span class="empx-input-ic"><i class="fa fa-briefcase"></i></span>
+                                    {{ html()->select('designation_id', [])->value('')->class('select-designation_id')->id('model_designation_id')->placeholder('Select designation') }}
+                                </div>
                             </div>
                         </div>
-                        <div class="c4">
+                        @unless ($table_id)
+                            <div class="c3">
+                                <label for="employee_branch_id" class="empx-label"><i class="fa fa-sitemap"></i> Branch <span class="req">*</span></label>
+                                <div class="empx-input">
+                                    <span class="empx-input-ic"><i class="fa fa-sitemap"></i></span>
+                                    @if (count($branches) === 1)
+                                        <input type="text" id="employee_branch_id" class="empx-control" value="{{ reset($branches) }}" readonly title="Only branch — assigned automatically">
+                                    @else
+                                        <select id="employee_branch_id" class="empx-control" wire:model="branch_id">
+                                            <option value="">Select branch</option>
+                                            @foreach ($branches as $branchId => $branchName)
+                                                <option value="{{ $branchId }}">{{ $branchName }}</option>
+                                            @endforeach
+                                        </select>
+                                    @endif
+                                </div>
+                                @error('branch_id')
+                                    <div class="text-danger small mt-1">{{ $message }}</div>
+                                @enderror
+                            </div>
+                        @endunless
+                        <div class="{{ $table_id ? 'c4' : 'c3' }}">
                             <label for="order_no" class="empx-label"><i class="fa fa-sort-numeric-asc"></i> Order No</label>
                             <div class="empx-input">
                                 <span class="empx-input-ic"><i class="fa fa-sort-numeric-asc"></i></span>

@@ -333,7 +333,7 @@ class _DayGridState extends State<DayGrid> {
           height: 3,
           width: width * 0.6,
           child: Row(children: [
-            for (final st in [AppointmentStatus.completed, AppointmentStatus.confirmed, AppointmentStatus.pending])
+            for (final st in [AppointmentStatus.completed, AppointmentStatus.inProgress, AppointmentStatus.arrived, AppointmentStatus.confirmed, AppointmentStatus.pending])
               if ((byStatus[st] ?? 0) > 0)
                 Expanded(
                   flex: byStatus[st]!,

@@ -48,7 +48,24 @@ class Ticket extends Model
     protected $casts = [
         'created_by' => 'integer',
         'updated_by' => 'integer',
+        'sort_order' => 'integer',
     ];
+
+    /** A new ticket lands at the top of its column. */
+    protected static function booted(): void
+    {
+        static::creating(function (Ticket $ticket): void {
+            if (! $ticket->sort_order) {
+                $ticket->sort_order = self::nextSortOrder($ticket->tenant_id);
+            }
+        });
+    }
+
+    /** A sort value above every ticket of the tenant: the top of whichever column it goes into. */
+    public static function nextSortOrder(?int $tenantId): int
+    {
+        return (int) self::query()->withTenant($tenantId)->max('sort_order') + 1;
+    }
 
     /**
      * The current tenant's board columns, key => name, in board order.

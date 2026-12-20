@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Appointment;
 
+use App\Models\Appointment;
 use App\Services\TenantService;
 use Illuminate\Validation\Rule;
 
@@ -21,11 +22,23 @@ class UpdateBookingRequest extends CalendarBookingRequest
 
         return [
             ...parent::rules(),
-            'status' => ['required', Rule::in(['pending', 'confirmed', 'cancelled', 'no response'])],
+            'status' => ['required', Rule::in($this->statuses())],
             'items.*.id' => ['nullable', 'integer'],
             // A service taken off the list since stays on the appointments that have it.
             'items.*.service_id' => ['required', 'integer', Rule::exists('products', 'id')->where('tenant_id', $tenantId)->where('type', 'service')],
         ];
+    }
+
+    /**
+     * The booking statuses, and "completed" for a finished appointment, which stays finished.
+     *
+     * @return list<string>
+     */
+    private function statuses(): array
+    {
+        $finished = Appointment::query()->whereKey((int) $this->route('id'))->value('status') === 'completed';
+
+        return $finished ? ['completed'] : ['pending', 'confirmed', 'arrived', 'in progress', 'cancelled', 'no response'];
     }
 
     /**

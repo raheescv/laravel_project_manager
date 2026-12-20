@@ -97,7 +97,7 @@
                             </button>
                             <label class="sax-day pick" title="Another date">
                                 <small>Other</small><b><i class="fa fa-calendar"></i></b>
-                                <input type="date" :min="today" :value="bookingDate" @change="bookingDate = $event.target.value || bookingDate" />
+                                <input type="date" :min="isFinished ? null : today" :value="bookingDate" @change="bookingDate = $event.target.value || bookingDate" />
                             </label>
                         </div>
                     </template>
@@ -179,10 +179,23 @@
 
                     <template v-if="isWhole">
                         <div class="sax-step gap"><span>5</span>Status &amp; notes</div>
-                        <div class="sax-bseg">
+                        <div v-if="isFinished" class="sax-bseg">
+                            <button type="button" class="fn on" disabled><span class="d"></span>Finished</button>
+                        </div>
+                        <div v-else class="sax-bseg">
                             <button type="button" class="bk" :class="{ on: status === 'pending' }" @click="status = 'pending'"><span class="d"></span>Booked</button>
                             <button type="button" class="cf" :class="{ on: status === 'confirmed' }" @click="status = 'confirmed'"><span class="d"></span>Confirmed</button>
-                            <button v-if="isEdit && RELEASED.includes(appointment.status)" type="button" class="xx" :class="{ on: status === appointment.status }" @click="status = appointment.status"><span class="d"></span>{{ STATUS[appointment.status].label }}</button>
+                            <label class="sax-bmore" :class="isOtherStatus ? [STATUS[status].key, 'on'] : ''" title="Another status">
+                                <span v-if="isOtherStatus" class="d"></span><span>{{ isOtherStatus ? STATUS[status].label : 'More' }}</span><i class="fa fa-angle-down"></i>
+                                <select :value="isOtherStatus ? status : ''" aria-label="Another status" @change="status = $event.target.value">
+                                    <option value="" disabled>Another status…</option>
+                                    <option v-for="key in otherStatuses" :key="key" :value="key">{{ STATUS[key].label }}</option>
+                                </select>
+                            </label>
+                        </div>
+                        <div v-if="isFinished && appointment.sale" class="sax-locked sax-salenote">
+                            <i class="fa fa-shopping-cart"></i>
+                            <div>Changes to the client, services and staff also update sale <b>{{ appointment.sale.invoice_no }}</b>. If its total changes, its checkout opens next to check the amounts.</div>
                         </div>
                         <textarea v-model="notes" class="sax-notes" rows="2" maxlength="1000" placeholder="Notes for the team (optional)"></textarea>
                     </template>
@@ -220,7 +233,7 @@ import VariantPickerModal from '@/components/VariantPickerModal.vue'
 import StaffPickerModal from './StaffPickerModal.vue'
 import TimeInput from './TimeInput.vue'
 import { calendarApi, errorMessage, formatMoney, pageConfig } from './api.js'
-import { addDays, appointmentDate, busyStretches, clock, dayLabel, fromTo, hm, initials, minutesOf, openingHours, overlapping, RELEASED, servicePayload, span, staffColour, startTimes, STATUS, timeRange, windowOf } from './calendar.js'
+import { addDays, appointmentDate, busyStretches, CHECKED_IN, clock, dayLabel, fromTo, hm, initials, minutesOf, openingHours, overlapping, RELEASED, servicePayload, span, staffColour, startTimes, STATUS, timeRange, windowOf } from './calendar.js'
 
 const props = defineProps({
     mode: { type: String, required: true },
@@ -235,6 +248,8 @@ const emit = defineEmits(['close', 'saved'])
 
 const toast = useToast()
 const isEdit = computed(() => props.mode === 'edit')
+/** A finished appointment reopened with "edit completed": it stays finished, and its sale follows. */
+const isFinished = computed(() => isEdit.value && props.appointment.status === 'completed')
 /** A new or an edited booking writes the whole appointment; "add" only puts more services on it. */
 const isWhole = computed(() => props.mode !== 'add')
 const heading = computed(
@@ -284,6 +299,9 @@ const lines = ref(
         : []
 )
 const status = ref(isEdit.value ? props.appointment.status : 'pending')
+/** Booked and Confirmed have their own buttons; "More" holds the rest: a walk-in may start checked in, and an edited booking may also be released. */
+const otherStatuses = computed(() => (isEdit.value ? [...CHECKED_IN, ...RELEASED] : CHECKED_IN))
+const isOtherStatus = computed(() => !['pending', 'confirmed'].includes(status.value))
 const notes = ref((isEdit.value && props.appointment.notes) || '')
 const dayAppointments = ref([])
 const saving = ref(false)
@@ -356,10 +374,9 @@ const serviceCards = computed(() => {
 
 const pickerFamily = ref(null)
 
-/** A family's service always asks which one, even with a single size left; a plain service adds straight away. */
+/** A card with a single service (plain, or a family's lone size) toggles it straight away; several ask which one. */
 function tapCard(card) {
-    const only = card.variants.length === 1 ? card.variants[0] : null
-    if (only && (only.family_id ?? only.id) === only.id && !variantLabel(only)) {
+    if (card.variants.length === 1) {
         toggleService(card.variants[0])
         return
     }
@@ -439,10 +456,13 @@ const nowMinutes = () => {
     return now.getHours() * 60 + now.getMinutes()
 }
 
+/** Today's times that have passed are not offered, except to a finished appointment being put right. */
+const startsFromNow = () => bookingDate.value === props.today && !isFinished.value
+
 /** Start times for one service inside the day's Settings → Working Day hours, as far apart as it is long, around what its employee already has that day. */
 function slotsFor(line) {
     const { open, close } = openingHours(pageConfig.workingHours, bookingDate.value)
-    const first = bookingDate.value === props.today ? Math.max(open, Math.ceil((nowMinutes() + 1) / 30) * 30) : open
+    const first = startsFromNow() ? Math.max(open, Math.ceil((nowMinutes() + 1) / 30) * 30) : open
     const busy = busyFor(employeeOf(line), line, true)
     const list = startTimes({ first, last: Math.max(open, close - line.minutes), length: line.minutes, busy })
 
@@ -606,7 +626,7 @@ function onClientCreated(event) {
 
 /** A new day keeps the times that were picked, unless they have already passed. */
 function changeDay() {
-    if (bookingDate.value === props.today) lines.value.forEach((line) => (line.auto ||= line.from < nowMinutes()))
+    if (startsFromNow()) lines.value.forEach((line) => (line.auto ||= line.from < nowMinutes()))
     loadDay()
 }
 

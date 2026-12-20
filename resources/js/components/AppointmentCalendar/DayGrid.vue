@@ -72,7 +72,7 @@
 
 <script setup>
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
-import { appointmentDate, blockTitle, clock, fromTo, hourLabel, initials, lastOf, layoutLanes, lengthOf, minutesOf, RELEASED, span, staffColour, STATUS, windowOf } from './calendar.js'
+import { ACTIVE, appointmentDate, blockTitle, clock, fromTo, hourLabel, initials, lastOf, layoutLanes, lengthOf, minutesOf, RELEASED, span, staffColour, STATUS, windowOf } from './calendar.js'
 import { useBookingDrag } from './useBookingDrag.js'
 
 const props = defineProps({
@@ -169,7 +169,7 @@ const blocks = computed(() => {
                 staffId,
                 column: staffId,
                 items,
-                movable: props.movable && ['pending', 'confirmed'].includes(appointment.status) && appointmentDate(appointment) === props.date,
+                movable: props.movable && ACTIVE.includes(appointment.status) && appointmentDate(appointment) === props.date,
                 from,
                 to,
                 status: status.key,
@@ -204,7 +204,7 @@ const blocks = computed(() => {
 /** Header numbers per staff member: bookings that still hold their time today. */
 const stats = computed(() => {
     const result = {}
-    props.columns.forEach((column) => (result[column.id] = { count: 0, minutes: 0, parts: { fn: 0, cf: 0, bk: 0 } }))
+    props.columns.forEach((column) => (result[column.id] = { count: 0, minutes: 0, parts: { fn: 0, ip: 0, ar: 0, cf: 0, bk: 0 } }))
     props.allAppointments
         .filter((appointment) => !RELEASED.includes(appointment.status))
         .forEach((appointment) => {
@@ -218,7 +218,7 @@ const stats = computed(() => {
             })
         })
     Object.values(result).forEach((row) => {
-        row.mix = ['fn', 'cf', 'bk'].filter((key) => row.parts[key]).map((key) => ({ key, count: row.parts[key] }))
+        row.mix = ['fn', 'ip', 'ar', 'cf', 'bk'].filter((key) => row.parts[key]).map((key) => ({ key, count: row.parts[key] }))
     })
     return result
 })

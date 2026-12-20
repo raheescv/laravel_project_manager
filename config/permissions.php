@@ -60,7 +60,9 @@ return [
     'category' => ['create', 'view', 'edit', 'delete', 'import', 'export'],
     // Without 'view all' a non-admin employee sees only the appointments they
     // work on, with the customer's contact details hidden.
-    'appointment' => ['create', 'view', 'view all', 'edit', 'delete', 'export', 'checkout', 'dashboard'],
+    // 'edit completed' reopens a finished appointment's booking form; the change
+    // also rewrites the sale it was checked out into.
+    'appointment' => ['create', 'view', 'view all', 'edit', 'edit completed', 'delete', 'export', 'checkout', 'dashboard'],
     'sale' => [
         'create',
         'view',

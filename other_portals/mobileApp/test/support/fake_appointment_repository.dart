@@ -40,6 +40,8 @@ class FakeAppointmentRepository implements AppointmentRepository {
     // A family: the head is a size of its own, as the till offers it.
     SalonService(id: 16, name: 'Hair Wash', minutes: 30, price: 50, category: 'Hair', size: 'Short'),
     SalonService(id: 17, name: 'Hair Wash', minutes: 45, price: 70, category: 'Hair', familyId: 16, familyName: 'Hair Wash', size: 'Long'),
+    // A family with a single size left (its head is not bookable): one tap adds it.
+    SalonService(id: 19, name: 'Bleaching', minutes: 180, price: 700, category: 'Hair', familyId: 18, familyName: 'Bleaching', size: 'Long'),
   ];
 
   SalonAppointment _a(int id, String status, String start, String end, String client, List<(int, int)> lines) {

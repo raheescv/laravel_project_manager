@@ -2,13 +2,18 @@
 
 namespace App\Livewire\User\Employee;
 
+use App\Actions\User\BranchAction;
 use App\Actions\User\CreateAction;
 use App\Actions\User\UpdateAction;
+use App\Models\Branch;
 use App\Models\Role;
 use App\Models\User;
+use App\Services\TenantService;
 use App\Traits\OptimizesUploadedImage;
 use Faker\Factory;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\Rule;
 use Livewire\Component;
 use Livewire\WithFileUploads;
 
@@ -45,6 +50,13 @@ class Page extends Component
     // True when the employee has a PIN that predates the encrypted copy, so it
     // can't be prefilled; it shows once they sign in with it or it is reset.
     public $hasHiddenPin = false;
+
+    // Branch a new employee is assigned to. Prefilled with the tenant's only
+    // branch, otherwise with the branch the session is working in.
+    public $branch_id = '';
+
+    /** @var array<int, string> */
+    public array $branches = [];
 
     public function create()
     {
@@ -87,6 +99,8 @@ class Page extends Component
             $this->allowLogin = false;
             $this->originalImage = null;
             $this->hasHiddenPin = false;
+            $this->branches = Branch::orderBy('name')->pluck('name', 'id')->toArray();
+            $this->branch_id = $this->defaultBranchId();
         } else {
             /** @var User $user */
             $user = User::with('designation')->find($this->table_id);
@@ -117,6 +131,9 @@ class Page extends Component
             }],
             'photo' => ['nullable', 'image', 'mimes:jpeg,jpg,png,webp', 'max:5120'],
         ];
+        if (! $this->table_id) {
+            $rules['branch_id'] = ['required', Rule::exists('branches', 'id')->where('tenant_id', app(TenantService::class)->getCurrentTenantId())];
+        }
         // if (! $this->table_id) {
         //     $rules['users.password'] = ['required'];
         // }
@@ -143,6 +160,8 @@ class Page extends Component
         'users.code.max' => 'The code field must not be greater than 20 characters.',
         'users.password.max' => 'The code field must not be greater than 20 characters.',
         'users.pin.digits' => 'The PIN must be exactly 4 digits.',
+        'branch_id.required' => 'Please select a branch for the employee',
+        'branch_id.exists' => 'The selected branch does not exist',
     ];
 
     public function save($close = false)
@@ -152,6 +171,7 @@ class Page extends Component
             $this->users['email'] = null;
         }
         $this->validate();
+        DB::beginTransaction();
         try {
             // A freshly-picked upload replaces the stored avatar path.
             if ($this->photo) {
@@ -165,6 +185,10 @@ class Page extends Component
                 $response = (new CreateAction())->execute($data);
                 if ($response['success']) {
                     $user = User::find($response['data']['id']);
+                    $branchResponse = (new BranchAction())->execute($user->id, [$this->branch_id], BranchAction::MODE_REPLACE, $this->branch_id);
+                    if (! $branchResponse['result']) {
+                        throw new \Exception($branchResponse['message'], 1);
+                    }
                     if (! empty($this->selectedRoles)) {
                         $user->syncRoles($this->assignableRoles());
                     }
@@ -181,6 +205,7 @@ class Page extends Component
             if (! $response['success']) {
                 throw new \Exception($response['message'], 1);
             }
+            DB::commit();
             // Drop the previous file only once the new record is safely saved.
             $newImage = $response['data']['image'] ?? null;
             if ($this->originalImage && $this->originalImage !== $newImage) {
@@ -195,8 +220,23 @@ class Page extends Component
             }
             $this->dispatch('RefreshEmployeeTable');
         } catch (\Throwable $e) {
+            DB::rollBack();
             $this->dispatch('error', ['message' => $e->getMessage()]);
         }
+    }
+
+    /**
+     * A tenant with a single branch gets it assigned automatically; otherwise
+     * the branch the session is working in is offered first.
+     */
+    private function defaultBranchId(): int|string
+    {
+        if (count($this->branches) === 1) {
+            return (int) array_key_first($this->branches);
+        }
+        $sessionBranchId = (int) session('branch_id');
+
+        return array_key_exists($sessionBranchId, $this->branches) ? $sessionBranchId : '';
     }
 
     /**

@@ -26,6 +26,7 @@ Route::middleware('auth')->group(function (): void {
                 Route::get('board', 'board')->name('board')->can('ticket.view');
                 Route::get('report', 'reportRows')->name('report')->can('ticket.view');
                 Route::post('', 'store')->name('store')->can('ticket.create');
+                Route::put('order', 'reorder')->name('reorder')->can('ticket.edit');
                 Route::get('{id}', 'show')->whereNumber('id')->name('show')->can('ticket.view');
                 Route::post('{id}', 'update')->whereNumber('id')->name('update')->can('ticket.edit');
                 Route::patch('{id}/status', 'status')->whereNumber('id')->name('status')->can('ticket.edit');

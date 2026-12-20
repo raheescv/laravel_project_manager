@@ -2,7 +2,8 @@
    .sax — Salon appointment book (Atelier + fold-out Summary).
    Warm ivory surfaces, serif headings, tinted bookings with a status
    stripe. Accent follows the tenant colour (--bs-primary); status
-   colours are fixed: blue = booked, green = confirmed, orange = finished.
+   colours are fixed: blue = booked, green = confirmed, violet = checked
+   in, teal = in progress, orange = finished.
    Responsive through container queries on .sax, so the layout follows
    the calendar's own width (sidebar open or not), not the viewport.
    ===================================================================== */
@@ -12,6 +13,8 @@
     --acc-line: color-mix(in srgb, var(--acc) 38%, transparent);
     --bk: #2563eb;
     --cf: #16a34a;
+    --ar: #8b5cf6;
+    --ip: #0d9488;
     --fn: #ea580c;
     --xx: #94a3b8;
     --now: #e11d48;
@@ -57,11 +60,13 @@
 /* status tokens --------------------------------------------------------- */
 .sax .bk { --st: var(--bk); }
 .sax .cf { --st: var(--cf); }
+.sax .ar { --st: var(--ar); }
+.sax .ip { --st: var(--ip); }
 .sax .fn { --st: var(--fn); }
 .sax .xx { --st: var(--xx); }
-.sax .bk, .sax .cf, .sax .fn, .sax .xx { --st-ink: color-mix(in srgb, var(--st), #000 18%); }
-[data-bs-theme="dark"] .sax .bk, [data-bs-theme="dark"] .sax .cf,
-[data-bs-theme="dark"] .sax .fn, [data-bs-theme="dark"] .sax .xx { --st-ink: color-mix(in srgb, var(--st), #fff 40%); }
+.sax .bk, .sax .cf, .sax .ar, .sax .ip, .sax .fn, .sax .xx { --st-ink: color-mix(in srgb, var(--st), #000 18%); }
+[data-bs-theme="dark"] .sax .bk, [data-bs-theme="dark"] .sax .cf, [data-bs-theme="dark"] .sax .ar,
+[data-bs-theme="dark"] .sax .ip, [data-bs-theme="dark"] .sax .fn, [data-bs-theme="dark"] .sax .xx { --st-ink: color-mix(in srgb, var(--st), #fff 40%); }
 
 .sax-frame {
     flex: 1;
@@ -810,8 +815,9 @@
 .sax-tile { position: relative; overflow: hidden; padding: 12px 14px; border-radius: 14px; background: var(--surface); border: 1px solid var(--border); }
 .sax-tile small { display: block; font-size: 10px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--text-3); }
 .sax-tile b { display: block; margin-top: 2px; font-family: var(--serif); font-weight: 400; font-size: 28px; line-height: 1.1; font-variant-numeric: tabular-nums; }
-.sax-tile.bk::after, .sax-tile.cf::after, .sax-tile.fn::after { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: var(--st); }
-.sax-tile.bk b, .sax-tile.cf b, .sax-tile.fn b { color: var(--st-ink); }
+.sax-tiles.five { grid-template-columns: repeat(5, 1fr); }
+.sax-tile.bk::after, .sax-tile.cf::after, .sax-tile.ar::after, .sax-tile.fn::after { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: var(--st); }
+.sax-tile.bk b, .sax-tile.cf b, .sax-tile.ar b, .sax-tile.fn b { color: var(--st-ink); }
 .sax-tl { display: grid; grid-template-columns: 56px 22px minmax(0, 1fr); gap: 0 10px; cursor: pointer; }
 .sax-tl .tm { text-align: right; padding-top: 12px; }
 .sax-tl .tm b { display: block; font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; }
@@ -982,6 +988,13 @@
     background: color-mix(in srgb, var(--fn) 12%, transparent);
     color: color-mix(in srgb, var(--fn), #000 18%);
 }
+/* Visit log in the drawer: when the client checked in and when the service started. */
+.sax-visitlog { display: flex; flex-direction: column; gap: 6px; }
+.sax-visitlog .vl { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 12px; background: color-mix(in srgb, var(--st) 8%, var(--surface)); border: 1px solid color-mix(in srgb, var(--st) 22%, transparent); }
+.sax-visitlog .vi { flex: none; width: 26px; height: 26px; border-radius: 8px; display: grid; place-items: center; background: color-mix(in srgb, var(--st) 16%, transparent); color: var(--st-ink); font-size: 12px; }
+.sax-visitlog .vn { flex: 1; min-width: 0; font-weight: 600; color: var(--text); }
+.sax-visitlog .vn small { display: block; font-weight: 400; color: var(--text-3); font-size: 11px; }
+.sax-visitlog b { flex: none; font-variant-numeric: tabular-nums; color: var(--st-ink); font-weight: 600; }
 .sax-donebar.xx { background: var(--surface-2); color: var(--text-3); }
 [data-bs-theme="dark"] .sax-donebar { color: color-mix(in srgb, var(--fn), #fff 40%); }
 
@@ -1257,6 +1270,32 @@
 }
 .sax-bseg .d { width: 10px; height: 10px; border-radius: 4px; background: var(--st); }
 .sax-bseg button.on { border-color: var(--st); background: color-mix(in srgb, var(--st) 10%, var(--surface)); color: var(--st-ink); box-shadow: 0 0 0 3px color-mix(in srgb, var(--st) 14%, transparent); }
+.sax-bseg button:disabled { cursor: default; }
+.sax-bseg:has(.sax-bmore) { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; }
+.sax-bmore {
+    position: relative;
+    height: 34px;
+    margin: 0;
+    padding: 0 12px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    border-radius: 12px;
+    border: 1px solid var(--border-2);
+    background: var(--surface);
+    color: var(--text-2);
+    font-weight: 600;
+    font-size: 12.5px;
+    white-space: nowrap;
+    cursor: pointer;
+}
+.sax-bmore .fa { font-size: 13px; opacity: .7; }
+.sax-bmore.on { border-color: var(--st); background: color-mix(in srgb, var(--st) 10%, var(--surface)); color: var(--st-ink); box-shadow: 0 0 0 3px color-mix(in srgb, var(--st) 14%, transparent); }
+.sax-bmore:focus-within { border-color: var(--acc); }
+.sax-bmore select { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer; font-size: 16px; }
+.sax-salenote { margin: 10px 0 2px; }
+.sax-salenote b { color: var(--text); }
 .sax-notes {
     display: block;
     width: 100%;
@@ -1294,7 +1333,7 @@
 
 /* responsive (container width of .sax) ----------------------------------- */
 /* toolbar: legend drops to its own row before anything gets squeezed */
-@container sax (max-width: 1480px) {
+@container sax (max-width: 1720px) {
     .sax-top { gap: 10px 12px; }
     .sax-brand { order: 1; }
     .sax-date { order: 2; }
@@ -1370,7 +1409,7 @@
     .sax-agenda { padding: 14px 12px 24px; }
     .sax-hello h2 { font-size: 20px; }
     .sax-privacy { font-size: 10.5px; }
-    .sax-tiles { grid-template-columns: repeat(2, 1fr); gap: 8px; margin-bottom: 16px; }
+    .sax-tiles, .sax-tiles.five { grid-template-columns: repeat(2, 1fr); gap: 8px; margin-bottom: 16px; }
     .sax-tile { padding: 10px 12px; }
     .sax-tile b { font-size: 24px; }
     .sax-tl { grid-template-columns: 44px 16px minmax(0, 1fr); gap: 0 7px; }

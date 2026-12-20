@@ -1,9 +1,11 @@
 import { ref, watch } from 'vue'
 
-/** Status keys of the page: Blue booked, Green confirmed, Orange finished, grey for released ones. */
+/** Status keys of the page: Blue booked, Green confirmed, Violet checked in, Teal in progress, Orange finished, grey for released ones. */
 export const STATUS = {
     pending: { key: 'bk', label: 'Booked', icon: 'fa-calendar' },
     confirmed: { key: 'cf', label: 'Confirmed', icon: 'fa-check' },
+    arrived: { key: 'ar', label: 'Checked in', icon: 'fa-sign-in' },
+    'in progress': { key: 'ip', label: 'In progress', icon: 'fa-play-circle' },
     completed: { key: 'fn', label: 'Finished', icon: 'fa-flag-checkered' },
     cancelled: { key: 'xx', label: 'Cancelled', icon: 'fa-ban' },
     'no response': { key: 'xx', label: 'No response', icon: 'fa-ban' },
@@ -11,10 +13,29 @@ export const STATUS = {
 
 export const RELEASED = ['cancelled', 'no response']
 
+/** The client is in the shop: checked in, then being served. */
+export const CHECKED_IN = ['arrived', 'in progress']
+
+/** Still to be served: services can be added, the booking edited and dragged. */
+export const ACTIVE = ['pending', 'confirmed', ...CHECKED_IN]
+
+/** Status keys in visit order, for counters that want every live status (released left out). */
+export const LIVE_KEYS = ['bk', 'cf', 'ar', 'ip', 'fn']
+
+/** The main step forward from each status; `short` is the label where room is tight. */
+export const NEXT = {
+    pending: { status: 'confirmed', key: 'cf', label: 'Confirm booking', short: 'Confirm', icon: 'fa-check' },
+    confirmed: { status: 'arrived', key: 'ar', label: 'Check in', short: 'Check in', icon: 'fa-sign-in' },
+    arrived: { status: 'in progress', key: 'ip', label: 'Start service', short: 'Start', icon: 'fa-play' },
+    'in progress': { status: 'completed', key: 'fn', label: 'Mark as finished', short: 'Finish', icon: 'fa-flag-checkered' },
+}
+
 /** Legend chips; "cancelled" stands for both released statuses and starts hidden. */
 export const LEGEND = [
     { key: 'bk', label: 'Booked', statuses: ['pending'] },
     { key: 'cf', label: 'Confirmed', statuses: ['confirmed'] },
+    { key: 'ar', label: 'Checked in', statuses: ['arrived'] },
+    { key: 'ip', label: 'In progress', statuses: ['in progress'] },
     { key: 'fn', label: 'Finished', statuses: ['completed'] },
     { key: 'xx', label: 'Cancelled', statuses: RELEASED },
 ]

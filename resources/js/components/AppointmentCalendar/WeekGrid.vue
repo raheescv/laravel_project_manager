@@ -62,7 +62,7 @@
 
 <script setup>
 import { computed, ref } from 'vue'
-import { appointmentDate, blockTitle, dayLabel, fromTo, hourLabel, initials, layoutLanes, lengthOf, minutesOf, staffColour, STATUS } from './calendar.js'
+import { ACTIVE, appointmentDate, blockTitle, dayLabel, fromTo, hourLabel, initials, layoutLanes, lengthOf, minutesOf, staffColour, STATUS } from './calendar.js'
 import { useBookingDrag } from './useBookingDrag.js'
 
 const props = defineProps({
@@ -124,7 +124,7 @@ const perDay = computed(() => {
             id: appointment.id,
             appointment,
             column: day,
-            movable: props.movable && ['pending', 'confirmed'].includes(appointment.status),
+            movable: props.movable && ACTIVE.includes(appointment.status),
             from,
             to,
             status: status.key,

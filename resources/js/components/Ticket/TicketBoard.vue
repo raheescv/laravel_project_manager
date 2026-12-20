@@ -66,7 +66,7 @@
         <div class="tkx-cols">
             <div v-for="s in boardStatuses" :key="s.key" class="tkx-col" :class="{ 'is-drop': dropTarget === s.key }"
                 :style="{ '--c': s.color, '--p': `${share(s.key)}%` }"
-                @dragover.prevent="onDragOver(s.key)" @dragleave="onDragLeave(s.key, $event)" @drop.prevent="onDrop(s.key)">
+                @dragover.prevent="onDragOver(s.key, $event)" @dragleave="onDragLeave(s.key, $event)" @drop.prevent="onDrop(s.key)">
                 <div class="tkx-col-h">
                     <span class="ic"><i class="fa" :class="s.icon"></i></span>
                     <b>{{ s.label }}</b>
@@ -78,13 +78,14 @@
                         <div v-for="n in 3" :key="n" class="tkx-skel" :style="{ height: density === 'title' ? '42px' : '96px' }"></div>
                     </template>
                     <template v-else>
-                        <TicketCard v-for="t in columns[s.key]?.tickets ?? []" :key="t.id" :ticket="t" :draggable="permissions.edit" :compact="density === 'title'"
-                            @open="openTicket" @dragstart="dragging = $event" @dragend="dragging = null; dropTarget = null" />
+                        <TicketCard v-for="(t, i) in columns[s.key]?.tickets ?? []" :key="t.id" :ticket="t" :draggable="permissions.edit" :compact="density === 'title'"
+                            :movable="permissions.edit && !dragging" :first="i === 0" :last="i === columns[s.key].tickets.length - 1" :drop-edge="dropEdge(s.key, i)"
+                            @open="openTicket" @move="moveCard(t, $event)" @dragstart="dragging = $event" @dragend="endDrag" />
                         <div v-if="!(columns[s.key]?.tickets ?? []).length" class="tkx-empty">
                             {{ dragging ? 'Drop here' : 'No tickets' }}
                         </div>
                         <div v-if="(columns[s.key]?.total ?? 0) > (columns[s.key]?.tickets.length ?? 0)" class="tkx-more">
-                            Showing the latest {{ columns[s.key].tickets.length }} of {{ columns[s.key].total }} — narrow the filters to see the rest.
+                            Showing the first {{ columns[s.key].tickets.length }} of {{ columns[s.key].total }} — narrow the filters to see the rest.
                         </div>
                     </template>
                 </div>
@@ -147,6 +148,8 @@ const loading = ref(false)
 const loaded = ref(false)
 const dragging = ref(null)
 const dropTarget = ref(null)
+/** Where in the hovered column the dragged card would land, as a card index (length = the bottom). */
+const dropIndex = ref(null)
 const searchInput = ref(null)
 const filtersOpen = ref(false)
 const detail = reactive({ open: false, id: null, status: '' })
@@ -173,6 +176,8 @@ watch(density, (value) => {
 let controller = null
 let debounce = null
 let liveReload = null
+/** Order saves run one after another, so quick up/down clicks reach the server in the order they were made. */
+let orderQueue = Promise.resolve()
 
 async function reload() {
     controller?.abort()
@@ -239,8 +244,51 @@ function openManager(adding = false) {
     Object.assign(manager, { open: true, adding })
 }
 
-function onDragOver(key) {
-    if (dragging.value) dropTarget.value = key
+function onDragOver(key, event = null) {
+    if (!dragging.value) return
+    dropTarget.value = key
+    const cards = event?.currentTarget.querySelectorAll('.tkx-tcard')
+    dropIndex.value = cards ? [...cards].findIndex((card) => {
+        const box = card.getBoundingClientRect()
+        return event.clientY < box.top + box.height / 2
+    }) : null
+    if (cards && dropIndex.value === -1) dropIndex.value = cards.length
+}
+
+function endDrag() {
+    dragging.value = null
+    dropTarget.value = null
+    dropIndex.value = null
+}
+
+/** The drop marker for card `i`; none where the drop would leave the card where it already is. */
+function dropEdge(key, i) {
+    if (!dragging.value || dropTarget.value !== key || dropIndex.value === null) return null
+    const list = columns.value[key]?.tickets ?? []
+    const from = dragging.value.status === key ? list.findIndex((t) => t.id === dragging.value.id) : -1
+    if (from !== -1 && (dropIndex.value === from || dropIndex.value === from + 1)) return null
+    if (dropIndex.value === i) return 'before'
+    return dropIndex.value === list.length && i === list.length - 1 ? 'after' : null
+}
+
+/** Save a column's card order; if the server refuses, reload the board as it really is. */
+function saveOrder(key) {
+    const ids = columns.value[key].tickets.map((t) => t.id)
+    orderQueue = orderQueue.then(() => ticketApi.reorder(key, ids)).catch((error) => {
+        toast.error(errorMessage(error))
+        reload()
+    })
+    return orderQueue
+}
+
+/** The up/down buttons: swap the card with its neighbour. */
+function moveCard(ticket, step) {
+    const list = columns.value[ticket.status]?.tickets
+    const from = list?.findIndex((t) => t.id === ticket.id) ?? -1
+    const to = from + step
+    if (from === -1 || to < 0 || to >= list.length) return
+    list.splice(to, 0, ...list.splice(from, 1))
+    saveOrder(ticket.status)
 }
 
 function onDragLeave(key, event) {
@@ -250,9 +298,10 @@ function onDragLeave(key, event) {
 /** Move the card at once, then confirm with the server; put it back if the server refuses. */
 async function onDrop(key) {
     const ticket = dragging.value
-    dragging.value = null
-    dropTarget.value = null
-    if (!ticket || ticket.status === key) return
+    const index = dropIndex.value ?? 0
+    endDrag()
+    if (!ticket) return
+    if (ticket.status === key) return dropWithin(key, ticket, index)
 
     const from = ticket.status
     const toReport = key === reportStatus.value?.key
@@ -264,18 +313,29 @@ async function onDrop(key) {
     if (toReport) {
         closedTotal.value++
     } else {
-        columns.value[key].tickets.unshift({ ...ticket, status: key })
+        columns.value[key].tickets.splice(index, 0, { ...ticket, status: key })
         columns.value[key].total++
     }
 
     try {
         await ticketApi.status(ticket.id, key)
         toast.success(`#${ticket.id} moved to ${statusOf(key).label}.`)
+        if (!toReport && index > 0) saveOrder(key)
     } catch (error) {
         columns.value = snapshot
         closedTotal.value = closedBefore
         toast.error(errorMessage(error))
     }
+}
+
+/** A drag inside one column only changes the order. */
+function dropWithin(key, ticket, index) {
+    const list = columns.value[key]?.tickets ?? []
+    const from = list.findIndex((t) => t.id === ticket.id)
+    const to = index > from ? index - 1 : index
+    if (from === -1 || to === from) return
+    list.splice(to, 0, ...list.splice(from, 1))
+    saveOrder(key)
 }
 
 /** Coalesce a burst of remote changes into one board refetch; never yank a card out from under a drag. */

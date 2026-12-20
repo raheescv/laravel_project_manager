@@ -25,6 +25,8 @@ class Appointment extends Model implements AuditableContracts
         'end_time',
         'color',
         'status',
+        'checked_in_at',
+        'started_at',
         'notes',
         'sale_id',
         'created_by',
@@ -34,7 +36,33 @@ class Appointment extends Model implements AuditableContracts
     protected $casts = [
         'start_time' => 'datetime',
         'end_time' => 'datetime',
+        'checked_in_at' => 'datetime',
+        'started_at' => 'datetime',
     ];
+
+    /** Statuses of a client who is in the shop: checked in, then being served. */
+    public const CHECKED_IN_STATUSES = ['arrived', 'in progress'];
+
+    /**
+     * Whatever changes the status (the calendar's status button, an edit, the
+     * list's modal), the visit times follow it: checking in stamps the arrival,
+     * starting stamps the start, and going back to booked or confirmed clears both.
+     */
+    protected static function booted(): void
+    {
+        static::saving(function (Appointment $appointment): void {
+            if (! $appointment->isDirty('status')) {
+                return;
+            }
+
+            match ($appointment->status) {
+                'pending', 'confirmed' => $appointment->forceFill(['checked_in_at' => null, 'started_at' => null]),
+                'arrived' => $appointment->forceFill(['checked_in_at' => $appointment->checked_in_at ?? now(), 'started_at' => null]),
+                'in progress' => $appointment->forceFill(['checked_in_at' => $appointment->checked_in_at ?? now(), 'started_at' => $appointment->started_at ?? now()]),
+                default => null,
+            };
+        });
+    }
 
     public static function rules($id = null, $merge = [])
     {

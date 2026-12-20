@@ -154,7 +154,7 @@ class StatusLegend extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.astra;
-    const shown = [AppointmentStatus.pending, AppointmentStatus.confirmed, AppointmentStatus.completed, AppointmentStatus.cancelled];
+    const shown = [AppointmentStatus.pending, AppointmentStatus.confirmed, AppointmentStatus.arrived, AppointmentStatus.inProgress, AppointmentStatus.completed, AppointmentStatus.cancelled];
     return Row(
       children: [
         Expanded(

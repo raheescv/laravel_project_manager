@@ -190,6 +190,24 @@ it('books a slot and ends it after the services', function (): void {
         ->and($appointment->items()->count())->toBe(2);
 });
 
+it('books a walk-in as checked in, but not as released', function (): void {
+    $book = fn (string $status, string $time) => calendarAs($this->admin)
+        ->postJson($this->world->url('/appointment/calendar'), [
+            'account_id' => $this->customer,
+            'date' => $this->date,
+            'start_time' => $time,
+            'status' => $status,
+            'items' => [['service_id' => $this->cut->id, 'employee_id' => $this->stylist->id]],
+        ]);
+
+    $appointment = Appointment::withoutGlobalScopes()->findOrFail($book('arrived', '10:00')->assertSuccessful()->json('data.id'));
+
+    expect($appointment->status)->toBe('arrived')
+        ->and($appointment->checked_in_at)->not->toBeNull();
+
+    $book('cancelled', '13:00')->assertUnprocessable()->assertJsonValidationErrors('status');
+});
+
 it('refuses a booking that clashes with the staff member\'s other appointment', function (): void {
     SalonCalendar::appointment($this->world, "{$this->date} 10:30", "{$this->date} 11:30", [[$this->colour, $this->stylist]]);
 
@@ -272,6 +290,51 @@ it('moves a booking through confirmed to finished', function (): void {
         ->assertSuccessful();
 
     expect($appointment->fresh()->status)->toBe('completed');
+});
+
+it('checks a client in, starts the service and keeps when each happened', function (): void {
+    $appointment = SalonCalendar::appointment($this->world, "{$this->date} 10:00", "{$this->date} 10:45", [[$this->cut, $this->stylist]], 'confirmed');
+    $status = fn (string $status) => calendarAs($this->stylist)->patchJson($this->world->url("/appointment/calendar/{$appointment->id}/status"), ['status' => $status]);
+
+    $this->travelTo(Carbon::parse("{$this->date} 10:04"));
+    $status('arrived')->assertSuccessful()
+        ->assertJsonPath('message', 'Appointment marked as checked in.')
+        ->assertJsonPath('data.status', 'arrived')
+        ->assertJsonPath('data.checked_in_at', "{$this->date} 10:04")
+        ->assertJsonPath('data.started_at', null);
+
+    $this->travelTo(Carbon::parse("{$this->date} 10:12"));
+    $status('in progress')->assertSuccessful()
+        ->assertJsonPath('data.checked_in_at', "{$this->date} 10:04")
+        ->assertJsonPath('data.started_at', "{$this->date} 10:12");
+
+    calendarAs($this->admin)
+        ->postJson($this->world->url("/appointment/calendar/{$appointment->id}/services"), [
+            'items' => [['service_id' => $this->colour->id, 'employee_id' => $this->colourist->id]],
+        ])
+        ->assertSuccessful();
+
+    $status('pending')->assertSuccessful()->assertJsonPath('data.checked_in_at', null)->assertJsonPath('data.started_at', null);
+});
+
+it('goes straight from booked to checked in, and a checked-in client still holds the stylist\'s time', function (): void {
+    $appointment = SalonCalendar::appointment($this->world, "{$this->date} 10:00", "{$this->date} 10:45", [[$this->cut, $this->stylist]]);
+
+    calendarAs($this->admin)
+        ->patchJson($this->world->url("/appointment/calendar/{$appointment->id}/status"), ['status' => 'arrived'])
+        ->assertSuccessful();
+    expect($appointment->fresh()->checked_in_at)->not->toBeNull();
+
+    calendarAs($this->admin)
+        ->postJson($this->world->url('/appointment/calendar'), [
+            'account_id' => $this->customer,
+            'date' => $this->date,
+            'start_time' => '10:15',
+            'status' => 'pending',
+            'items' => [['service_id' => $this->cut->id, 'employee_id' => $this->stylist->id]],
+        ])
+        ->assertUnprocessable()
+        ->assertJsonPath('message', fn (string $message): bool => str_contains($message, 'Amira Stylist is busy'));
 });
 
 it('hides another stylist\'s appointment from an employee', function (): void {
@@ -718,4 +781,171 @@ it('has no history for the shared walk-in account and none for appointments the 
     calendarAs($this->stylist)
         ->getJson($this->world->url("/appointment/calendar/{$notTheirs->id}/history"))
         ->assertNotFound();
+});
+
+/** Puts a service on sale at the branch, as checkout needs it to be. */
+function stockService(Product $service): int
+{
+    $world = test()->world;
+
+    return DB::table('inventories')->insertGetId([
+        'tenant_id' => $world->tenant->id,
+        'branch_id' => $world->branch->id,
+        'product_id' => $service->id,
+        'quantity' => 0,
+        'batch' => (string) Str::uuid(),
+        'cost' => 0,
+        'barcode_prefix' => '',
+        'barcode_number' => (string) random_int(10000000, 99999999),
+        'created_by' => $world->user->id,
+        'updated_by' => $world->user->id,
+        'created_at' => now(),
+        'updated_at' => now(),
+    ]);
+}
+
+/** A finished appointment checked out into its (draft) sale. */
+function checkedOut(array $lines): Appointment
+{
+    foreach ($lines as [$service]) {
+        stockService($service);
+    }
+    $end = Carbon::parse(test()->date.' 10:00')->addMinutes(collect($lines)->sum(fn (array $line): int => $line[0]->time))->format('Y-m-d H:i');
+    $appointment = SalonCalendar::appointment(test()->world, test()->date.' 10:00', $end, $lines, 'confirmed');
+    calendarAs(test()->admin)->postJson(test()->world->url("/appointment/calendar/{$appointment->id}/checkout"))->assertSuccessful();
+
+    return $appointment->fresh();
+}
+
+it('opens a finished appointment for editing only with "edit completed", and keeps it finished', function (): void {
+    $finished = SalonCalendar::appointment($this->world, "{$this->date} 10:00", "{$this->date} 10:45", [[$this->cut, $this->stylist]], 'completed');
+    $items = [['id' => $finished->items()->sole()->id, 'service_id' => $this->cut->id, 'employee_id' => $this->colourist->id]];
+
+    editBooking($this->admin, $finished, ['status' => 'completed', 'items' => $items])
+        ->assertUnprocessable()
+        ->assertJsonPath('message', fn (string $message): bool => str_contains($message, '"edit completed"'));
+
+    $this->admin->givePermissionTo(Permission::findOrCreate('appointment.edit completed', 'web'));
+
+    editBooking($this->admin, $finished, ['status' => 'pending', 'items' => $items])->assertUnprocessable();
+    editBooking($this->admin, $finished, ['status' => 'completed', 'notes' => 'Wrong stylist on the card', 'items' => $items])
+        ->assertSuccessful()
+        ->assertJsonPath('data.status', 'completed')
+        ->assertJsonPath('data.notes', 'Wrong stylist on the card')
+        ->assertJsonPath('data.items.0.employee_id', $this->colourist->id);
+});
+
+it('tells the calendar who may edit a finished appointment, and which sale it was billed on', function (): void {
+    $this->admin->givePermissionTo(Permission::findOrCreate('appointment.edit completed', 'web'));
+    $appointment = checkedOut([[$this->cut, $this->stylist]]);
+
+    calendarAs($this->admin)
+        ->get($this->world->url('/appointment/employee-calendar'))
+        ->assertSee('"editCompleted":true', false);
+    calendarAs($this->admin)
+        ->getJson($this->world->url("/appointment/calendar/data?from={$this->date}&to={$this->date}"))
+        ->assertJsonPath('data.appointments.0.sale.id', $appointment->sale_id)
+        ->assertJsonPath('data.appointments.0.sale.invoice_no', Sale::find($appointment->sale_id)->invoice_no);
+});
+
+it('carries an edit of a checked-out appointment over to its sale: client, staff, services, total and payment', function (): void {
+    foreach (['appointment.edit completed', 'appointment.delete'] as $permission) {
+        $this->admin->givePermissionTo(Permission::findOrCreate($permission, 'web'));
+    }
+    $blowDry = SalonCalendar::service($this->world, 'Blow dry', 30, 40);
+    stockService($blowDry);
+    $appointment = checkedOut([[$this->cut, $this->stylist], [$this->colour, $this->stylist]]);
+    $sale = Sale::with('items', 'payments')->find($appointment->sale_id);
+    $cutLine = $sale->items->firstWhere('product_id', $this->cut->id);
+    $colourLine = $sale->items->firstWhere('product_id', $this->colour->id);
+    // Something the till sold on top of the appointment, paid with the rest.
+    $tillLine = $sale->items()->create([
+        'tenant_id' => $this->world->tenant->id,
+        'employee_id' => $this->admin->id,
+        'inventory_id' => DB::table('inventories')->where('product_id', $this->world->product->id)->value('id'),
+        'product_id' => $this->world->product->id,
+        'unit_id' => $this->world->product->unit_id,
+        'unit_price' => 50,
+        'quantity' => 1,
+        'conversion_factor' => 1,
+        'discount' => 0,
+        'tax' => 0,
+        'created_by' => $this->admin->id,
+        'updated_by' => $this->admin->id,
+    ]);
+    $sale->update(['gross_amount' => 280]);
+    $sale->payments()->sole()->update(['amount' => 280]);
+    $client = namedClient('Layla Haddad');
+    $cutItem = $appointment->items()->where('service_id', $this->cut->id)->sole();
+
+    editBooking($this->admin, $appointment, [
+        'account_id' => $client,
+        'status' => 'completed',
+        'items' => [
+            ['id' => $cutItem->id, 'service_id' => $this->cut->id, 'employee_id' => $this->colourist->id],
+            ['service_id' => $blowDry->id, 'employee_id' => $this->stylist->id],
+        ],
+    ])
+        ->assertSuccessful()
+        ->assertJsonPath('data.status', 'completed')
+        ->assertJsonPath('data.redirect', route('sale::edit', $sale->id));
+
+    $sale = $sale->fresh(['items', 'payments']);
+
+    expect($sale->account_id)->toBe($client)
+        ->and($sale->customer_name)->toBe('Layla Haddad')
+        ->and($sale->items)->toHaveCount(3)
+        ->and($sale->items->find($cutLine->id)->employee_id)->toBe($this->colourist->id)
+        ->and($sale->items->find($colourLine->id))->toBeNull()
+        ->and($sale->items->find($tillLine->id)->employee_id)->toBe($this->admin->id)
+        ->and($sale->items->firstWhere('product_id', $blowDry->id))->toMatchArray(['employee_id' => $this->stylist->id, 'unit_price' => '40.00'])
+        ->and((float) $sale->gross_amount)->toBe(170.0)
+        ->and((float) $sale->grand_total)->toBe(170.0)
+        ->and((float) $sale->payments->sole()->amount)->toBe(170.0)
+        ->and((float) $sale->balance)->toBe(0.0);
+});
+
+it('leaves the sale alone when only the time or notes of a finished appointment change', function (): void {
+    $this->admin->givePermissionTo(Permission::findOrCreate('appointment.edit completed', 'web'));
+    $appointment = checkedOut([[$this->cut, $this->stylist]]);
+    $saleBefore = Sale::find($appointment->sale_id)->updated_at;
+    $this->travel(1)->minutes();
+
+    editBooking($this->admin, $appointment, [
+        'start_time' => '11:00',
+        'status' => 'completed',
+        'notes' => 'Came in late',
+        'items' => [['id' => $appointment->items()->sole()->id, 'service_id' => $this->cut->id, 'employee_id' => $this->stylist->id]],
+    ])
+        ->assertSuccessful()
+        ->assertJsonPath('data.start', "{$this->date} 11:00")
+        ->assertJsonMissingPath('data.redirect');
+
+    expect(Sale::find($appointment->sale_id)->updated_at->equalTo($saleBefore))->toBeTrue();
+});
+
+it('needs "sale.edit completed" to change a completed sale, and then changes nothing', function (): void {
+    $this->admin->givePermissionTo(Permission::findOrCreate('appointment.edit completed', 'web'));
+    $appointment = checkedOut([[$this->cut, $this->stylist]]);
+    Sale::query()->whereKey($appointment->sale_id)->update(['status' => 'completed']);
+    $item = $appointment->items()->sole();
+
+    editBooking($this->admin, $appointment, ['status' => 'completed', 'items' => [['id' => $item->id, 'service_id' => $this->cut->id, 'employee_id' => $this->colourist->id]]])
+        ->assertUnprocessable()
+        ->assertJsonPath('message', fn (string $message): bool => str_contains($message, 'sale "edit completed" permission'));
+
+    expect($item->fresh()->employee_id)->toBe($this->stylist->id)
+        ->and(Sale::find($appointment->sale_id)->items()->sole()->employee_id)->toBe($this->stylist->id);
+});
+
+it('stays on the calendar when a finished appointment changes staff but not what its sale comes to', function (): void {
+    $this->admin->givePermissionTo(Permission::findOrCreate('appointment.edit completed', 'web'));
+    $appointment = checkedOut([[$this->cut, $this->stylist]]);
+    $item = $appointment->items()->sole();
+
+    editBooking($this->admin, $appointment, ['status' => 'completed', 'items' => [['id' => $item->id, 'service_id' => $this->cut->id, 'employee_id' => $this->colourist->id]]])
+        ->assertSuccessful()
+        ->assertJsonMissingPath('data.redirect');
+
+    expect(Sale::find($appointment->sale_id)->items()->sole()->employee_id)->toBe($this->colourist->id);
 });

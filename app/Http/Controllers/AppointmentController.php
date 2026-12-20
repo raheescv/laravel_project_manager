@@ -51,6 +51,7 @@ class AppointmentController extends Controller
             'can' => [
                 'create' => $user->can('appointment.create'),
                 'edit' => $user->can('appointment.edit'),
+                'editCompleted' => $user->can('appointment.edit completed') && ! $calendar->staffScoped(),
                 'delete' => $user->can('appointment.delete'),
                 'checkout' => $user->can('appointment.checkout') && ! $calendar->staffScoped(),
                 'list' => $user->can('appointment.view'),
@@ -118,7 +119,9 @@ class AppointmentController extends Controller
     }
 
     /**
-     * Rewrites a booked appointment: client, services and staff, day, time and length.
+     * Rewrites a booked appointment: client, services and staff, day, time and
+     * length. When that changes what its sale comes to, the answer carries the
+     * sale's checkout page, for the amounts and payments to be checked there.
      */
     public function update(UpdateBookingRequest $request, int $id): JsonResponse
     {
@@ -128,6 +131,10 @@ class AppointmentController extends Controller
         return $this->saved(
             fn (CalendarService $calendar): array => (new UpdateAction())->execute($calendar->editedPayload($appointment, $request->validated()), $appointment->id, Auth::id()),
             'Appointment updated.',
+            fn (array $response, CalendarService $calendar): array => [
+                ...$calendar->presentById($appointment->id),
+                ...(($response['sale_amount_changed'] ?? false) ? ['redirect' => route('sale::edit', $appointment->fresh()->sale_id)] : []),
+            ],
         );
     }
 
@@ -182,7 +189,7 @@ class AppointmentController extends Controller
      * appointment (or what $present makes of the response), or with its error.
      *
      * @param  Closure(CalendarService): array<string, mixed>  $action
-     * @param  (Closure(array<string, mixed>): array<string, mixed>)|null  $present
+     * @param  (Closure(array<string, mixed>, CalendarService): array<string, mixed>)|null  $present
      */
     private function saved(Closure $action, ?string $message = null, ?Closure $present = null): JsonResponse
     {
@@ -196,7 +203,7 @@ class AppointmentController extends Controller
             }
             DB::commit();
 
-            return $this->sendSuccess($present ? $present($response) : $calendar->presentById($response['data']->id), $message ?? $response['message']);
+            return $this->sendSuccess($present ? $present($response, $calendar) : $calendar->presentById($response['data']->id), $message ?? $response['message']);
         } catch (\Throwable $th) {
             DB::rollBack();
 

@@ -11,10 +11,11 @@
             <span class="sax-privacy"><i class="fa fa-eye-slash"></i>Customer phone numbers are hidden in your view</span>
         </div>
 
-        <div class="sax-tiles">
+        <div class="sax-tiles five">
             <div class="sax-tile"><small>Total</small><b>{{ held.length }}</b></div>
             <div class="sax-tile bk"><small>Booked</small><b>{{ tally.bk }}</b></div>
             <div class="sax-tile cf"><small>Confirmed</small><b>{{ tally.cf }}</b></div>
+            <div class="sax-tile ar" title="Checked in or in progress"><small>In shop</small><b>{{ tally.ar + tally.ip }}</b></div>
             <div class="sax-tile fn"><small>Finished</small><b>{{ tally.fn }}</b></div>
         </div>
 
@@ -52,7 +53,7 @@
                         :class="row.next.key"
                         @click.stop="$emit('status', { id: row.id, status: row.next.status })"
                     >
-                        <i class="fa" :class="row.next.icon"></i>{{ row.next.label }}
+                        <i class="fa" :class="row.next.icon"></i>{{ row.next.short }}
                     </button>
                     <span v-else-if="row.status === 'fn'" class="sax-pill fn">Done</span>
                 </div>
@@ -64,7 +65,7 @@
 <script setup>
 import { computed } from 'vue'
 import { pageConfig } from './api.js'
-import { clock, dayLabel, fromTo, lengthOf, minutesOf, RELEASED, span, STATUS, timeRange } from './calendar.js'
+import { clock, dayLabel, fromTo, lengthOf, LIVE_KEYS, minutesOf, NEXT, RELEASED, span, STATUS, timeRange } from './calendar.js'
 
 const props = defineProps({
     viewer: { type: Object, required: true },
@@ -77,18 +78,14 @@ const props = defineProps({
 defineEmits(['open', 'status'])
 
 const today = pageConfig.today
-const NEXT = {
-    pending: { status: 'confirmed', key: 'cf', label: 'Confirm', icon: 'fa-check' },
-    confirmed: { status: 'completed', key: 'fn', label: 'Finish', icon: 'fa-flag-checkered' },
-}
 
 const firstName = computed(() => props.viewer.name.split(' ')[0])
 const greeting = computed(() => (props.nowMinutes < 12 * 60 ? 'Good morning' : props.nowMinutes < 17 * 60 ? 'Good afternoon' : 'Good evening'))
 const held = computed(() => props.allAppointments.filter((a) => !RELEASED.includes(a.status)))
 const bookedMinutes = computed(() => held.value.reduce((sum, a) => sum + lengthOf(a), 0))
 const tally = computed(() => {
-    const result = { bk: 0, cf: 0, fn: 0 }
-    held.value.forEach((a) => (result[STATUS[a.status].key] += 1))
+    const result = Object.fromEntries(LIVE_KEYS.map((key) => [key, 0]))
+    held.value.forEach((a) => (result[STATUS[a.status]?.key ?? 'bk'] += 1))
     return result
 })
 

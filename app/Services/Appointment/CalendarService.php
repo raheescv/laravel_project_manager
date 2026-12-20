@@ -25,7 +25,7 @@ class CalendarService
     public const DEFAULT_SERVICE_MINUTES = 30;
 
     /** What present() reads; eager-load it on every appointment passed in. */
-    public const RELATIONS = ['account:id,name,mobile', 'items:id,appointment_id,service_id,employee_id,start_time,end_time', 'items.service:id,name,time,mrp', 'items.employee:id,name'];
+    public const RELATIONS = ['account:id,name,mobile', 'sale:id,invoice_no,status', 'items:id,appointment_id,service_id,employee_id,start_time,end_time', 'items.service:id,name,time,mrp', 'items.employee:id,name'];
 
     /** Statuses that no longer hold the staff member's time. */
     public const RELEASED_STATUSES = ['cancelled', 'no response'];
@@ -113,9 +113,12 @@ class CalendarService
         return [
             'id' => $appointment->id,
             'status' => $appointment->status,
+            'checked_in_at' => $appointment->checked_in_at?->format('Y-m-d H:i'),
+            'started_at' => $appointment->started_at?->format('Y-m-d H:i'),
             'start' => $start->format('Y-m-d H:i'),
             'end' => $end->format('Y-m-d H:i'),
             'notes' => $appointment->notes,
+            'sale' => $scoped || ! $appointment->sale ? null : $appointment->sale->only(['id', 'invoice_no', 'status']),
             'customer' => [
                 'id' => $scoped ? null : $appointment->account_id,
                 'name' => $appointment->account?->name,

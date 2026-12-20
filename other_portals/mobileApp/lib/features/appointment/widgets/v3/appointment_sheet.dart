@@ -206,6 +206,10 @@ class _AppointmentSheetState extends State<_AppointmentSheet> {
             child: SingleChildScrollView(
               padding: const EdgeInsets.fromLTRB(18, 0, 18, 6),
               child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                if (_a.checkedInAt != null) ...[
+                  _section(p, 'Visit'),
+                  ..._visit(p),
+                ],
                 _section(p, 'Client'),
                 Row(children: [
                   StaffAvatar(name: _a.customerName, size: 38),
@@ -306,7 +310,7 @@ class _AppointmentSheetState extends State<_AppointmentSheet> {
                       ? const SizedBox.shrink()
                       : _PrimaryButton(
                           label: AppointmentStatus.nextAction(_a.status),
-                          icon: next == AppointmentStatus.completed ? Icons.flag_rounded : Icons.check_rounded,
+                          icon: AppointmentStatus.nextIcon(_a.status),
                           color: AppointmentStatus.color(next),
                           busy: _busy,
                           onTap: () => _setStatus(next),
@@ -317,6 +321,43 @@ class _AppointmentSheetState extends State<_AppointmentSheet> {
         ]),
       ),
     );
+  }
+
+  /// When the client checked in (against the booked time) and when the service started (after how long a wait).
+  List<Widget> _visit(AstraPalette p) {
+    Widget row(String status, IconData icon, String label, String note, DateTime at) {
+      final c = AppointmentStatus.color(status);
+      return Container(
+        margin: const EdgeInsets.only(bottom: 6),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+        decoration: BoxDecoration(
+          color: c.withValues(alpha: 0.07),
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: c.withValues(alpha: 0.25)),
+        ),
+        child: Row(children: [
+          Icon(icon, size: 17, color: c),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(label, style: ui(size: 12.5, weight: FontWeight.w800, color: p.ink)),
+              Text(note, style: ui(size: 10.5, weight: FontWeight.w600, color: p.textMuted)),
+            ]),
+          ),
+          Text(timeText(at), style: ui(size: 12.5, weight: FontWeight.w800, color: c)),
+        ]),
+      );
+    }
+
+    final arrived = _a.checkedInAt!, started = _a.startedAt;
+    final late = arrived.difference(_a.start).inMinutes;
+    return [
+      row(AppointmentStatus.arrived, Icons.login_rounded, 'Checked in',
+          late == 0 ? 'on time' : '${spanLabel(late.abs())} ${late > 0 ? 'late' : 'early'}', arrived),
+      if (started != null)
+        row(AppointmentStatus.inProgress, Icons.play_arrow_rounded, 'Service started',
+            started.difference(arrived).inMinutes > 0 ? 'waited ${spanLabel(started.difference(arrived).inMinutes)}' : 'no wait', started),
+    ];
   }
 
   Widget _section(AstraPalette p, String title) => Container(

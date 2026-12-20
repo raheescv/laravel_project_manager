@@ -42,6 +42,7 @@ export const ticketApi = {
     store: (form) => http.post('', form).then(data),
     update: (id, form) => http.post(`${id}`, form).then(data),
     status: (id, status) => http.patch(`${id}/status`, { status }).then(data),
+    reorder: (status, ids) => http.put('order', { status, ids }).then(data),
     destroy: (id) => http.delete(`${id}`).then(data),
     destroyAttachment: (id, attachmentId) => http.delete(`${id}/attachment/${attachmentId}`).then(data),
     addComment: (id, comment) => http.post(`${id}/comment`, { comment }).then(data),

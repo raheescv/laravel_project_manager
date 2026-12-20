@@ -28,7 +28,7 @@ class UpdateAction
                 $data['description'] = $data['description'] ?? '';
                 validationHelper(Ticket::rules($id), $data);
 
-                $ticket->update([
+                $ticket->fill([
                     'title' => $data['title'],
                     'description' => $data['description'],
                     'status' => $data['status'],
@@ -36,6 +36,10 @@ class UpdateAction
                     'group' => $data['group'],
                     'updated_by' => $userId,
                 ]);
+                if ($ticket->isDirty('status')) {
+                    $ticket->sort_order = Ticket::nextSortOrder($ticket->tenant_id);
+                }
+                $ticket->save();
                 $changes = array_keys($ticket->getChanges());
 
                 foreach ($files as $file) {
@@ -72,7 +76,7 @@ class UpdateAction
      */
     private function notify(Ticket $ticket, int $userId, array $changes): void
     {
-        $changes = array_values(array_diff($changes, ['updated_by', 'updated_at']));
+        $changes = array_values(array_diff($changes, ['updated_by', 'updated_at', 'sort_order']));
         if (! $changes) {
             return;
         }

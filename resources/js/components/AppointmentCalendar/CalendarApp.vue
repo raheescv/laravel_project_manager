@@ -202,7 +202,7 @@ const shellHeight = ref('auto')
 const date = ref(today)
 const view = ref(staffMode ? 'day' : localStorage.getItem(STORAGE.view) === 'week' ? 'week' : 'day')
 const railOpen = ref(localStorage.getItem(STORAGE.rail) !== null ? localStorage.getItem(STORAGE.rail) === '1' : window.innerWidth >= 1200)
-const hidden = reactive({ bk: false, cf: false, fn: false, xx: true })
+const hidden = reactive({ bk: false, cf: false, ar: false, ip: false, fn: false, xx: true })
 const staffFilter = ref(JSON.parse(localStorage.getItem(STORAGE.staff) || '[]'))
 const staffMenu = ref(false)
 const settingsMenu = ref(false)
@@ -250,7 +250,7 @@ const dayAppointments = computed(() => visibleAppointments.value.filter((a) => a
 
 const counts = computed(() => {
     const scope = view.value === 'week' && !staffMode ? appointments.value : appointmentsOfDay.value
-    const result = { bk: 0, cf: 0, fn: 0, xx: 0 }
+    const result = { bk: 0, cf: 0, ar: 0, ip: 0, fn: 0, xx: 0 }
     scope.forEach((a) => (result[statusKey(a)] += 1))
     return result
 })
@@ -492,6 +492,12 @@ function closeBooking() {
 }
 
 function onSaved({ appointment, message }) {
+    // The edit changed what the sale comes to: settle the amounts at its checkout.
+    if (appointment.redirect) {
+        toast.info(`${message} The sale total changed, opening its checkout…`)
+        window.location.href = appointment.redirect
+        return
+    }
     toast.success(message)
     const mode = booking.value?.mode
     booking.value = null

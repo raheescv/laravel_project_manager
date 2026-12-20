@@ -823,8 +823,9 @@ class _BookingScreenState extends State<BookingScreen> {
     return [for (final members in byFamily.values) _ServiceCard(members)];
   }
 
-  /// A plain service toggles on the ticket; a family's opens the New Sale
-  /// picker (minutes and price on each key) and adds the one tapped.
+  /// A single service (plain, or a family's lone size) toggles on the ticket;
+  /// several open the New Sale picker (minutes and price on each key) and add
+  /// the one tapped.
   Future<void> _tapCard(_ServiceCard card) async {
     if (!card.family) {
       await _toggle(card.first);
@@ -1383,6 +1384,8 @@ class _BookingScreenState extends State<BookingScreen> {
         seg(AppointmentStatus.confirmed),
         // A cancelled booking can be corrected without bringing it back.
         if (_editing && widget.appointment!.released) ...[const SizedBox(width: 8), seg(widget.appointment!.status)],
+        // So does a client who is already in the shop.
+        if (_editing && AppointmentStatus.checkedIn.contains(widget.appointment!.status)) ...[const SizedBox(width: 8), seg(widget.appointment!.status)],
       ]),
     ]);
   }
@@ -1438,8 +1441,8 @@ class _ServiceCard {
 
   SalonService get first => members.first;
 
-  /// Asks which one: several members, or a lone size of a family.
-  bool get family => members.length > 1 || first.inFamily;
+  /// Asks which one only with several members; a lone size adds straight away.
+  bool get family => members.length > 1;
 
   String get name => members.length > 1 ? first.familyName : first.displayName;
 

@@ -6,6 +6,7 @@ use App\Actions\Ticket\Attachment\DeleteAction as AttachmentDeleteAction;
 use App\Actions\Ticket\BroadcastActivityAction;
 use App\Actions\Ticket\CreateAction;
 use App\Actions\Ticket\DeleteAction;
+use App\Actions\Ticket\ReorderAction;
 use App\Actions\Ticket\UpdateAction;
 use App\Events\TicketActivity;
 use App\Http\Requests\Ticket\TicketRequest;
@@ -122,6 +123,7 @@ class TicketController extends Controller
                             'creator:id,name',
                             'attachments' => fn ($q) => $q->select(['id', 'ticket_id', 'file_path', 'mime_type'])->where('mime_type', 'like', 'image/%')->orderBy('id'),
                         ])
+                        ->orderByDesc('sort_order')
                         ->orderByDesc('id')
                         ->limit(self::COLUMN_LIMIT)
                         ->get()
@@ -220,6 +222,18 @@ class TicketController extends Controller
         return $this->respond($response, 'status', $id);
     }
 
+    /** The order of one column's cards, top first, after a drag or an up/down move. */
+    public function reorder(Request $request, ReorderAction $action): JsonResponse
+    {
+        $request->validate([
+            'status' => ['required', Rule::in(array_keys(Ticket::statuses()))],
+            'ids' => ['required', 'array', 'max:'.self::COLUMN_LIMIT],
+            'ids.*' => ['integer'],
+        ]);
+
+        return $this->respond($action->execute($request->input('status'), $request->input('ids')), 'order');
+    }
+
     public function destroy(int $id, DeleteAction $action): JsonResponse
     {
         return $this->respond($action->execute($id), 'deleted', $id);
@@ -242,12 +256,13 @@ class TicketController extends Controller
             return $this->sendError($response['message'], [], 422);
         }
 
-        $ticketId ??= $response['data'] instanceof Ticket ? $response['data']->id : null;
+        $data = $response['data'] ?? null;
+        $ticketId ??= $data instanceof Ticket ? $data->id : null;
         app(BroadcastActivityAction::class)->execute($activity, $ticketId);
 
-        $data = $response['data'] instanceof Ticket
-            ? TicketResource::make($response['data']->load(['attachments', 'comments' => fn ($q) => $q->with('creator:id,name')->latest(), 'creator:id,name', 'updater:id,name']))->resolve()
-            : $response['data'];
+        $data = $data instanceof Ticket
+            ? TicketResource::make($data->load(['attachments', 'comments' => fn ($q) => $q->with('creator:id,name')->latest(), 'creator:id,name', 'updater:id,name']))->resolve()
+            : $data;
 
         return $this->sendSuccess($data, $response['message'], $code);
     }

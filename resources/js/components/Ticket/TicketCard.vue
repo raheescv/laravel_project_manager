@@ -1,6 +1,10 @@
 <template>
-    <article class="tkx-tcard" :class="{ 'is-compact': compact }" :style="{ '--g': color }" :draggable="draggable" :title="compact ? ticket.title : null"
+    <article class="tkx-tcard" :class="{ 'is-compact': compact, [`drop-${dropEdge}`]: dropEdge }" :style="{ '--g': color }" :draggable="draggable" :title="compact ? ticket.title : null"
         @dragstart="onDragStart" @dragend="$emit('dragend')" @click="$emit('open', ticket.id)">
+        <div v-if="movable" class="tkx-move" @click.stop @dragstart.stop.prevent>
+            <button type="button" :disabled="first" title="Move up" aria-label="Move up" @click="$emit('move', -1)"><i class="fa fa-chevron-up"></i></button>
+            <button type="button" :disabled="last" title="Move down" aria-label="Move down" @click="$emit('move', 1)"><i class="fa fa-chevron-down"></i></button>
+        </div>
         <template v-if="compact">
             <span class="tkx-row-bar" aria-hidden="true"></span>
             <div class="tkx-row-main">
@@ -44,8 +48,14 @@ const props = defineProps({
     ticket: { type: Object, required: true },
     draggable: { type: Boolean, default: false },
     compact: { type: Boolean, default: false },
+    /** Shows the up/down buttons; `first` and `last` switch off the one that has nowhere to go. */
+    movable: { type: Boolean, default: false },
+    first: { type: Boolean, default: false },
+    last: { type: Boolean, default: false },
+    /** Where a dragged card would land: 'before' or 'after' this one. */
+    dropEdge: { type: String, default: null },
 })
-const emit = defineEmits(['open', 'dragstart', 'dragend'])
+const emit = defineEmits(['open', 'dragstart', 'dragend', 'move'])
 
 const color = computed(() => groupColor(props.ticket.group))
 const priority = computed(() => priorityOf(props.ticket.priority))
@@ -58,9 +68,22 @@ function onDragStart(event) {
 </script>
 
 <style>
-.tkx-tcard { content-visibility: auto; contain-intrinsic-size: auto 110px; background: var(--surf); border: 1px solid var(--line); border-inline-start: 3px solid var(--g); border-radius: 12px; padding: 11px 12px; box-shadow: 0 1px 2px rgba(15, 21, 34, .05); cursor: pointer; transition: transform .15s, box-shadow .15s, border-color .15s; }
+.tkx-tcard { position: relative; content-visibility: auto; contain-intrinsic-size: auto 110px; background: var(--surf); border: 1px solid var(--line); border-inline-start: 3px solid var(--g); border-radius: 12px; padding: 11px 12px; box-shadow: 0 1px 2px rgba(15, 21, 34, .05); cursor: pointer; transition: transform .15s, box-shadow .15s, border-color .15s; }
 .tkx-tcard[draggable="true"] { cursor: grab; }
 .tkx-tcard:hover { transform: translateY(-2px); box-shadow: 0 12px 24px -14px color-mix(in srgb, var(--acc) 55%, transparent); border-color: var(--acc-line); border-inline-start-color: var(--g); }
+/* Drop marker: a bar in the gap above or below the card, drawn with a shadow so nothing shifts while dragging. */
+.tkx-tcard.drop-before { box-shadow: 0 -6px 0 -3px var(--acc), 0 1px 2px rgba(15, 21, 34, .05); }
+.tkx-tcard.drop-after { box-shadow: 0 6px 0 -3px var(--acc), 0 1px 2px rgba(15, 21, 34, .05); }
+.tkx-move { position: absolute; top: 6px; inset-inline-end: 6px; z-index: 1; display: flex; gap: 2px; padding: 2px; border: 1px solid var(--line); border-radius: 8px; background: var(--surf); box-shadow: 0 4px 10px -6px rgba(15, 21, 34, .3); opacity: 0; pointer-events: none; transition: opacity .15s; }
+.tkx-tcard:hover .tkx-move, .tkx-move:focus-within { opacity: 1; pointer-events: auto; }
+.tkx-move button { width: 24px; height: 22px; border: 0; border-radius: 6px; background: transparent; color: var(--mute); font-size: 10px; cursor: pointer; display: grid; place-items: center; }
+.tkx-move button:hover:not(:disabled) { background: var(--acc-soft); color: var(--acc-ink); }
+.tkx-move button:disabled { opacity: .35; cursor: default; }
+.tkx-tcard.is-compact .tkx-move { top: 50%; transform: translateY(-50%); }
+@media (hover: none) {
+    .tkx-move { opacity: 1; pointer-events: auto; position: static; float: inline-end; margin: -4px -4px 4px 8px; box-shadow: none; }
+    .tkx-tcard.is-compact .tkx-move { order: 3; float: none; transform: none; margin: 0; }
+}
 .tkx-num { font-size: 11px; color: var(--mute); font-weight: 500; flex: none; }
 .tkx-tcard-tags { display: flex; align-items: center; gap: 6px; min-width: 0; margin-bottom: 7px; }
 .tkx-tcard-tags .tkx-gtag { min-width: 0; }

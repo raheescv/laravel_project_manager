@@ -46,3 +46,11 @@ it('restores the default columns on reset', function (): void {
         ->assertSet('columns.priority', true)
         ->assertSet('columns.code', true);
 });
+
+it('renders a toolbar that wraps instead of squeezing the search box', function (): void {
+    Livewire::test(Table::class)
+        ->assertSeeHtml('class="col-12 col-xl-auto d-flex flex-wrap')
+        ->assertSeeHtml('svc-toolbar d-flex flex-wrap')
+        ->assertSeeHtml('<div class="svc-search">')
+        ->assertSeeHtml('col-12 col-sm-6 col-lg-3');
+});

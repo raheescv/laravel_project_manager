@@ -1,9 +1,9 @@
 <template>
     <div v-if="show && family" class="posx-modal-backdrop" role="dialog" aria-modal="true"
         aria-labelledby="variant-picker-title" @click.self="$emit('close')">
-        <div class="posx-modal vsx" :class="{ solo: !colours.length }" @click.stop>
-            <!-- Left: the product, in the chosen colour -->
-            <aside class="vsx-stage">
+        <div class="posx-modal vsx" :class="{ solo: !colours.length, bare: isBare }" @click.stop>
+            <!-- Left: the product, in the chosen colour (dropped when there is no photo or colour to show) -->
+            <aside v-if="!isBare" class="vsx-stage">
                 <div class="vsx-hero">
                     <img v-if="heroPhoto" :src="heroPhoto" :alt="family.name">
                     <span v-else-if="current" class="vsx-hero-dot" :class="{ none: !current.color }" :style="{ '--sw': current.hex }"></span>
@@ -36,7 +36,7 @@
                                 <span v-if="priceRange.from" class="vsx-from">from</span>
                                 <b>{{ formatPrice(priceRange.min) }}</b>
                                 <span class="vsx-sep">·</span>
-                            </template>{{ family.variants.length }} items
+                            </template>{{ isBare ? stockLine : itemCount }}
                         </p>
                     </div>
                     <button type="button" class="vsx-close" @click="$emit('close')" aria-label="Close">
@@ -146,9 +146,20 @@ export default {
         sizeName() {
             return this.family?.size_name || this.variants.find(v => v.size_name)?.size_name || 'Size';
         },
-        /** Designs, colours and long size names ("Small", "Free size") need the wide keys. */
+        /**
+         * With no photo and no colours the left side would hold only an icon, so the
+         * picker drops to one compact column.
+         */
+        isBare() {
+            return !this.colours.length && !this.heroPhoto;
+        },
+        itemCount() {
+            const count = this.variants.length;
+            return `${count} ${count === 1 ? 'item' : 'items'}`;
+        },
+        /** Designs, colours, long size names ("Small", "Free size") and service keys (duration · price) need the wide keys. */
         wideKeys() {
-            if (this.keyKind !== 'size') return true;
+            if (this.keyKind !== 'size' || this.isService) return true;
             return this.sizes.some(size => size.length > 4);
         },
         /** One entry per design / flavour, with its stock, in catalog order. */
@@ -344,6 +355,12 @@ export default {
 
 .posx-modal.vsx.solo {
     grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+}
+
+/* No photo, no colours: just the keypad, sized to it. */
+.posx-modal.vsx.bare {
+    grid-template-columns: minmax(0, 1fr);
+    max-width: 36rem;
 }
 
 /* ---- left: the product ---- */
@@ -628,6 +645,7 @@ export default {
     font-size: 11.5px;
     font-weight: 700;
     color: var(--pos-ok);
+    text-align: center;
 }
 
 .vsx-key.out small {

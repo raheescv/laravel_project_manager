@@ -7,7 +7,7 @@ import 'appointment_widgets.dart';
 
 /// "My appointments" for a staff-scoped employee: their day as a timeline of
 /// cards, each with the services they do and the one next step (Confirm /
-/// Finish). No phone numbers or prices ever reach this view.
+/// Check in / Start / Finish). No phone numbers or prices ever reach this view.
 class StaffAgenda extends StatelessWidget {
   const StaffAgenda({
     super.key,
@@ -57,6 +57,8 @@ class StaffAgenda extends StatelessWidget {
           _tile(p, 'Booked', count[AppointmentStatus.pending] ?? 0, AppointmentStatus.pending),
           const SizedBox(width: 7),
           _tile(p, 'Confirmed', count[AppointmentStatus.confirmed] ?? 0, AppointmentStatus.confirmed),
+          const SizedBox(width: 7),
+          _tile(p, 'In shop', (count[AppointmentStatus.arrived] ?? 0) + (count[AppointmentStatus.inProgress] ?? 0), AppointmentStatus.arrived),
           const SizedBox(width: 7),
           _tile(p, 'Finished', count[AppointmentStatus.completed] ?? 0, AppointmentStatus.completed),
         ]),
@@ -224,10 +226,10 @@ class StaffAgenda extends StatelessWidget {
                               ? const Center(
                                   child: SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white)))
                               : Row(mainAxisSize: MainAxisSize.min, children: [
-                                  Icon(next == AppointmentStatus.completed ? Icons.flag_rounded : Icons.check_rounded,
+                                  Icon(AppointmentStatus.nextIcon(a.status),
                                       size: 15, color: Colors.white),
                                   const SizedBox(width: 5),
-                                  Text(next == AppointmentStatus.completed ? 'Finish' : 'Confirm',
+                                  Text(AppointmentStatus.nextShort(a.status),
                                       style: ui(size: 12, weight: FontWeight.w800, color: Colors.white)),
                                 ]),
                         ),

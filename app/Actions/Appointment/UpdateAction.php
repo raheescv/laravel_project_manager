@@ -21,9 +21,8 @@ class UpdateAction
             if (! $model) {
                 throw new Exception("Appointment not found with the specified ID: $id.", 1);
             }
-            if (! in_array($model->status, ['pending', 'confirmed', 'no response', 'cancelled'])) {
-                throw new Exception('A finished appointment can no longer be edited.', 1);
-            }
+            $this->guardFinished($model, $data);
+            $before = $model->items->mapWithKeys(fn ($item): array => [$item->id => ['service_id' => (int) $item->service_id, 'employee_id' => (int) $item->employee_id]])->all();
             $data['updated_by'] = $userId;
             validationHelper(Appointment::rules($id), $data);
             $data['items'] = $this->timed($data, $model);
@@ -50,7 +49,17 @@ class UpdateAction
                 }
             }
 
+            $saleAmountChanged = false;
+            if ($model->sale_id) {
+                $response = (new SyncSaleAction())->execute($model->fresh(), $before, $userId);
+                if (! $response['success']) {
+                    throw new Exception($response['message'], 1);
+                }
+                $saleAmountChanged = $response['amount_changed'];
+            }
+
             $return['success'] = true;
+            $return['sale_amount_changed'] = $saleAmountChanged;
             $return['message'] = 'Successfully Update Appointment.';
             $return['data'] = $model;
         } catch (Exception $th) {
@@ -59,6 +68,25 @@ class UpdateAction
         }
 
         return $return;
+    }
+
+    /**
+     * A finished appointment opens only with "edit completed", and stays
+     * finished: the booking statuses are for one that has not happened yet.
+     *
+     * @param  array<string, mixed>  $data
+     *
+     * @throws Exception
+     */
+    private function guardFinished(Appointment $model, array $data): void
+    {
+        $finished = $model->status === 'completed';
+        if ($finished && Auth::user()->cannot('appointment.edit completed')) {
+            throw new Exception('A finished appointment can be edited only with the "edit completed" permission.', 1);
+        }
+        if ($finished && ($data['status'] ?? null) !== 'completed') {
+            throw new Exception('A finished appointment stays finished.', 1);
+        }
     }
 
     /**

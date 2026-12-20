@@ -1,8 +1,8 @@
 <div>
     <div class="card shadow-sm">
         <div class="card-header bg-light py-3">
-            <div class="row mt-3">
-                <div class="col-md-6 d-flex flex-wrap gap-2 align-items-center mb-3 mb-md-0">
+            <div class="row mt-3 g-3 align-items-center">
+                <div class="col-12 col-xl-auto d-flex flex-wrap gap-2 align-items-center">
                     @can('service.create')
                         <a class="btn btn-primary d-flex align-items-center shadow-sm" href="{{ route('service::create') }}">
                             <i class="fa fa-plus me-2"></i>
@@ -31,13 +31,11 @@
                     </div>
                 </div>
 
-                <div class="col-md-6">
-                    <div class="row g-2 align-items-center">
-                        <div class="col-auto">
+                <div class="col-12 col-xl">
+                    <div class="svc-toolbar d-flex flex-wrap align-items-center justify-content-xl-end gap-2">
+                        <div class="d-flex align-items-center gap-2">
                             <label class="form-label mb-0 text-muted small fw-semibold">Show:</label>
-                        </div>
-                        <div class="col-auto">
-                            <select wire:model.live="limit" class="form-select form-select-sm border-secondary-subtle shadow-sm">
+                            <select wire:model.live="limit" class="form-select form-select-sm border-secondary-subtle shadow-sm w-auto">
                                 <option value="10">10</option>
                                 <option value="20">20</option>
                                 <option value="50">50</option>
@@ -47,7 +45,7 @@
                                 <option value="1000">1000</option>
                             </select>
                         </div>
-                        <div class="col-auto">
+                        <div>
                             <div class="svc-seg" role="group" aria-label="Variant grouping">
                                 <button type="button" class="{{ $groupVariants ? 'on' : '' }}" wire:click="$set('groupVariants', true)" title="One row per service family">
                                     <i class="fa fa-th-large me-1"></i><span class="d-none d-sm-inline">Grouped</span>
@@ -57,7 +55,7 @@
                                 </button>
                             </div>
                         </div>
-                        <div class="col-auto">
+                        <div>
                             <div class="dropdown">
                                 <button class="btn btn-sm btn-outline-secondary d-flex align-items-center shadow-sm" type="button" data-bs-toggle="dropdown" aria-expanded="false" title="Visible columns">
                                     <i class="fa fa-columns"></i><span class="d-none d-sm-inline ms-1">Columns</span>
@@ -81,7 +79,7 @@
                                 </ul>
                             </div>
                         </div>
-                        <div class="col">
+                        <div class="svc-search">
                             <div class="input-group input-group-sm">
                                 <span class="input-group-text bg-white border-secondary-subtle">
                                     <i class="fa fa-search"></i>
@@ -96,28 +94,28 @@
             <hr class="my-3">
             <div class="col-lg-12">
                 <div class="row g-3">
-                    <div class="col-md-3" wire:ignore>
+                    <div class="col-12 col-sm-6 col-lg-3" wire:ignore>
                         <label for="department_id" class="form-label fw-medium">
                             <i class="fa fa-building text-primary me-1 small"></i>
                             Department
                         </label>
                         {{ html()->select('department_id', [])->value('')->class('select-department_id-list border-secondary-subtle shadow-sm')->id('department_id')->placeholder('All Departments') }}
                     </div>
-                    <div class="col-md-3" wire:ignore>
+                    <div class="col-12 col-sm-6 col-lg-3" wire:ignore>
                         <label for="main_category_id" class="form-label fw-medium">
                             <i class="fa fa-folder text-primary me-1 small"></i>
                             Main Category
                         </label>
                         {{ html()->select('main_category_id', [])->value('')->class('select-category_id-list border-secondary-subtle shadow-sm')->id('main_category_id')->placeholder('All Categories') }}
                     </div>
-                    <div class="col-md-3" wire:ignore>
+                    <div class="col-12 col-sm-6 col-lg-3" wire:ignore>
                         <label for="sub_category_id" class="form-label fw-medium">
                             <i class="fa fa-folder-open text-primary me-1 small"></i>
                             Sub Category
                         </label>
                         {{ html()->select('sub_category_id', [])->value('')->class('select-category_id-list border-secondary-subtle shadow-sm')->id('sub_category_id')->placeholder('All Sub Categories') }}
                     </div>
-                    <div class="col-md-3">
+                    <div class="col-12 col-sm-6 col-lg-3">
                         <label for="status" class="form-label fw-medium">
                             <i class="fa fa-toggle-on text-primary me-1 small"></i>
                             Status
@@ -373,6 +371,9 @@
 
         @push('styles')
             <style>
+                .svc-search { flex: 1 1 220px; min-width: 200px; }
+                @media (min-width: 1200px) { .svc-search { max-width: 340px; } }
+                @media (max-width: 575.98px) { .svc-search { flex-basis: 100%; order: -1; } }
                 .svc-seg { display: inline-flex; padding: 3px; border-radius: 10px; background: var(--bs-tertiary-bg); border: 1px solid var(--bs-border-color); }
                 .svc-seg button { border: 0; background: transparent; padding: 3px 10px; border-radius: 7px; font-size: .76rem; font-weight: 500; color: var(--bs-secondary-color); white-space: nowrap; }
                 .svc-seg button.on { background: var(--bs-body-bg); color: var(--bs-body-color); box-shadow: 0 1px 2px rgba(0, 0, 0, .12); }

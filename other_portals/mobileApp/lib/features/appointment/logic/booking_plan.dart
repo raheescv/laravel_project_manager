@@ -214,8 +214,7 @@ class DayBlock {
 
   /// A finished or cancelled booking stays where it is, and so does one whose
   /// service times an older server does not send.
-  bool get movable =>
-      appointment.timed && (appointment.status == AppointmentStatus.pending || appointment.status == AppointmentStatus.confirmed);
+  bool get movable => appointment.timed && AppointmentStatus.active.contains(appointment.status);
 
   bool _holds(AppointmentLine i) => stretch.lines.any((l) => l.id == i.id);
 

@@ -200,6 +200,22 @@ it('moves a booking through confirmed to finished', function (): void {
         ->assertJsonPath('message', 'Appointment marked as completed.');
 });
 
+it('checks a client in and starts the service from the app, with the times in the payload', function (): void {
+    $appointment = SalonCalendar::appointment($this->world, "{$this->date} 10:00", "{$this->date} 10:45", [[$this->cut, $this->stylist]], 'confirmed');
+    Sanctum::actingAs($this->stylist);
+
+    $this->travelTo(Carbon::parse("{$this->date} 09:55"));
+    $this->patchJson(($this->api)("/{$appointment->id}/status"), ['status' => 'arrived'])
+        ->assertSuccessful()
+        ->assertJsonPath('data.status', 'arrived')
+        ->assertJsonPath('data.checked_in_at', "{$this->date} 09:55");
+
+    $this->travelTo(Carbon::parse("{$this->date} 10:02"));
+    $this->patchJson(($this->api)("/{$appointment->id}/status"), ['status' => 'in progress'])
+        ->assertSuccessful()
+        ->assertJsonPath('data.started_at', "{$this->date} 10:02");
+});
+
 it('hides another stylist\'s appointment from an employee', function (): void {
     $appointment = SalonCalendar::appointment($this->world, "{$this->date} 12:00", "{$this->date} 13:00", [[$this->colour, $this->colourist]]);
     Sanctum::actingAs($this->stylist);

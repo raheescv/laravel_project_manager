@@ -117,6 +117,41 @@ it('moves a ticket between columns and edits it', function (): void {
     expect($ticket->fresh())->title->toBe('Renamed')->group->toBeNull();
 });
 
+it('lists a column newest first and saves a manual order that new and moved tickets sit above', function (): void {
+    $first = ($this->ticket)(['title' => 'First', 'status' => 'open']);
+    $second = ($this->ticket)(['title' => 'Second', 'status' => 'open']);
+    $third = ($this->ticket)(['title' => 'Third', 'status' => 'open']);
+    $titles = fn (): array => collect($this->getJson(($this->api)('/board'))->json('data.columns.open.tickets'))->pluck('title')->all();
+
+    expect($titles())->toBe(['Third', 'Second', 'First']);
+
+    $this->putJson(($this->api)('/order'), ['status' => 'open', 'ids' => [$first->id, $third->id, $second->id]])
+        ->assertOk()->assertJsonPath('message', 'Order saved.');
+    expect($titles())->toBe(['First', 'Third', 'Second']);
+
+    ($this->ticket)(['title' => 'Fresh', 'status' => 'open']);
+    $moved = ($this->ticket)(['title' => 'Moved in', 'status' => 'resolved']);
+    $this->patchJson(($this->api)("/{$moved->id}/status"), ['status' => 'open'])->assertOk();
+    expect($titles())->toBe(['Moved in', 'Fresh', 'First', 'Third', 'Second']);
+});
+
+it('reorders only the cards it was sent and refuses cards from another column or without edit rights', function (): void {
+    $a = ($this->ticket)(['title' => 'A', 'status' => 'open', 'group' => 'Sales']);
+    ($this->ticket)(['title' => 'B', 'status' => 'open', 'group' => 'Accounts']);
+    $c = ($this->ticket)(['title' => 'C', 'status' => 'open', 'group' => 'Sales']);
+    $elsewhere = ($this->ticket)(['status' => 'resolved']);
+
+    $this->putJson(($this->api)('/order'), ['status' => 'open', 'ids' => [$a->id, $c->id]])->assertOk();
+    expect(collect($this->getJson(($this->api)('/board'))->json('data.columns.open.tickets'))->pluck('title')->all())->toBe(['A', 'B', 'C']);
+
+    $this->putJson(($this->api)('/order'), ['status' => 'open', 'ids' => [$a->id, $elsewhere->id]])
+        ->assertUnprocessable()->assertJsonPath('message', 'The board changed in the meantime — reload and try again.');
+    $this->putJson(($this->api)('/order'), ['status' => 'nope', 'ids' => [$a->id]])->assertJsonValidationErrors('status');
+
+    revokeTicketPermission($this->world, 'edit');
+    $this->putJson(($this->api)('/order'), ['status' => 'open', 'ids' => [$c->id, $a->id]])->assertForbidden();
+});
+
 it('adds, edits and deletes comments on a ticket', function (): void {
     $ticket = ($this->ticket)();
 

@@ -6,9 +6,10 @@ use App\Models\Appointment;
 use Exception;
 
 /**
- * Moves an appointment between booked (pending), confirmed, finished
- * (completed), cancelled and no response. One that was checked out into a
- * sale stays finished.
+ * Moves an appointment between booked (pending), confirmed, checked in
+ * (arrived), in progress, finished (completed), cancelled and no response.
+ * One that was checked out into a sale stays finished.
+ * The visit times (checked_in_at, started_at) follow the status in Appointment.
  */
 class UpdateStatusAction
 {

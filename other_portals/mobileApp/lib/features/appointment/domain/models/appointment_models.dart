@@ -8,26 +8,37 @@ import 'appointment_clock.dart';
 export 'appointment_clock.dart';
 
 /// Appointment statuses — mirrors `appointmentStatuses()` server-side. The salon
-/// reads them as Booked (blue), Confirmed (green) and Finished (orange); the
-/// colours are fixed so the floor learns them, whatever the app's preset.
+/// reads them as Booked (blue), Confirmed (green), Checked in (violet), In
+/// progress (teal) and Finished (orange); the colours are fixed so the floor
+/// learns them, whatever the app's preset.
 class AppointmentStatus {
   const AppointmentStatus._();
 
   static const String pending = 'pending';
   static const String confirmed = 'confirmed';
+  static const String arrived = 'arrived';
+  static const String inProgress = 'in progress';
   static const String completed = 'completed';
   static const String cancelled = 'cancelled';
   static const String noResponse = 'no response';
 
   /// Chips on the calendar, in the order a booking moves through them.
-  static const List<String> all = [pending, confirmed, completed, cancelled, noResponse];
+  static const List<String> all = [pending, confirmed, arrived, inProgress, completed, cancelled, noResponse];
 
   /// No longer hold the staff member's time; hidden on the grid by default.
   static const Set<String> released = {cancelled, noResponse};
 
+  /// The client is in the shop: checked in, then being served.
+  static const Set<String> checkedIn = {arrived, inProgress};
+
+  /// Still to be served: can be edited, dragged and given more services.
+  static const Set<String> active = {pending, confirmed, arrived, inProgress};
+
   static String label(String status) => switch (status) {
         pending => 'Booked',
         confirmed => 'Confirmed',
+        arrived => 'Checked in',
+        inProgress => 'In progress',
         completed => 'Finished',
         cancelled => 'Cancelled',
         noResponse => 'No response',
@@ -37,21 +48,44 @@ class AppointmentStatus {
   static Color color(String status) => switch (status) {
         pending => const Color(0xFF2563EB),
         confirmed => const Color(0xFF16A34A),
+        arrived => const Color(0xFF8B5CF6),
+        inProgress => const Color(0xFF0D9488),
         completed => const Color(0xFFEA580C),
         _ => const Color(0xFF94A3B8),
       };
 
-  /// The one step forward from [status] (Booked → Confirmed → Finished), or null.
+  /// The one step forward from [status] (Booked → Confirmed → Checked in →
+  /// In progress → Finished), or null. Other moves go through "Change status".
   static String? next(String status) => switch (status) {
         pending => confirmed,
-        confirmed => completed,
+        confirmed => arrived,
+        arrived => inProgress,
+        inProgress => completed,
         _ => null,
       };
 
   static String nextAction(String status) => switch (status) {
         pending => 'Confirm',
-        confirmed => 'Mark as finished',
+        confirmed => 'Check in',
+        arrived => 'Start service',
+        inProgress => 'Mark as finished',
         _ => '',
+      };
+
+  /// [nextAction] where room is tight (a card's button).
+  static String nextShort(String status) => switch (status) {
+        pending => 'Confirm',
+        confirmed => 'Check in',
+        arrived => 'Start',
+        inProgress => 'Finish',
+        _ => '',
+      };
+
+  static IconData nextIcon(String status) => switch (next(status)) {
+        arrived => Icons.login_rounded,
+        inProgress => Icons.play_arrow_rounded,
+        completed => Icons.flag_rounded,
+        _ => Icons.check_rounded,
       };
 }
 
@@ -144,6 +178,8 @@ class SalonAppointment extends Equatable {
     required this.customerName,
     this.customerMobile,
     this.items = const [],
+    this.checkedInAt,
+    this.startedAt,
   });
 
   factory SalonAppointment.fromJson(Map<String, dynamic> j) {
@@ -162,11 +198,17 @@ class SalonAppointment extends Equatable {
         for (final e in (j['items'] as List<dynamic>? ?? const []))
           AppointmentLine.fromJson(Map<String, dynamic>.from(e as Map)),
       ],
+      checkedInAt: DateTime.tryParse(asStr(j['checked_in_at'])),
+      startedAt: DateTime.tryParse(asStr(j['started_at'])),
     );
   }
 
   final int id;
   final String status;
+
+  /// When the client was checked in and when the service started; null until then.
+  final DateTime? checkedInAt;
+  final DateTime? startedAt;
   final DateTime start;
   final DateTime end;
   final String notes;
@@ -227,10 +269,12 @@ class SalonAppointment extends Equatable {
         customerName: customerName,
         customerMobile: customerMobile,
         items: items ?? this.items,
+        checkedInAt: checkedInAt,
+        startedAt: startedAt,
       );
 
   @override
-  List<Object?> get props => [id, status, start, end, notes, customerId, customerName, customerMobile, items];
+  List<Object?> get props => [id, status, start, end, notes, customerId, customerName, customerMobile, items, checkedInAt, startedAt];
 }
 
 /// `GET /appointments/calendar`: who is looking, what they may do, the staff
