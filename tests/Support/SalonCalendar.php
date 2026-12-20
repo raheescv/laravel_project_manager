@@ -7,6 +7,7 @@ use App\Models\AppointmentItem;
 use App\Models\Product;
 use App\Models\User;
 use App\Models\UserHasBranch;
+use App\Models\WorkingDay;
 use App\Services\Appointment\ServiceTimes;
 use Illuminate\Support\Str;
 
@@ -16,6 +17,18 @@ use Illuminate\Support\Str;
  */
 class SalonCalendar
 {
+    /**
+     * Settings → Working Day open every day from 08:00 to 23:00, so bookings
+     * on whatever day the tests run are inside the salon's hours.
+     */
+    public static function openEveryDay(PosWorld $world): void
+    {
+        WorkingDay::query()->delete();
+        foreach (array_keys(WorkingDay::DAY_INDEX) as $order => $day) {
+            WorkingDay::create(['tenant_id' => $world->tenant->id, 'day_name' => ucfirst($day), 'is_working' => true, 'start_time' => '08:00', 'end_time' => '23:00', 'order_no' => $order]);
+        }
+    }
+
     public static function employee(PosWorld $world, string $name): User
     {
         $user = User::factory()->create([

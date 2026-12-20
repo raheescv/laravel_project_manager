@@ -24,6 +24,7 @@ export default defineConfig({
                 'resources/js/project-contract.js',
                 'resources/js/kitchen-production.js',
                 'resources/js/appointment-calendar.js',
+                'resources/js/duty-roster.js',
                 'resources/js/login-page.js'
             ],
             refresh: true,

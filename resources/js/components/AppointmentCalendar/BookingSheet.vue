@@ -100,6 +100,7 @@
                                 <input type="date" :min="isFinished ? null : today" :value="bookingDate" @change="bookingDate = $event.target.value || bookingDate" />
                             </label>
                         </div>
+                        <div v-if="closedNote" class="sax-daynote"><i class="fa fa-lock"></i>{{ closedNote }}</div>
                     </template>
                     <div class="sax-step gap">
                         <span v-if="isWhole">4</span><span v-else><i class="fa fa-plus"></i></span>{{ !isWhole ? 'New services' : viewer.staff ? 'Time for each service' : 'Staff & time for each service' }}<em v-if="lines.length">{{ lines.length }} {{ isEdit ? 'booked' : 'added' }}</em>
@@ -125,7 +126,7 @@
                                 <div v-else-if="line.employee_id && !line.picking" class="sax-chosen" :style="{ '--c': staffColour(line.employee_id) }">
                                     <span class="sax-av" :style="{ '--c': staffColour(line.employee_id) }">{{ initials(staffName(line)) }}</span>
                                     <b>{{ staffName(line) }}</b>
-                                    <em v-if="clashFor(line)"><i class="fa fa-clock-o"></i>Busy then</em>
+                                    <em v-if="clashFor(line)"><i class="fa" :class="clashFor(line).off ? 'fa-moon-o' : 'fa-clock-o'"></i>{{ clashFor(line).off ? clashFor(line).who : 'Busy then' }}</em>
                                     <button type="button" class="chg" @click="line.picking = true"><i class="fa fa-pencil"></i>Change</button>
                                 </div>
                                 <div v-else-if="!staffFor(line).length" class="sax-privacy block"><i class="fa fa-user-times"></i>Nobody in this branch does {{ line.category || 'these' }} services (Employee → Service Staff)</div>
@@ -137,7 +138,7 @@
                                         class="sax-stc"
                                         :class="{ on: line.employee_id === member.id }"
                                         :style="{ '--c': staffColour(member.id) }"
-                                        :title="clashFor(line, member.id) ? `${member.name} is busy then` : member.name"
+                                        :title="clashFor(line, member.id) ? `${member.name}: ${clashFor(line, member.id).off ? clashFor(line, member.id).who.toLowerCase() : 'busy'} then` : member.name"
                                         @click="pickStaff(line, member.id)"
                                     >
                                         <span class="sax-av" :style="{ '--c': staffColour(member.id) }">{{ initials(member.name) }}</span>{{ member.name.split(' ')[0] }}
@@ -161,7 +162,7 @@
                                             class="sax-slot"
                                             :class="[slot.state, { on: minutesOf(slot.time) === line.from }]"
                                             :disabled="!!slot.state"
-                                            :title="slot.state ? 'Busy then' : fromTo(minutesOf(slot.time), minutesOf(slot.time) + line.minutes)"
+                                            :title="slot.state === 'off' ? 'Not on duty then' : slot.state ? 'Busy then' : fromTo(minutesOf(slot.time), minutesOf(slot.time) + line.minutes)"
                                             @click="setStart(line, minutesOf(slot.time), true)"
                                         >
                                             {{ clock(minutesOf(slot.time)) }}
@@ -233,7 +234,7 @@ import VariantPickerModal from '@/components/VariantPickerModal.vue'
 import StaffPickerModal from './StaffPickerModal.vue'
 import TimeInput from './TimeInput.vue'
 import { calendarApi, errorMessage, formatMoney, pageConfig } from './api.js'
-import { addDays, appointmentDate, busyStretches, CHECKED_IN, clock, dayLabel, fromTo, hm, initials, minutesOf, openingHours, overlapping, RELEASED, servicePayload, span, staffColour, startTimes, STATUS, timeRange, windowOf } from './calendar.js'
+import { addDays, appointmentDate, busyStretches, CHECKED_IN, clock, dayLabel, fromTo, hm, initials, minutesOf, offStretches, openingHours, overlapping, RELEASED, salonHours, servicePayload, span, staffColour, startTimes, STATUS, timeRange, windowOf } from './calendar.js'
 
 const props = defineProps({
     mode: { type: String, required: true },
@@ -304,7 +305,30 @@ const otherStatuses = computed(() => (isEdit.value ? [...CHECKED_IN, ...RELEASED
 const isOtherStatus = computed(() => !['pending', 'confirmed'].includes(status.value))
 const notes = ref((isEdit.value && props.appointment.notes) || '')
 const dayAppointments = ref([])
+/** The booking day's salon hours and who is on duty (CalendarService::availability); null until read. */
+const dayDuty = ref(null)
 const saving = ref(false)
+
+/** Where an edited booking's services were saved: a line left there keeps its place even if the roster changed since. */
+const savedLines = new Map(isEdit.value ? lines.value.map((line) => [line.id, `${line.employee_id}@${line.from}+${line.minutes}`]) : [])
+const savedDate = isEdit.value ? appointmentDate(props.appointment) : null
+const untouched = (line, employeeId) => !!line?.id && bookingDate.value === savedDate && savedLines.get(line.id) === `${employeeId}@${line.from}+${line.minutes}`
+
+/** A finished appointment is put right as it happened, and a released one holds nobody: duty does not apply. */
+const dutyApplies = computed(() => !isFinished.value && !RELEASED.includes(status.value))
+
+/** When an employee is not on duty that day: salon closed, off, off duty or on a break, as busy stretches. */
+const offFor = (employeeId) =>
+    dutyApplies.value && dayDuty.value
+        ? offStretches(dayDuty.value.hours, dayDuty.value.duty[employeeId], 0, 2880).map((stretch) => ({ ...stretch, who: stretch.label, off: true }))
+        : []
+
+/** "The salon is closed on Fri 8 Jan (Eid)." when it is. */
+const closedNote = computed(() => {
+    const day = dayDuty.value?.hours
+    if (!dutyApplies.value || !day || salonHours(day)) return ''
+    return `The salon is closed on ${dayLabel(bookingDate.value, { weekday: 'short', day: 'numeric', month: 'short' })}${day.holiday ? ` (${day.holiday})` : ''}. Pick another day.`
+})
 
 const title = computed(() => {
     if (props.appointment) {
@@ -429,6 +453,7 @@ const busyFor = (employeeId, line = null, choosing = false) => {
     return [
         ...busyStretches(dayAppointments.value, employeeId, bookingDate.value, isEdit.value ? props.appointment.id : null),
         ...own.map((other) => ({ from: other.from, to: other.from + other.minutes, who: other.name })),
+        ...(choosing || !untouched(line, employeeId) ? offFor(employeeId) : []),
     ]
 }
 
@@ -447,6 +472,7 @@ const lineProblems = computed(() =>
         }
         if (line.from === null) return 'No times left that day. Pick another one.'
         const clash = clashFor(line)
+        if (clash?.off) return clash.kind === 'closed' && closedNote.value ? closedNote.value : `${staffName(line).split(' ')[0]} is not on duty ${fromTo(clash.from, clash.to)} (${clash.who.toLowerCase()})`
         return clash ? `${staffName(line).split(' ')[0]} is busy ${fromTo(clash.from, clash.to)} with ${clash.who}` : ''
     })
 )
@@ -459,9 +485,14 @@ const nowMinutes = () => {
 /** Today's times that have passed are not offered, except to a finished appointment being put right. */
 const startsFromNow = () => bookingDate.value === props.today && !isFinished.value
 
-/** Start times for one service inside the day's Settings → Working Day hours, as far apart as it is long, around what its employee already has that day. */
+/**
+ * Start times for one service inside the salon's hours that day, as far apart
+ * as it is long, around what its employee already has and when they are off
+ * duty. A closed day offers none.
+ */
 function slotsFor(line) {
-    const { open, close } = openingHours(pageConfig.workingHours, bookingDate.value)
+    if (closedNote.value) return []
+    const { open, close } = salonHours(dayDuty.value?.hours) ?? openingHours(pageConfig.workingHours, bookingDate.value)
     const first = startsFromNow() ? Math.max(open, Math.ceil((nowMinutes() + 1) / 30) * 30) : open
     const busy = busyFor(employeeOf(line), line, true)
     const list = startTimes({ first, last: Math.max(open, close - line.minutes), length: line.minutes, busy })
@@ -484,6 +515,7 @@ const hint = computed(() => {
     if (isWhole.value && !client.value) return 'Pick a client'
     if (!lines.value.length) return 'Add at least one service'
     if (!props.viewer.staff && lines.value.some((line) => !line.employee_id)) return 'Choose staff for each service'
+    if (closedNote.value) return 'The salon is closed that day'
     if (lineProblems.value.some(Boolean)) return 'Resolve the clash'
     return ''
 })
@@ -545,10 +577,12 @@ const askingMembers = computed(() => {
     if (!line) return []
     const from = nextStart(line, lines.value)
     return staffFor(line).map((member) => {
-        const clash = from === null ? undefined : overlapping(busyFor(member.id), from, from + line.minutes)
+        const wholeDay = offFor(member.id).find((stretch) => stretch.from === 0 && stretch.to === 2880)
+        const clash = wholeDay ?? (from === null ? undefined : overlapping(busyFor(member.id), from, from + line.minutes))
         return {
             ...member,
-            busy: clash ? `Busy ${fromTo(clash.from, clash.to)}` : '',
+            away: !!clash?.off,
+            busy: !clash ? '' : wholeDay ? clash.who : clash.off ? `${clash.who} ${fromTo(clash.from, clash.to)}` : `Busy ${fromTo(clash.from, clash.to)}`,
             taken: existing.value.some((item) => item.service_id === line.service_id && item.employee_id === member.id),
         }
     })
@@ -632,11 +666,15 @@ function changeDay() {
 
 async function loadDay() {
     try {
-        const data = await calendarApi.data(bookingDate.value, bookingDate.value)
+        const day = bookingDate.value
+        const data = await calendarApi.data(day, day)
+        if (day !== bookingDate.value) return
         dayAppointments.value = data.appointments
+        dayDuty.value = { hours: data.hours?.[day], duty: Object.fromEntries(Object.entries(data.duty ?? {}).map(([id, dates]) => [id, dates[day]])) }
         if (!isEdit.value || bookingDate.value !== appointmentDate(props.appointment)) settleTimes()
     } catch {
         dayAppointments.value = []
+        dayDuty.value = null
     }
 }
 

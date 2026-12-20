@@ -51,4 +51,5 @@ export const calendarApi = {
     history: (id) => http.get(withId(pageConfig.urls.history, id)).then((r) => r.data.data),
     status: (id, status) => http.patch(withId(pageConfig.urls.status, id), { status }).then((r) => r.data),
     checkout: (id) => http.post(withId(pageConfig.urls.checkout, id)).then((r) => r.data),
+    markOff: (payload) => http.post(pageConfig.urls.markOff, payload).then((r) => r.data),
 }

@@ -5,6 +5,7 @@ use App\Http\Controllers\AppointmentController;
 use App\Http\Controllers\AuditController;
 use App\Http\Controllers\BackupController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\EmployeeDutyRosterController;
 use App\Http\Controllers\FamilyTreeController;
 use App\Http\Controllers\GrnController;
 use App\Http\Controllers\HealthController;
@@ -65,6 +66,12 @@ Route::middleware('auth')->group(function (): void {
             Route::get('attendance', [UserAttendanceController::class, 'index'])->name('attendance')->can('employee attendance.view');
             Route::get('commission', 'employeeCommission')->name('commission')->can('employee commission.view');
             Route::get('service-staff', 'serviceStaff')->name('service-staff')->can('employee service staff.view');
+            Route::controller(EmployeeDutyRosterController::class)->prefix('duty-roster')->name('duty-roster')->group(function (): void {
+                Route::get('', 'index')->can('employee duty roster.view');
+                Route::get('data', 'data')->name('.data')->can('employee duty roster.view');
+                Route::put('', 'save')->name('.save')->can('employee duty roster.edit');
+                Route::post('off', 'markOff')->name('.off')->can('employee duty roster.edit');
+            });
         });
     });
 

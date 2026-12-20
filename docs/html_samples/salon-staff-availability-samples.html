@@ -1,0 +1,1164 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Salon — Business Hours, Staff Duty &amp; Off Days — Samples</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/4.3.0/css/font-awesome.min.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  *{ box-sizing:border-box; }
+  body{ margin:0; padding:0 0 60px; font-family:'Poppins',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;
+        background:#e9e5de; color:#211b14; -webkit-font-smoothing:antialiased; }
+  body[data-t="dark"]{ background:#0a0908; color:#f3ede5; }
+  button, select, input, textarea{ font-family:inherit; }
+
+  /* ── harness ─────────────────────────────────────────────────────── */
+  .bar{ position:sticky; top:0; z-index:90; display:flex; gap:7px; justify-content:center; align-items:center; flex-wrap:wrap;
+        padding:10px 12px; background:rgba(255,255,255,.9); backdrop-filter:blur(12px); border-bottom:1px solid #dcd5ca; }
+  body[data-t="dark"] .bar{ background:rgba(22,19,16,.92); border-color:#2d2720; }
+  .bar .k{ font-size:10px; font-weight:700; letter-spacing:.1em; text-transform:uppercase; color:#a39686; margin-right:2px; }
+  .bar button{ border:1px solid #d6cbbb; background:#fff; color:#5d5246; padding:6px 12px; border-radius:9px; font-weight:600; font-size:12px; cursor:pointer; }
+  body[data-t="dark"] .bar button{ background:#201c17; color:#c8bdb0; border-color:#3a332a; }
+  .bar button.on{ background:#211b14; color:#fff; border-color:#211b14; }
+  body[data-t="dark"] .bar button.on{ background:#f3ede5; color:#211b14; border-color:#f3ede5; }
+  .bar .sep{ width:1px; height:22px; background:#d6cbbb; margin:0 4px; }
+  body[data-t="dark"] .bar .sep{ background:#3a332a; }
+  .bar .grp{ display:flex; gap:6px; align-items:center; }
+
+  .stage{ max-width:1360px; margin:22px auto; padding:0 16px; }
+  .vhead{ margin:0 0 14px; }
+  .vhead .tag{ display:inline-flex; background:#211b14; color:#fff; padding:4px 11px; border-radius:999px; font-size:10.5px; font-weight:700; letter-spacing:.08em; text-transform:uppercase; }
+  body[data-t="dark"] .vhead .tag{ background:#f3ede5; color:#211b14; }
+  .vhead h2{ margin:9px 0 3px; font-size:20px; font-weight:700; letter-spacing:-.02em; font-family:Georgia,'Times New Roman',serif; }
+  .vhead p{ margin:0; font-size:12.5px; color:#7a6e60; max-width:100ch; line-height:1.65; }
+  body[data-t="dark"] .vhead p{ color:#a39686; }
+
+  .notes{ margin-top:16px; display:grid; grid-template-columns:repeat(auto-fit,minmax(260px,1fr)); gap:10px; }
+  .note{ background:rgba(255,255,255,.6); border:1px solid #dcd5ca; border-radius:12px; padding:11px 13px; font-size:12px; line-height:1.6; color:#5d5246; }
+  body[data-t="dark"] .note{ background:#161310; border-color:#2d2720; color:#c8bdb0; }
+  .note b{ color:#211b14; display:block; margin-bottom:3px; font-size:12.5px; }
+  body[data-t="dark"] .note b{ color:#f3ede5; }
+  .note code{ font-size:11px; background:rgba(0,0,0,.06); padding:1px 5px; border-radius:5px; }
+  body[data-t="dark"] .note code{ background:rgba(255,255,255,.08); }
+
+  /* ── .sav token layer (matches the .sax Atelier calendar) ─────────── */
+  .sav{
+    --acc:#7c3aed; --acc-soft:color-mix(in srgb,var(--acc) 10%,transparent); --acc-line:color-mix(in srgb,var(--acc) 38%,transparent);
+    --bk:#2563eb; --cf:#16a34a; --ar:#8b5cf6; --ip:#0d9488; --fn:#ea580c; --now:#e11d48;
+    --bg:#f5f1ea; --surface:#fffdf9; --surface-2:#f9f5ef; --border:#ebe3d7; --border-2:#ddd2c2;
+    --text:#211b14; --text-2:#5d5246; --text-3:#a39686; --serif:Georgia,'Times New Roman',serif;
+    /* unavailable = dark */
+    --blk:#2b2620; --blk-2:#3a332b; --blk-ink:rgba(255,255,255,.82); --blk-ink-2:rgba(255,255,255,.55);
+    --hpx:60px; --gut:58px;
+    background:var(--bg); color:var(--text); border:1px solid var(--border); border-radius:18px; overflow:hidden;
+    box-shadow:0 30px 60px -34px rgba(40,28,12,.45); font-size:12.5px; line-height:1.4; position:relative;
+  }
+  [data-t="dark"] .sav{
+    --bg:#12100d; --surface:#1a1713; --surface-2:#201c17; --border:#2d2720; --border-2:#3a332a;
+    --text:#f3ede5; --text-2:#c8bdb0; --text-3:#8b8073; --acc-soft:color-mix(in srgb,var(--acc) 18%,transparent);
+    --blk:#030302; --blk-2:#0d0b09; --blk-ink:rgba(255,255,255,.7); --blk-ink-2:rgba(255,255,255,.42);
+    box-shadow:0 30px 60px -30px #000;
+  }
+  .sav .bk{ --st:var(--bk); } .sav .cf{ --st:var(--cf); } .sav .ar{ --st:var(--ar); } .sav .ip{ --st:var(--ip); } .sav .fn{ --st:var(--fn); }
+  .sav button{ cursor:pointer; }
+  .sav h3, .sav h4{ margin:0; color:inherit; }
+
+  /* toolbar */
+  .tb{ display:flex; align-items:center; gap:10px; padding:12px 16px; background:var(--surface); border-bottom:1px solid var(--border); flex-wrap:wrap; }
+  .tb h3{ font-family:var(--serif); font-size:19px; font-weight:400; letter-spacing:-.01em; }
+  .tb .sp{ flex:1; }
+  .ib{ width:32px; height:32px; border-radius:9px; border:1px solid var(--border-2); background:var(--surface); color:var(--text-2); display:inline-grid; place-items:center; }
+  .ib:hover{ border-color:var(--acc-line); color:var(--acc); }
+  .seg{ display:inline-flex; background:var(--surface-2); border:1px solid var(--border); border-radius:10px; padding:3px; gap:2px; }
+  .seg button{ border:0; background:transparent; color:var(--text-2); font-size:12px; font-weight:600; padding:5px 11px; border-radius:7px; }
+  .seg button.on{ background:var(--surface); color:var(--text); box-shadow:0 1px 3px rgba(40,28,12,.15); }
+  [data-t="dark"] .seg button.on{ background:var(--border-2); }
+  .btn{ border:1px solid var(--border-2); background:var(--surface); color:var(--text); font-weight:600; font-size:12px; padding:7px 13px; border-radius:9px; display:inline-flex; gap:7px; align-items:center; }
+  .btn.pri{ background:var(--acc); border-color:var(--acc); color:#fff; }
+  .btn.dark{ background:var(--blk); border-color:var(--blk); color:#fff; }
+  [data-t="dark"] .btn.dark{ background:#f3ede5; border-color:#f3ede5; color:#211b14; }
+  .chip{ display:inline-flex; align-items:center; gap:6px; padding:4px 10px; border-radius:999px; font-size:11.5px; font-weight:600; background:var(--surface-2); border:1px solid var(--border); color:var(--text-2); white-space:nowrap; }
+  .chip .fa{ color:var(--acc); }
+  .chip.biz{ background:var(--acc-soft); border-color:var(--acc-line); color:var(--text); }
+  .chip.drk{ background:var(--blk); border-color:var(--blk); color:var(--blk-ink); }
+  .chip.drk .fa{ color:var(--blk-ink); }
+  .tog{ display:inline-flex; align-items:center; gap:7px; font-size:12px; color:var(--text-2); cursor:pointer; user-select:none; }
+  .tog i.sw{ width:30px; height:17px; border-radius:99px; background:var(--border-2); position:relative; transition:.15s; }
+  .tog i.sw::after{ content:''; position:absolute; top:2px; left:2px; width:13px; height:13px; border-radius:50%; background:#fff; transition:.15s; box-shadow:0 1px 2px rgba(0,0,0,.25); }
+  .tog.on i.sw{ background:var(--acc); } .tog.on i.sw::after{ left:15px; }
+
+  .strip{ display:flex; gap:8px; align-items:center; padding:9px 16px; background:var(--surface-2); border-bottom:1px solid var(--border); flex-wrap:wrap; font-size:11.5px; color:var(--text-2); }
+  .lg{ display:inline-flex; align-items:center; gap:6px; margin-right:6px; }
+  .lg .d{ width:10px; height:10px; border-radius:3px; background:var(--st); }
+  .lg .d.dk{ background:var(--blk); }
+  .av{ width:30px; height:30px; border-radius:50%; display:inline-grid; place-items:center; color:#fff; font-weight:700; font-size:11px; flex:none; }
+  .av.sm{ width:22px; height:22px; font-size:9px; }
+  .av.lg{ width:46px; height:46px; font-size:15px; }
+
+  /* ── calendar grid ───────────────────────────────────────────────── */
+  .cal{ overflow:auto; max-height:720px; position:relative; }
+  .cal-grid{ display:grid; min-width:max-content; }
+  .ch{ position:sticky; top:0; z-index:6; background:var(--surface); border-bottom:1px solid var(--border); border-left:1px solid var(--border); padding:9px 10px; display:flex; gap:9px; align-items:center; min-height:58px; }
+  .ch.gut{ position:sticky; left:0; z-index:7; border-left:0; }
+  .ch .nm{ font-weight:600; font-size:12.5px; white-space:nowrap; }
+  .ch .du{ font-size:10.5px; color:var(--text-3); white-space:nowrap; display:flex; align-items:center; gap:5px; }
+  .ch.off{ background:var(--surface-2); }
+  .ch.off .nm{ color:var(--text-3); }
+  .ch .du .pill{ background:var(--blk); color:var(--blk-ink); padding:1px 7px; border-radius:99px; font-weight:600; font-size:10px; }
+  .ch.today .nm{ color:var(--acc); }
+  .tg{ position:sticky; left:0; z-index:5; background:var(--surface); border-right:1px solid var(--border); }
+  .tg span{ position:absolute; right:8px; font-size:10.5px; color:var(--text-3); transform:translateY(-7px); }
+  .tg span:first-child{ transform:translateY(3px); }
+  .col{ position:relative; border-left:1px solid var(--border);
+        background-image:linear-gradient(var(--border) 1px, transparent 1px), linear-gradient(color-mix(in srgb,var(--border) 55%,transparent) 1px, transparent 1px);
+        background-size:100% var(--hpx), 100% calc(var(--hpx) / 2); }
+  .col.today{ background-color:color-mix(in srgb,var(--acc) 4%,transparent); }
+
+  .ev{ position:absolute; left:4px; right:4px; z-index:3; border-radius:9px; padding:5px 8px; overflow:hidden;
+       background:color-mix(in srgb,var(--st) 11%,var(--surface)); border:1px solid color-mix(in srgb,var(--st) 26%,transparent); border-left:3px solid var(--st); }
+  .ev .t{ font-size:10.5px; font-weight:600; color:color-mix(in srgb,var(--st),#000 18%); }
+  [data-t="dark"] .ev .t{ color:color-mix(in srgb,var(--st),#fff 40%); }
+  .ev .c{ font-weight:600; font-size:12px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .ev .s{ font-size:10.5px; color:var(--text-2); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .now{ position:absolute; left:0; right:0; height:2px; background:var(--now); z-index:4; pointer-events:none; }
+  .now::before{ content:''; position:absolute; left:-4px; top:-3px; width:8px; height:8px; border-radius:50%; background:var(--now); }
+
+  /* blocked (unavailable) block — three looks */
+  .blk{ position:absolute; left:0; right:0; z-index:2; cursor:not-allowed; overflow:hidden; display:flex; flex-direction:column; align-items:center; justify-content:flex-start; text-align:center; padding:6px 4px; gap:1px; }
+  .blk .bl{ font-size:10.5px; font-weight:600; color:var(--blk-ink); display:flex; align-items:center; gap:5px; white-space:nowrap; }
+  .blk .bs{ font-size:9.5px; color:var(--blk-ink-2); white-space:nowrap; }
+  .blk.mini{ justify-content:center; padding:0 4px; }
+  .blk.mini .bs{ display:none; }
+  .look-A .blk{ background:var(--blk); }
+  .look-A .blk + .blk{ }
+  .look-A .blk.k-break, .look-A .blk.k-away{ background:var(--blk-2); }
+  .look-B .blk{ background:repeating-linear-gradient(-45deg,var(--blk) 0 7px,var(--blk-2) 7px 13px); }
+  .look-C .blk{ background:color-mix(in srgb,var(--blk) 80%,transparent); backdrop-filter:grayscale(1); }
+  .look-C .blk .bl{ background:var(--blk); padding:3px 9px; border-radius:99px; box-shadow:0 4px 10px -4px rgba(0,0,0,.5); }
+  [data-t="dark"] .look-C .blk{ background:color-mix(in srgb,#000 72%,transparent); }
+  .blk.k-closed{ background:var(--blk) !important; }
+  .look-B .blk.k-closed{ background:repeating-linear-gradient(-45deg,var(--blk) 0 7px,var(--blk-2) 7px 13px) !important; }
+
+  .ghost{ position:absolute; left:4px; right:4px; z-index:3; border:1.5px dashed var(--acc); border-radius:9px; background:var(--acc-soft); color:var(--acc); font-weight:600; font-size:11px; padding:4px 8px; pointer-events:none; display:none; }
+  .tip{ position:fixed; z-index:200; background:#211b14; color:#fff; font-size:11.5px; padding:7px 10px; border-radius:9px; pointer-events:none; display:none; max-width:270px; line-height:1.45; box-shadow:0 12px 30px -10px rgba(0,0,0,.5); }
+  .tip b{ display:block; }
+  .tip .fa{ margin-right:5px; color:#fca5a5; }
+
+  .closed-day{ min-height:520px; display:grid; place-items:center; text-align:center; background:repeating-linear-gradient(-45deg,var(--blk) 0 10px,var(--blk-2) 10px 20px); color:var(--blk-ink); }
+  .closed-day .cin{ background:rgba(0,0,0,.35); padding:28px 36px; border-radius:18px; }
+  .closed-day h4{ font-family:var(--serif); font-weight:400; font-size:26px; margin:10px 0 4px; color:#fff; }
+  .closed-day p{ margin:0; color:var(--blk-ink-2); font-size:12.5px; }
+
+  /* ── roster A (week grid) ────────────────────────────────────────── */
+  .rost{ overflow:auto; }
+  .rost table{ border-collapse:separate; border-spacing:0; width:100%; min-width:1080px; }
+  .rost th, .rost td{ border-bottom:1px solid var(--border); border-left:1px solid var(--border); padding:0; text-align:left; vertical-align:middle; }
+  .rost th{ background:var(--surface); font-size:11px; font-weight:600; color:var(--text-3); text-transform:uppercase; letter-spacing:.06em; padding:10px 10px; position:sticky; top:0; z-index:2; }
+  .rost th .dd{ display:block; font-family:var(--serif); text-transform:none; letter-spacing:0; font-size:16px; font-weight:400; color:var(--text); }
+  .rost th.today .dd{ color:var(--acc); }
+  .rost td:first-child, .rost th:first-child{ border-left:0; position:sticky; left:0; background:var(--surface); z-index:1; }
+  .rost th:first-child{ z-index:3; }
+  .who{ display:flex; gap:9px; align-items:center; padding:9px 12px; min-width:190px; }
+  .who .nm{ font-weight:600; font-size:12.5px; }
+  .who .ct{ font-size:10.5px; color:var(--text-3); }
+  .bizrow td{ background:var(--surface-2); }
+  .bizrow .who .nm{ font-family:var(--serif); font-weight:400; font-size:14px; }
+  .cell{ display:block; width:100%; min-height:58px; border:0; background:transparent; text-align:left; padding:8px 10px; color:var(--text); position:relative; }
+  .cell:hover{ background:var(--acc-soft); }
+  .cell .tm{ font-weight:600; font-size:12px; }
+  .cell .sub{ font-size:10.5px; color:var(--text-3); display:flex; gap:5px; align-items:center; margin-top:2px; }
+  .cell.m-biz .tm{ color:var(--text-2); font-weight:500; }
+  .cell.m-custom{ box-shadow:inset 3px 0 var(--acc); }
+  .cell.m-off, .cell.m-leave, .cell.m-closed{ background:var(--blk); color:var(--blk-ink); }
+  .cell.m-leave{ background:repeating-linear-gradient(-45deg,var(--blk) 0 7px,var(--blk-2) 7px 13px); }
+  .cell.m-off .sub, .cell.m-leave .sub, .cell.m-closed .sub{ color:var(--blk-ink-2); }
+  .cell.m-off:hover, .cell.m-leave:hover{ filter:brightness(1.25); }
+  .cell .away{ display:inline-flex; gap:4px; align-items:center; margin-top:4px; background:var(--blk); color:var(--blk-ink); border-radius:6px; padding:1px 6px; font-size:10px; font-weight:600; }
+  .cell.sel{ outline:2px solid var(--acc); outline-offset:-2px; }
+  .rost .hrs{ padding:0 12px; font-weight:600; font-size:12px; white-space:nowrap; color:var(--text-2); }
+
+  .pop{ position:absolute; z-index:40; width:330px; background:var(--surface); border:1px solid var(--border-2); border-radius:14px; box-shadow:0 30px 60px -20px rgba(40,28,12,.5); padding:14px; }
+  [data-t="dark"] .pop{ box-shadow:0 30px 60px -20px #000; }
+  .pop h4{ font-family:var(--serif); font-weight:400; font-size:16px; }
+  .pop .ln{ font-size:11px; color:var(--text-3); margin:2px 0 12px; }
+  .pop .row{ display:flex; gap:8px; align-items:center; margin-top:10px; }
+  .pop label{ font-size:10.5px; color:var(--text-3); font-weight:600; text-transform:uppercase; letter-spacing:.06em; display:block; margin-bottom:4px; }
+  .pop .seg{ width:100%; } .pop .seg button{ flex:1; }
+  .in{ border:1px solid var(--border-2); background:var(--surface); color:var(--text); border-radius:8px; padding:6px 8px; font-size:12.5px; width:100%; }
+  .opts{ display:flex; flex-direction:column; gap:6px; margin-top:12px; }
+  .opt{ display:flex; gap:9px; align-items:flex-start; border:1px solid var(--border); border-radius:10px; padding:8px 10px; cursor:pointer; font-size:12px; }
+  .opt.on{ border-color:var(--acc); background:var(--acc-soft); }
+  .opt .r{ width:15px; height:15px; border-radius:50%; border:2px solid var(--border-2); margin-top:1px; flex:none; }
+  .opt.on .r{ border:4.5px solid var(--acc); }
+  .opt small{ display:block; color:var(--text-3); font-size:10.5px; }
+  .pop .ft{ display:flex; gap:8px; justify-content:flex-end; margin-top:14px; }
+  .hint{ font-size:11px; color:var(--text-3); display:flex; gap:6px; align-items:flex-start; margin-top:10px; line-height:1.5; }
+
+  /* ── roster B (timeline) ─────────────────────────────────────────── */
+  .tl{ padding:12px 16px 18px; overflow:auto; }
+  .tl-in{ min-width:980px; }
+  .tl-axis, .tl-row{ display:grid; grid-template-columns:210px 1fr 150px; align-items:center; }
+  .tl-axis .ax{ position:relative; height:22px; }
+  .tl-axis .ax span{ position:absolute; font-size:10px; color:var(--text-3); transform:translateX(-50%); }
+  .tl-row{ border-top:1px solid var(--border); min-height:56px; }
+  .tl-row .who{ padding-left:0; }
+  .track{ position:relative; height:30px; border-radius:8px; background:var(--surface-2);
+          background-image:repeating-linear-gradient(90deg, transparent 0 calc(100%/16 - 1px), var(--border) calc(100%/16 - 1px) calc(100%/16)); }
+  .track .bz{ position:absolute; top:0; bottom:0; border:1.5px dashed var(--border-2); border-radius:8px; }
+  .track .dt{ position:absolute; top:3px; bottom:3px; background:var(--acc); border-radius:6px; color:#fff; font-size:10.5px; font-weight:600; display:flex; align-items:center; gap:8px; padding:0 7px; overflow:hidden; white-space:nowrap; }
+  .track .dt i.h:last-child, .track .dt span + span{ margin-left:auto; }
+  .track .dt i.h{ width:4px; height:14px; border-radius:2px; background:rgba(255,255,255,.65); cursor:ew-resize; }
+  .track .dt.bizm{ background:color-mix(in srgb,var(--acc) 55%,var(--surface)); }
+  .track .nb{ position:absolute; top:0; bottom:0; background:var(--blk); border-radius:4px; z-index:2; display:flex; align-items:center; justify-content:center; gap:4px; white-space:nowrap; color:var(--blk-ink); font-size:10px; }
+  .track .full{ position:absolute; top:0; bottom:0; background:repeating-linear-gradient(-45deg,var(--blk) 0 7px,var(--blk-2) 7px 13px); border-radius:8px; display:flex; align-items:center; padding:0 12px; color:var(--blk-ink); font-size:11px; font-weight:600; gap:6px; }
+  .tl-row .rt{ padding-left:14px; font-size:11.5px; color:var(--text-2); }
+  .tl-row .rt b{ display:block; color:var(--text); font-size:12.5px; }
+  .cov{ display:grid; grid-template-columns:210px 1fr 150px; margin-top:8px; border-top:1px solid var(--border); padding-top:10px; }
+  .cov .bars{ display:grid; grid-template-columns:repeat(32,1fr); gap:2px; align-items:end; height:46px; }
+  .cov .bars i{ display:block; background:var(--acc); border-radius:3px 3px 0 0; opacity:.85; }
+  .cov .bars i.z{ background:var(--blk); opacity:1; height:4px !important; }
+  .daytabs{ display:flex; gap:6px; flex-wrap:wrap; }
+  .daytab{ border:1px solid var(--border-2); background:var(--surface); color:var(--text-2); border-radius:10px; padding:5px 11px; font-size:12px; font-weight:600; text-align:center; line-height:1.25; }
+  .daytab small{ display:block; font-weight:500; color:var(--text-3); font-size:10.5px; }
+  .daytab.on{ background:var(--text); color:var(--surface); border-color:var(--text); }
+  .daytab.on small{ color:color-mix(in srgb,var(--surface) 70%,transparent); }
+
+  /* ── roster C (employee focus) ───────────────────────────────────── */
+  .fx{ display:grid; grid-template-columns:270px 1fr; min-height:640px; }
+  .fx-list{ border-right:1px solid var(--border); background:var(--surface); padding:8px; display:flex; flex-direction:column; gap:3px; }
+  .fx-it{ display:flex; gap:10px; align-items:center; padding:9px 10px; border-radius:11px; border:0; background:transparent; text-align:left; color:var(--text); width:100%; }
+  .fx-it:hover{ background:var(--surface-2); }
+  .fx-it.on{ background:var(--acc-soft); box-shadow:inset 3px 0 var(--acc); }
+  .fx-it .nm{ font-weight:600; font-size:12.5px; }
+  .fx-it .st{ font-size:10.5px; color:var(--text-3); display:flex; align-items:center; gap:5px; }
+  .dot{ width:7px; height:7px; border-radius:50%; background:var(--cf); flex:none; }
+  .dot.off{ background:var(--blk); box-shadow:0 0 0 1px var(--text-3); }
+  .dot.part{ background:var(--fn); }
+  .fx-main{ padding:18px 22px; display:flex; flex-direction:column; gap:16px; }
+  .fx-hd{ display:flex; gap:14px; align-items:center; }
+  .fx-hd h3{ font-family:var(--serif); font-weight:400; font-size:24px; }
+  .card{ background:var(--surface); border:1px solid var(--border); border-radius:14px; }
+  .card .hd{ display:flex; align-items:center; gap:10px; padding:12px 16px; border-bottom:1px solid var(--border); }
+  .card .hd h4{ font-family:var(--serif); font-weight:400; font-size:16px; }
+  .card .hd .sub{ font-size:11px; color:var(--text-3); }
+  .wk{ display:grid; grid-template-columns:120px 150px 1fr; align-items:center; gap:10px; padding:9px 16px; border-bottom:1px solid var(--border); }
+  .wk:last-child{ border-bottom:0; }
+  .wk .dn{ font-weight:600; font-size:12.5px; }
+  .wk .dn small{ display:block; font-weight:400; font-size:10.5px; color:var(--text-3); }
+  .wk .tms{ display:flex; gap:8px; align-items:center; flex-wrap:wrap; font-size:12px; color:var(--text-2); }
+  .wk .tms .in{ width:92px; }
+  .wk .offbar{ background:var(--blk); color:var(--blk-ink); border-radius:8px; padding:7px 12px; font-size:11.5px; font-weight:600; display:flex; gap:7px; align-items:center; }
+  .wk .bizbar{ color:var(--text-2); font-size:12px; display:flex; gap:8px; align-items:center; }
+  .lv{ display:flex; gap:12px; align-items:center; padding:10px 16px; border-bottom:1px solid var(--border); font-size:12px; }
+  .lv:last-child{ border-bottom:0; }
+  .lv .ic{ width:34px; height:34px; border-radius:10px; background:var(--blk); color:var(--blk-ink); display:grid; place-items:center; flex:none; }
+  .lv .tx{ flex:1; } .lv .tx b{ display:block; font-size:12.5px; } .lv .tx span{ color:var(--text-3); font-size:11px; }
+
+  /* ── off days board ──────────────────────────────────────────────── */
+  .od{ display:grid; grid-template-columns:1fr 300px; }
+  .mon{ padding:14px 16px 18px; }
+  .mon-h, .mon-g{ display:grid; grid-template-columns:repeat(7,1fr); gap:6px; }
+  .mon-h div{ font-size:10.5px; font-weight:700; color:var(--text-3); text-transform:uppercase; letter-spacing:.08em; padding:0 4px 6px; }
+  .md{ min-height:98px; background:var(--surface); border:1px solid var(--border); border-radius:11px; padding:6px 7px; display:flex; flex-direction:column; gap:3px; }
+  .md.out{ opacity:.35; }
+  .md .n{ font-size:12px; font-weight:600; color:var(--text-2); display:flex; justify-content:space-between; }
+  .md.today{ border-color:var(--acc); box-shadow:inset 0 0 0 1px var(--acc); }
+  .md.today .n{ color:var(--acc); }
+  .md.hol{ background:repeating-linear-gradient(-45deg,var(--blk) 0 8px,var(--blk-2) 8px 16px); border-color:var(--blk); }
+  .md.hol .n{ color:var(--blk-ink); }
+  .md .hl{ color:var(--blk-ink); font-size:10.5px; font-weight:600; margin-top:auto; }
+  .oc{ display:flex; align-items:center; gap:5px; background:var(--blk); color:var(--blk-ink); border-radius:6px; padding:2px 5px 2px 2px; font-size:10px; font-weight:600; white-space:nowrap; overflow:hidden; }
+  .oc .av{ width:16px; height:16px; font-size:7.5px; }
+  .oc.part{ background:var(--blk-2); }
+  .wo{ display:flex; gap:2px; margin-top:auto; align-items:center; }
+  .wo .av{ width:15px; height:15px; font-size:7px; opacity:.45; filter:grayscale(1); }
+  .wo small{ font-size:9.5px; color:var(--text-3); margin-right:2px; }
+  .side{ border-left:1px solid var(--border); background:var(--surface); padding:14px; display:flex; flex-direction:column; gap:10px; }
+  .side h4{ font-family:var(--serif); font-weight:400; font-size:16px; }
+  .side .lv{ padding:9px 0; }
+
+  /* modal */
+  .ov{ position:absolute; inset:0; z-index:60; background:rgba(20,16,10,.45); backdrop-filter:blur(3px); display:grid; place-items:center; padding:20px; }
+  .modal{ width:min(560px,100%); background:var(--surface); border:1px solid var(--border-2); border-radius:18px; box-shadow:0 40px 80px -30px rgba(0,0,0,.6); max-height:100%; overflow:auto; }
+  .modal .mh{ padding:16px 20px; border-bottom:1px solid var(--border); display:flex; align-items:center; gap:10px; }
+  .modal .mh h4{ font-family:var(--serif); font-weight:400; font-size:20px; flex:1; }
+  .modal .mb{ padding:16px 20px; display:flex; flex-direction:column; gap:14px; }
+  .modal .mf{ padding:14px 20px; border-top:1px solid var(--border); display:flex; gap:8px; justify-content:flex-end; background:var(--surface-2); }
+  .fl{ font-size:10.5px; color:var(--text-3); font-weight:700; text-transform:uppercase; letter-spacing:.07em; margin-bottom:6px; }
+  .taps{ display:flex; flex-wrap:wrap; gap:6px; }
+  .tap{ border:1px solid var(--border-2); background:var(--surface); color:var(--text); border-radius:11px; padding:6px 11px 6px 6px; display:inline-flex; gap:7px; align-items:center; font-size:12px; font-weight:600; }
+  .tap.nav{ padding:7px 12px; }
+  .tap.on{ border-color:var(--acc); background:var(--acc-soft); box-shadow:inset 0 0 0 1px var(--acc); }
+  .two{ display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  .warn{ border:1px solid color-mix(in srgb,var(--fn) 40%,transparent); background:color-mix(in srgb,var(--fn) 9%,var(--surface)); border-radius:12px; padding:10px 12px; font-size:12px; display:flex; gap:10px; }
+  .warn .fa{ color:var(--fn); margin-top:2px; }
+  .warn ul{ margin:5px 0 0; padding-left:16px; color:var(--text-2); font-size:11.5px; }
+
+  /* ── booking picker ──────────────────────────────────────────────── */
+  .bp{ display:grid; grid-template-columns:330px 1fr; min-height:560px; }
+  .bp-l{ border-right:1px solid var(--border); background:var(--surface); padding:16px; display:flex; flex-direction:column; gap:12px; }
+  .bp-r{ padding:16px 20px; display:flex; flex-direction:column; gap:14px; }
+  .svc{ border:1px solid var(--border); border-radius:12px; padding:10px 12px; display:flex; justify-content:space-between; align-items:center; background:var(--surface-2); }
+  .svc b{ font-size:13px; } .svc span{ font-size:11px; color:var(--text-3); }
+  .stf{ display:flex; gap:10px; align-items:center; border:1px solid var(--border); border-radius:12px; padding:9px 11px; background:var(--surface); width:100%; text-align:left; color:var(--text); }
+  .stf .nm{ font-weight:600; font-size:12.5px; }
+  .stf .st{ font-size:10.5px; color:var(--text-3); }
+  .stf .bdg{ margin-left:auto; font-size:10.5px; font-weight:700; padding:2px 8px; border-radius:99px; background:color-mix(in srgb,var(--cf) 14%,transparent); color:var(--cf); }
+  .stf.on{ border-color:var(--acc); box-shadow:inset 0 0 0 1px var(--acc); background:var(--acc-soft); }
+  .stf.dis{ background:var(--blk); border-color:var(--blk); color:var(--blk-ink); cursor:not-allowed; }
+  .stf.dis .st{ color:var(--blk-ink-2); }
+  .stf.dis .bdg{ background:rgba(255,255,255,.12); color:var(--blk-ink); }
+  .stf.dis .av{ filter:grayscale(1); opacity:.6; }
+  .slots{ display:grid; grid-template-columns:repeat(auto-fill,minmax(108px,1fr)); gap:8px; }
+  .sl{ border:1px solid var(--border-2); background:var(--surface); color:var(--text); border-radius:11px; padding:9px 10px; text-align:left; font-weight:600; font-size:13px; }
+  .sl small{ display:block; font-size:10.5px; font-weight:500; color:var(--text-3); margin-top:1px; }
+  .sl:hover{ border-color:var(--acc); }
+  .sl.on{ background:var(--acc); border-color:var(--acc); color:#fff; } .sl.on small{ color:rgba(255,255,255,.75); }
+  .sl.busy{ background:repeating-linear-gradient(-45deg,var(--surface-2) 0 6px,var(--surface) 6px 12px); color:var(--text-3); cursor:not-allowed; text-decoration:line-through; }
+  .sl.busy small{ text-decoration:none; display:block; }
+  .sl.na{ background:var(--blk); border-color:var(--blk); color:var(--blk-ink-2); cursor:not-allowed; }
+  .sl.na small{ color:var(--blk-ink); }
+  .dayline{ position:relative; height:34px; border-radius:9px; background:var(--surface-2); border:1px solid var(--border); overflow:hidden; }
+  .dayline i{ position:absolute; top:0; bottom:0; }
+  .dayline i.n{ background:var(--blk); }
+  .dayline i.b{ background:color-mix(in srgb,var(--bk) 30%,var(--surface)); border-left:2px solid var(--bk); }
+  .dayline i.p{ background:var(--acc); opacity:.9; }
+  .dl-ax{ position:relative; height:16px; font-size:10px; color:var(--text-3); }
+  .dl-ax span{ position:absolute; transform:translateX(-50%); }
+
+
+  /* ── column ⋯ menu ───────────────────────────────────────────────── */
+  .ch .more{ margin-left:auto; width:26px; height:26px; border-radius:8px; border:1px solid transparent; background:transparent; color:var(--text-3); display:grid; place-items:center; flex:none; }
+  .ch .more:hover, .ch .more.on{ border-color:var(--border-2); color:var(--acc); background:var(--surface); }
+  .hmenu{ position:absolute; top:calc(100% - 4px); right:8px; z-index:30; width:240px; background:var(--surface); border:1px solid var(--border-2); border-radius:12px; box-shadow:0 24px 50px -18px rgba(40,28,12,.5); padding:5px; }
+  [data-t="dark"] .hmenu{ box-shadow:0 24px 50px -18px #000; }
+  .hmenu button{ display:flex; gap:10px; align-items:flex-start; width:100%; border:0; background:transparent; color:var(--text); text-align:left; padding:8px 10px; border-radius:8px; font-size:12.5px; font-weight:600; }
+  .hmenu button:hover{ background:var(--acc-soft); }
+  .hmenu button .fa{ width:16px; color:var(--text-3); margin-top:2px; }
+  .hmenu small{ display:block; color:var(--text-3); font-size:10.5px; font-weight:500; }
+  .hmenu hr{ border:0; border-top:1px solid var(--border); margin:4px 0; }
+
+  /* ── step pages (duty time, mark off) ────────────────────────────── */
+  .crumb{ font-size:11px; color:var(--text-3); } .crumb b{ color:var(--text-2); font-weight:600; }
+  .steps{ display:flex; flex-wrap:wrap; gap:6px 20px; padding:10px 16px; background:var(--surface-2); border-bottom:1px solid var(--border); }
+  .steps span{ display:inline-flex; align-items:center; gap:7px; font-size:11.5px; color:var(--text-2); font-weight:600; }
+  .num{ width:22px; height:22px; border-radius:50%; background:var(--text); color:var(--surface); display:inline-grid; place-items:center; font-size:11px; font-weight:700; font-style:normal; flex:none; }
+  .pg{ display:grid; grid-template-columns:minmax(0,1fr) 340px; }
+  .pg-main{ padding:16px; display:flex; flex-direction:column; gap:14px; min-width:0; }
+  .pg-rail{ border-left:1px solid var(--border); background:var(--surface); padding:16px; display:flex; flex-direction:column; gap:12px; }
+  .pg-rail .lv{ padding:9px 0; }
+  .pg-ft{ display:flex; gap:8px; justify-content:flex-end; align-items:center; padding:12px 16px; border-top:1px solid var(--border); background:var(--surface); }
+  .pg-ft .hint{ margin:0 auto 0 0; }
+  .step{ background:var(--surface); border:1px solid var(--border); border-radius:14px; padding:14px 16px; }
+  .step > .sh{ display:flex; gap:10px; align-items:center; margin-bottom:12px; }
+  .step > .sh h4{ font-family:var(--serif); font-weight:400; font-size:16px; }
+  .step > .sh .sub{ font-size:11px; color:var(--text-3); }
+  .presets{ display:grid; grid-template-columns:repeat(auto-fill,minmax(160px,1fr)); gap:8px; }
+  .pre{ border:1px solid var(--border-2); background:var(--surface); border-radius:12px; padding:10px 11px; text-align:left; color:var(--text); }
+  .pre b{ display:block; font-size:12.5px; } .pre small{ color:var(--text-3); font-size:10.5px; }
+  .pre .mb{ display:block; position:relative; height:6px; border-radius:3px; background:var(--surface-2); margin-top:8px; box-shadow:inset 0 0 0 1px var(--border); }
+  .pre .mb i{ position:absolute; top:0; bottom:0; background:var(--acc); border-radius:3px; }
+  .pre.on{ border-color:var(--acc); background:var(--acc-soft); box-shadow:inset 0 0 0 1px var(--acc); }
+  .wdays{ display:flex; gap:6px; flex-wrap:wrap; }
+  .wd{ width:66px; border:1px solid var(--border-2); background:var(--surface); color:var(--text); border-radius:11px; padding:8px 0; font-weight:600; font-size:12px; text-align:center; }
+  .wd small{ display:block; font-size:10px; font-weight:500; color:var(--text-3); }
+  .wd.off{ background:var(--blk); border-color:var(--blk); color:var(--blk-ink); } .wd.off small{ color:var(--blk-ink-2); }
+  .dtab{ width:100%; border-collapse:collapse; }
+  .dtab td, .dtab th{ padding:8px 6px; border-top:1px solid var(--border); font-size:12px; text-align:left; vertical-align:middle; }
+  .dtab th{ font-size:10.5px; color:var(--text-3); text-transform:uppercase; letter-spacing:.06em; border-top:0; }
+  .dtab select.in{ width:auto; padding:5px 6px; }
+  .dtab .seg button{ padding:4px 9px; }
+  .ob{ background:var(--blk); color:var(--blk-ink); border-radius:8px; padding:6px 10px; font-size:11.5px; font-weight:600; display:inline-flex; gap:7px; align-items:center; }
+  .clip{ color:var(--fn); font-size:10.5px; display:block; margin-top:3px; }
+  .glance{ display:grid; grid-template-columns:repeat(7,1fr); gap:6px; }
+  .gl{ text-align:center; font-size:10px; color:var(--text-3); }
+  .gl .tk{ position:relative; display:block; height:150px; border-radius:7px; background:var(--surface-2); margin-bottom:5px; overflow:hidden; }
+  .gl .tk span{ position:absolute; }
+  .gl .tk .bz{ left:2px; right:2px; border:1.5px dashed var(--border-2); border-radius:6px; }
+  .gl .tk .du{ left:6px; right:6px; background:var(--acc); border-radius:5px; }
+  .gl .tk .nb{ left:6px; right:6px; background:var(--blk); }
+  .gl .tk .of{ inset:0; background:repeating-linear-gradient(-45deg,var(--blk) 0 6px,var(--blk-2) 6px 12px); display:grid; place-items:center; color:var(--blk-ink); font-size:10px; font-weight:700; }
+  .gl b{ display:block; color:var(--text); font-size:11px; }
+  .rc-h, .rc-g{ display:grid; grid-template-columns:repeat(7,1fr); gap:4px; }
+  .rc-h div{ font-size:10px; font-weight:700; color:var(--text-3); text-align:center; padding-bottom:4px; text-transform:uppercase; }
+  .rd{ height:46px; border:1px solid var(--border); background:var(--surface); border-radius:9px; font-size:12.5px; font-weight:600; color:var(--text); position:relative; padding:0 0 10px; }
+  .rd small{ position:absolute; left:0; right:0; bottom:4px; font-size:8.5px; font-weight:600; color:var(--text-3); }
+  .rd:hover:not([disabled]){ border-color:var(--acc); }
+  .rd.past{ opacity:.35; cursor:default; }
+  .rd.hol{ background:repeating-linear-gradient(-45deg,var(--blk) 0 5px,var(--blk-2) 5px 10px); color:var(--blk-ink); border-color:var(--blk); cursor:not-allowed; }
+  .rd.hol small{ color:var(--blk-ink-2); }
+  .rd.inr{ background:var(--acc-soft); border-color:var(--acc-line); }
+  .rd.end{ background:var(--acc); border-color:var(--acc); color:#fff; } .rd.end small{ color:rgba(255,255,255,.85); }
+  .rd.has::after{ content:''; position:absolute; top:5px; right:5px; width:6px; height:6px; border-radius:50%; background:var(--blk); box-shadow:0 0 0 1.5px var(--surface); }
+  .rd.today{ box-shadow:inset 0 0 0 1.5px var(--acc); }
+  .bigopt{ display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+  .bo{ border:1px solid var(--border-2); background:var(--surface); border-radius:12px; padding:12px; text-align:left; color:var(--text); display:flex; gap:10px; align-items:flex-start; }
+  .bo .fa{ font-size:18px; color:var(--text-3); margin-top:2px; } .bo b{ display:block; font-size:13px; } .bo small{ color:var(--text-3); font-size:11px; }
+  .bo.on{ border-color:var(--acc); background:var(--acc-soft); box-shadow:inset 0 0 0 1px var(--acc); } .bo.on .fa{ color:var(--acc); }
+  .cl{ display:flex; gap:10px; align-items:center; border:1px solid var(--border); border-radius:11px; padding:9px 11px; flex-wrap:wrap; margin-bottom:8px; }
+  .cl .bar5{ width:5px; align-self:stretch; border-radius:3px; background:var(--st); }
+  .cl .tx{ flex:1; min-width:180px; } .cl .tx b{ display:block; font-size:12.5px; } .cl .tx span{ font-size:11px; color:var(--text-3); }
+  .okk{ display:flex; gap:8px; align-items:center; color:var(--cf); font-size:12px; font-weight:600; }
+  .pv{ display:flex; gap:6px; }
+  .pvd{ flex:1; text-align:center; font-size:10px; color:var(--text-3); min-width:0; }
+  .pvd .tk{ position:relative; height:230px; border-radius:8px; background:var(--surface-2); border:1px solid var(--border); overflow:hidden; margin-bottom:5px; }
+  .pvd .tk i{ position:absolute; left:0; right:0; font-style:normal; }
+  .pvd .tk i.n{ background:var(--blk); }
+  .pvd .tk i.new{ background:repeating-linear-gradient(-45deg,var(--blk) 0 6px,var(--blk-2) 6px 12px); box-shadow:inset 0 0 0 2px var(--acc); display:grid; place-items:center; color:#fff; font-size:9px; font-weight:700; letter-spacing:.06em; }
+  .pvd .tk i.b{ left:4px; right:4px; background:color-mix(in srgb,var(--bk) 25%,var(--surface)); border-left:2px solid var(--bk); border-radius:3px; z-index:2; }
+  .pvd .tk i.b.x{ box-shadow:0 0 0 2px var(--now); }
+  .pvd b{ display:block; color:var(--text); font-size:11px; }
+  .summary{ background:var(--surface-2); border:1px solid var(--border); border-radius:12px; padding:11px 12px; font-size:12px; line-height:1.55; color:var(--text-2); }
+  .summary b{ color:var(--text); }
+  .toast{ position:fixed; left:50%; bottom:26px; transform:translateX(-50%); z-index:300; background:#211b14; color:#fff; padding:10px 16px; border-radius:12px; font-size:12.5px; font-weight:600; box-shadow:0 18px 40px -14px rgba(0,0,0,.55); display:flex; gap:8px; align-items:center; }
+  .toast .fa{ color:#4ade80; }
+  @media (max-width:900px){ .pg{ grid-template-columns:1fr; } .pg-rail{ border-left:0; border-top:1px solid var(--border); } .bigopt{ grid-template-columns:1fr; } }
+  @media (max-width:900px){ .fx, .od, .bp{ grid-template-columns:1fr; } .side, .fx-list{ border:0; } }
+</style>
+</head>
+<body data-t="light">
+
+<div class="bar" id="bar"></div>
+<div class="stage">
+  <div class="vhead" id="vhead"></div>
+  <div id="app"></div>
+  <div class="notes" id="notes"></div>
+</div>
+<div class="tip" id="tip"></div>
+<div id="toastbox"></div>
+
+<script>
+/* ================================================================ data */
+const pad = n => String(n).padStart(2,'0')
+const hm = m => `${pad(Math.floor(m/60)%24)}:${pad(m%60)}`
+const T = s => { const [h,m] = s.split(':').map(Number); return h*60+m }
+const DOW = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat']
+const DOW_L = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday']
+const dateOf = d => new Date(2026, 11, d)
+const dowOf = d => dateOf(d).getDay()
+const label = d => `${DOW[dowOf(d)]} ${d} Dec`
+const TODAY = 20, NOW = T('14:20')
+
+/* Settings → Working Day (already exists) — 0 = Sunday */
+const BUSINESS = { 0:[T('10:00'),T('22:00')], 1:[T('10:00'),T('22:00')], 2:[T('10:00'),T('22:00')], 3:[T('10:00'),T('22:00')],
+                   4:[T('10:00'),T('22:00')], 5:[T('14:00'),T('23:00')], 6:[T('10:00'),T('22:00')] }
+/* Settings → Holidays (already exists) */
+const HOLIDAYS = { 18:'National Day' }
+const bizOf = d => HOLIDAYS[d] ? null : BUSINESS[dowOf(d)]
+
+/* duty pattern: biz = follows business hours, custom = own hours, off = weekly off */
+const B = (brk) => ({ mode:'biz', brk })
+const C = (from, to, brk) => ({ mode:'custom', from:T(from), to:T(to), brk })
+const O = { mode:'off' }
+const brk = (a,b) => [T(a),T(b)]
+const STAFF = [
+  { id:'aisha', name:'Aisha Rahman', cat:'Hair', c:'#7c3aed', duty:[B(brk('14:00','15:00')),B(brk('14:00','15:00')),B(brk('14:00','15:00')),B(brk('14:00','15:00')),B(brk('14:00','15:00')),B(),O] },
+  { id:'maria', name:'Maria Santos', cat:'Nails', c:'#db2777', duty:[C('10:00','18:00'),C('10:00','18:00'),C('10:00','18:00'),C('10:00','18:00'),C('10:00','18:00'),O,C('12:00','20:00')] },
+  { id:'sara',  name:'Sara Ali',     cat:'Hair', c:'#0891b2', duty:[C('13:00','22:00',brk('17:00','17:30')),C('13:00','22:00',brk('17:00','17:30')),C('13:00','22:00',brk('17:00','17:30')),C('13:00','22:00',brk('17:00','17:30')),C('13:00','22:00',brk('17:00','17:30')),B(),C('13:00','22:00')] },
+  { id:'lina',  name:'Lina Haddad',  cat:'Makeup', c:'#a16207', duty:[B(),B(),B(),B(),B(),O,B()] },
+  { id:'noor',  name:'Noor Khan',    cat:'Spa', c:'#0f766e', duty:[B(brk('13:30','14:00')),B(brk('13:30','14:00')),O,B(brk('13:30','14:00')),B(brk('13:30','14:00')),B(),B(brk('13:30','14:00'))] },
+  { id:'joy',   name:'Joy Cruz',     cat:'Nails', c:'#be123c', duty:[O,B(brk('15:00','15:30')),B(brk('15:00','15:30')),B(brk('15:00','15:30')),B(brk('15:00','15:30')),B(),B(brk('15:00','15:30'))] },
+]
+const S_ = id => STAFF.find(s => s.id === id)
+const ini = n => n.split(' ').map(w => w[0]).join('').slice(0,2)
+const avatar = (s, cls='') => `<span class="av ${cls}" style="background:${s.c}">${ini(s.name)}</span>`
+
+/* Off days / time off — date-specific; from/to null = whole day */
+const REASONS = { leave:['Annual leave','fa-plane'], sick:['Sick','fa-medkit'], personal:['Personal','fa-user'], training:['Training','fa-graduation-cap'], doctor:['Doctor','fa-stethoscope'], other:['Other','fa-ban'] }
+let OFFS = [
+  { id:1, staff:'lina',  d1:19, d2:24, reason:'leave' },
+  { id:2, staff:'noor',  d1:20, d2:20, from:T('16:00'), to:T('18:00'), reason:'doctor' },
+  { id:3, staff:'maria', d1:23, d2:23, reason:'sick' },
+  { id:4, staff:'sara',  d1:27, d2:29, reason:'personal' },
+  { id:5, staff:'aisha', d1:31, d2:31, from:T('10:00'), to:T('14:00'), reason:'training' },
+  { id:6, staff:'joy',   d1:9,  d2:11, reason:'leave' },
+]
+
+const BOOK = [
+  { s:'aisha', d:20, f:'10:30', t:'11:30', st:'fn', cl:'Fatima Al-Kuwari', sv:'Haircut & finish' },
+  { s:'aisha', d:20, f:'12:00', t:'13:30', st:'ip', cl:'Hessa M.', sv:'Root colour' },
+  { s:'aisha', d:20, f:'15:30', t:'16:30', st:'bk', cl:'Reem Saleh', sv:'Blow dry' },
+  { s:'aisha', d:20, f:'18:00', t:'19:30', st:'cf', cl:'Dana A.', sv:'Highlights' },
+  { s:'maria', d:20, f:'10:00', t:'11:00', st:'fn', cl:'Mona K.', sv:'Gel manicure' },
+  { s:'maria', d:20, f:'13:00', t:'14:00', st:'ar', cl:'Latifa N.', sv:'Pedicure' },
+  { s:'maria', d:20, f:'16:00', t:'17:00', st:'bk', cl:'Amal R.', sv:'Nail art' },
+  { s:'sara',  d:20, f:'13:30', t:'15:00', st:'ip', cl:'Noora J.', sv:'Keratin' },
+  { s:'sara',  d:20, f:'18:00', t:'19:00', st:'cf', cl:'Shaikha T.', sv:'Haircut' },
+  { s:'sara',  d:20, f:'20:00', t:'21:00', st:'bk', cl:'Maryam F.', sv:'Blow dry' },
+  { s:'noor',  d:20, f:'11:00', t:'12:30', st:'fn', cl:'Sara W.', sv:'Hot stone massage' },
+  { s:'noor',  d:20, f:'19:00', t:'20:00', st:'bk', cl:'Huda B.', sv:'Facial' },
+  { s:'sara',  d:21, f:'14:00', t:'15:30', st:'cf', cl:'Asma H.', sv:'Colour' },
+  { s:'sara',  d:22, f:'16:00', t:'17:00', st:'bk', cl:'Rana M.', sv:'Haircut' },
+  { s:'sara',  d:25, f:'15:00', t:'16:30', st:'bk', cl:'Hind A.', sv:'Keratin' },
+  { s:'sara',  d:26, f:'13:00', t:'14:00', st:'bk', cl:'Wafa S.', sv:'Blow dry' },
+  { s:'aisha', d:25, f:'14:30', t:'15:30', st:'bk', cl:'Mai K.', sv:'Haircut' },
+  { s:'maria', d:21, f:'11:00', t:'12:00', st:'bk', cl:'Lulwa A.', sv:'Gel manicure' },
+  { s:'lina',  d:22, f:'17:00', t:'18:30', st:'cf', cl:'Bride — Al-Sada', sv:'Bridal makeup' },
+  { s:'lina',  d:23, f:'12:00', t:'13:00', st:'bk', cl:'Jawaher K.', sv:'Party makeup' },
+].map(b => ({ ...b, f:T(b.f), t:T(b.t) }))
+
+/* ================================================================ rules */
+const offsOn = (sid, d) => OFFS.filter(o => o.staff === sid && d >= o.d1 && d <= o.d2)
+/* What a staff member's day looks like: closed / leave / weekly / on */
+function dayOf(s, d){
+  const b = bizOf(d)
+  if (!b) return { kind:'closed', label:HOLIDAYS[d] }
+  const offs = offsOn(s.id, d)
+  const full = offs.find(o => o.from == null)
+  if (full) return { kind:'leave', off:full, label:REASONS[full.reason][0], until:full.d2 }
+  const p = s.duty[dowOf(d)]
+  if (p.mode === 'off') return { kind:'weekly', label:'Weekly off' }
+  const from = p.mode === 'biz' ? b[0] : Math.max(p.from, b[0])
+  const to = p.mode === 'biz' ? b[1] : Math.min(p.to, b[1])
+  return { kind:'on', mode:p.mode, from, to, brk:p.brk, away:offs.filter(o => o.from != null) }
+}
+/* Dark blocks for a column between gridFrom and gridTo */
+function blocksFor(s, d, g0, g1){
+  const out = [], b = bizOf(d)
+  if (!b) return [{ f:g0, t:g1, k:'closed', l:'Closed', sub:HOLIDAYS[d], ic:'fa-lock' }]
+  if (g0 < b[0]) out.push({ f:g0, t:b[0], k:'closed', l:'Closed', sub:`Opens ${hm(b[0])}`, ic:'fa-lock' })
+  if (b[1] < g1) out.push({ f:b[1], t:g1, k:'closed', l:'Closed', sub:`Closed from ${hm(b[1])}`, ic:'fa-lock' })
+  if (!s) return out
+  const x = dayOf(s, d)
+  if (x.kind === 'leave') out.push({ f:b[0], t:b[1], k:'off', l:`Off · ${x.label}`, sub: x.off.d1 === x.off.d2 ? 'Whole day' : `Till ${label(x.until)}`, ic:REASONS[x.off.reason][1] })
+  if (x.kind === 'weekly') out.push({ f:b[0], t:b[1], k:'off', l:'Weekly off', sub:`Every ${DOW_L[dowOf(d)]}`, ic:'fa-moon-o' })
+  if (x.kind === 'on'){
+    if (x.from > b[0]) out.push({ f:b[0], t:x.from, k:'duty', l:'Off duty', sub:`Starts ${hm(x.from)}`, ic:'fa-clock-o' })
+    if (x.to < b[1]) out.push({ f:x.to, t:b[1], k:'duty', l:'Off duty', sub:`Finished ${hm(x.to)}`, ic:'fa-clock-o' })
+    if (x.brk) out.push({ f:x.brk[0], t:x.brk[1], k:'break', l:'Break', sub:`${hm(x.brk[0])}–${hm(x.brk[1])}`, ic:'fa-coffee' })
+    x.away.forEach(o => out.push({ f:o.from, t:o.to, k:'away', l:`Away · ${REASONS[o.reason][0]}`, sub:`${hm(o.from)}–${hm(o.to)}`, ic:REASONS[o.reason][1] }))
+  }
+  return out
+}
+const dutyText = (s, d) => {
+  const x = dayOf(s, d)
+  if (x.kind === 'closed') return 'Closed'
+  if (x.kind === 'leave') return `Off · ${x.label}`
+  if (x.kind === 'weekly') return 'Weekly off'
+  return `${hm(x.from)}–${hm(x.to)}${x.brk ? ` · break ${hm(x.brk[0])}` : ''}${x.away.length ? ' · away '+hm(x.away[0].from) : ''}`
+}
+const workedMin = (s, d) => {
+  const x = dayOf(s, d)
+  if (x.kind !== 'on') return 0
+  return (x.to - x.from) - (x.brk ? x.brk[1]-x.brk[0] : 0) - x.away.reduce((a,o) => a + (o.to-o.from), 0)
+}
+
+/* ================================================================ state */
+const S = { screen:'cal', t:'light', look:'A', roster:'A', view:'day', d:20, wstaff:'sara', showOff:true, pop:null, rday:20, focus:'sara', bstaff:'sara', bslot:null, dutyFor:'sara', dt:null, hmenu:null, toast:null,
+            mk:{ staff:'sara', d1:22, d2:23, part:false, from:'16:00', to:'18:00', reason:'leave', pick:'d1', act:{} } }
+const WEEK = [20,21,22,23,24,25,26]
+
+const SCREENS = {
+  cal:{ tag:'Screen 1 · Calendar', title:'The appointment calendar follows business hours, duty and off days',
+    p:'The day grid opens and closes with that day\'s hours from Settings → Working Day (Friday shows 14:00–23:00; a holiday is a closed page). Each stylist\'s off-duty hours, breaks, time away and days off are dark and can\'t be booked — hover one to see why. Click ⋯ on a stylist\'s column to edit their duty time or mark them off.' },
+  duty:{ tag:'Screen 2 · Duty time  (Employee → Duty time)', title:'Set an employee\'s duty time in four steps',
+    p:'Reached from Employee → Duty time, the ⋯ on a calendar column, or the employee\'s own page. Pick a pattern, tap the weekly off days, fine-tune any single day, save. The right side shows the week exactly as the calendar will. Everything here is live — try it, then open Screen 1.' },
+  mark:{ tag:'Screen 3 · Mark off  (Employee → Off days → Mark off)', title:'Mark an employee off — who, which days, how long, why',
+    p:'Tap the employee, tap the first and last day (or Today / Tomorrow / Rest of this week), choose whole day or part of the day, pick a reason. Bookings already in that time are listed with one-tap "Move to …" a free stylist of the same category, or keep &amp; flag. The right side previews the dark blocks. Saving jumps to the calendar.' },
+  off:{ tag:'Screen 4 · Off days board', title:'Everyone who is off this month, at a glance',
+    p:'A month board of who is off, with company holidays shown closed and weekly offs as faded avatars. "Mark off" opens Screen 3.' },
+  roster:{ tag:'Screen 5 · Duty roster (all staff)', title:'Everyone\'s duty hours for the week — three layouts',
+    p:'The overview for managers: the whole team\'s week in one place. Click a cell to change one day quickly; the full editor is Screen 2. Pick a layout above.' },
+  book:{ tag:'Screen 6 · Booking', title:'Booking only offers times the stylist can actually work',
+    p:'In the booking sheet the "Who does it?" list shows who is off today (dark, can\'t be picked). The time list greys out booked times and paints unavailable ones dark with the reason, so a wrong booking can\'t be made — the server refuses it too.' },
+}
+
+/* ================================================================ harness */
+function bar(){
+  const b = (k, v, txt) => `<button data-k="${k}" data-v="${v}" class="${S[k] === v ? 'on' : ''}">${txt}</button>`
+  let h = `<span class="k">Screen</span>${b('screen','cal','1 · Calendar')}${b('screen','duty','2 · Duty time')}${b('screen','mark','3 · Mark off')}${b('screen','off','4 · Off days')}${b('screen','roster','5 · Roster')}${b('screen','book','6 · Booking')}<span class="sep"></span>`
+  if (S.screen === 'cal') h += `<span class="k">Blocked look</span>${b('look','A','A · Charcoal')}${b('look','B','B · Ink hatch')}${b('look','C','C · Shade + label')}<span class="sep"></span>`
+  if (S.screen === 'roster') h += `<span class="k">Layout</span>${b('roster','A','A · Week roster')}${b('roster','B','B · Timeline')}${b('roster','C','C · Employee focus')}<span class="sep"></span>`
+  h += `${b('t','light','<i class="fa fa-sun-o"></i> Light')}${b('t','dark','<i class="fa fa-moon-o"></i> Dark')}`
+  document.getElementById('bar').innerHTML = h
+}
+document.getElementById('bar').addEventListener('click', e => {
+  const x = e.target.closest('button'); if (!x) return
+  S[x.dataset.k] = x.dataset.v; S.pop = null
+  if (x.dataset.k === 't') document.body.dataset.t = S.t
+  render()
+})
+
+/* ================================================================ screen 1 — calendar */
+function legend(){
+  return [['bk','Booked'],['cf','Confirmed'],['ar','Checked in'],['ip','In progress'],['fn','Finished']].map(([k,t]) => `<span class="lg ${k}"><i class="d"></i>${t}</span>`).join('')
+    + `<span class="lg"><i class="d dk"></i><b>Unavailable</b> — closed, off duty, break or off</span>`
+}
+function calendar(){
+  const d = S.d, b = bizOf(d)
+  const navDays = [18,19,20,21,22,23,24,25,26]
+  let h = `<div class="sav look-${S.look}">
+  <div class="tb">
+    <button class="ib" data-nav="-1"><i class="fa fa-chevron-left"></i></button>
+    <button class="ib" data-nav="1"><i class="fa fa-chevron-right"></i></button>
+    <h3>${S.view === 'day' ? `${DOW_L[dowOf(d)]}, ${d} December` : '20 – 26 December'}</h3>
+    ${S.view === 'day' ? (b ? `<span class="chip biz"><i class="fa fa-clock-o"></i>Open ${hm(b[0])} – ${hm(b[1])}</span>` : `<span class="chip drk"><i class="fa fa-lock"></i>Closed · ${HOLIDAYS[d]}</span>`) : ''}
+    <span class="sp"></span>
+    ${S.view === 'day' ? `<span class="tog ${S.showOff ? 'on':''}" data-tog="showOff"><i class="sw"></i>Show staff who are off</span>` : `
+      <select class="in" style="width:auto" data-sel="wstaff"><option value="">All staff — business hours only</option>${STAFF.map(s => `<option value="${s.id}" ${S.wstaff === s.id ? 'selected':''}>${s.name}</option>`).join('')}</select>`}
+    <div class="seg"><button data-view="day" class="${S.view==='day'?'on':''}">Day</button><button data-view="week" class="${S.view==='week'?'on':''}">Week</button></div>
+    <button class="btn pri"><i class="fa fa-plus"></i>New booking</button>
+  </div>
+  <div class="strip">
+    <span style="display:flex;gap:5px;flex-wrap:wrap">${S.view==='day' ? navDays.map(x => `<button class="daytab ${x===d?'on':''}" data-day="${x}" style="padding:3px 9px">${DOW[dowOf(x)]} ${x}${HOLIDAYS[x] ? ' <i class="fa fa-lock"></i>' : ''}</button>`).join('') : ''}</span>
+    <span class="sp" style="flex:1"></span>${legend()}
+  </div>`
+  h += S.view === 'day' ? dayGrid(d) : weekGrid()
+  h += `</div>`
+  return h
+}
+function dayGrid(d){
+  const b = bizOf(d)
+  if (!b) return `<div class="closed-day"><div class="cin"><i class="fa fa-lock fa-2x"></i><h4>Closed · ${HOLIDAYS[d]}</h4><p>Settings → Holidays. Nothing can be booked for anyone on this day.</p></div></div>`
+  const [g0, g1] = b
+  let staff = STAFF
+  const offToday = STAFF.filter(s => ['leave','weekly'].includes(dayOf(s,d).kind))
+  if (!S.showOff) staff = STAFF.filter(s => !offToday.includes(s))
+  const hours = (g1-g0)/60, H = `calc(var(--hpx) * ${hours})`
+  let h = `<div class="cal"><div class="cal-grid" style="grid-template-columns:var(--gut) repeat(${staff.length}, minmax(168px,1fr))">`
+  h += `<div class="ch gut"></div>`
+  staff.forEach(s => {
+    const x = dayOf(s, d), off = x.kind !== 'on'
+    h += `<div class="ch ${off ? 'off':''}">${avatar(s)}<div><div class="nm">${s.name}</div><div class="du">${off ? `<span class="pill">${x.kind==='weekly' ? 'Weekly off' : 'Off · '+x.label}</span>` : `<i class="fa fa-clock-o"></i>${dutyText(s,d)}`}</div></div>
+      <button class="more ${S.hmenu===s.id?'on':''}" data-hmenu="${s.id}" title="Duty &amp; off days"><i class="fa fa-ellipsis-v"></i></button>${S.hmenu===s.id ? colMenu(s, d) : ''}</div>`
+  })
+  h += `<div class="tg" style="height:${H};position:sticky">${Array.from({length:hours+1},(_,i) => `<span style="top:calc(var(--hpx) * ${i})">${hm(g0+i*60)}</span>`).join('')}</div>`
+  staff.forEach(s => {
+    h += `<div class="col ${d===TODAY?'today':''}" style="height:${H}" data-sid="${s.id}" data-d="${d}" data-g0="${g0}">`
+    blocksFor(s, d, g0, g1).forEach(k => h += blk(k, g0))
+    BOOK.filter(x => x.s === s.id && x.d === d).forEach(x => h += `<div class="ev ${x.st}" style="${pos(x.f,x.t,g0)}"><div class="t">${hm(x.f)} – ${hm(x.t)}</div><div class="c">${x.cl}</div><div class="s">${x.sv}</div></div>`)
+    if (d === TODAY && NOW > g0 && NOW < g1) h += `<div class="now" style="top:calc(var(--hpx) * ${(NOW-g0)/60})"></div>`
+    h += `<div class="ghost"></div></div>`
+  })
+  h += `</div></div>`
+  if (!S.showOff && offToday.length) h += `<div class="strip" style="border-top:1px solid var(--border);border-bottom:0"><i class="fa fa-moon-o"></i> Hidden — off today: ${offToday.map(s => `${s.name} (${dutyText(s,d)})`).join(', ')}</div>`
+  return h
+}
+function weekGrid(){
+  const s = S.wstaff ? S_(S.wstaff) : null
+  const g0 = Math.min(...WEEK.map(d => (bizOf(d)||[1440])[0])), g1 = Math.max(...WEEK.map(d => (bizOf(d)||[0,0])[1]))
+  const hours = (g1-g0)/60, H = `calc(var(--hpx) * ${hours})`
+  let h = `<div class="cal"><div class="cal-grid" style="grid-template-columns:var(--gut) repeat(7, minmax(140px,1fr))">`
+  h += `<div class="ch gut"></div>`
+  WEEK.forEach(d => {
+    const b = bizOf(d)
+    h += `<div class="ch ${d===TODAY?'today':''}"><div><div class="nm">${DOW[dowOf(d)]} ${d}</div><div class="du">${b ? `<i class="fa fa-clock-o"></i>${s ? dutyText(s,d) : `Open ${hm(b[0])}–${hm(b[1])}`}` : '<span class="pill">Closed</span>'}</div></div></div>`
+  })
+  h += `<div class="tg" style="height:${H}">${Array.from({length:hours+1},(_,i) => `<span style="top:calc(var(--hpx) * ${i})">${hm(g0+i*60)}</span>`).join('')}</div>`
+  WEEK.forEach(d => {
+    h += `<div class="col ${d===TODAY?'today':''}" style="height:${H}" data-sid="${s ? s.id : ''}" data-d="${d}" data-g0="${g0}">`
+    blocksFor(s, d, g0, g1).forEach(k => h += blk(k, g0))
+    BOOK.filter(x => x.d === d && (!s || x.s === s.id)).forEach(x => h += `<div class="ev ${x.st}" style="${pos(x.f,x.t,g0)}"><div class="t">${hm(x.f)} – ${hm(x.t)}</div><div class="c">${x.cl}</div><div class="s">${s ? x.sv : S_(x.s).name.split(' ')[0]+' · '+x.sv}</div></div>`)
+    if (d === TODAY) h += `<div class="now" style="top:calc(var(--hpx) * ${(NOW-g0)/60})"></div>`
+    h += `<div class="ghost"></div></div>`
+  })
+  return h + `</div></div>`
+}
+const pos = (f, t, g0) => `top:calc(var(--hpx) * ${(f-g0)/60});height:calc(var(--hpx) * ${(t-f)/60} - 2px)`
+const blk = (k, g0) => `<div class="blk k-${k.k} ${k.t-k.f < 45 ? 'mini':''}" style="top:calc(var(--hpx) * ${(k.f-g0)/60});height:calc(var(--hpx) * ${(k.t-k.f)/60})" data-f="${k.f}" data-t="${k.t}" data-l="${k.l}" data-sub="${k.sub}"><span class="bl"><i class="fa ${k.ic}"></i>${k.l}</span><span class="bs">${k.sub}</span></div>`
+
+/* hover: ghost on free time, reason on dark time */
+const tip = document.getElementById('tip')
+document.getElementById('app').addEventListener('mousemove', e => {
+  const col = e.target.closest('.col'); document.querySelectorAll('.ghost').forEach(g => g.style.display = 'none'); tip.style.display = 'none'
+  if (!col) return
+  const blkEl = e.target.closest('.blk')
+  const sid = col.dataset.sid, d = +col.dataset.d
+  if (blkEl){
+    const who = sid ? S_(sid).name : 'The salon'
+    tip.innerHTML = `<b><i class="fa fa-ban"></i>Not bookable</b>${who} · ${blkEl.dataset.l} (${blkEl.dataset.sub})`
+    tip.style.display = 'block'; tip.style.left = (e.clientX + 14) + 'px'; tip.style.top = (e.clientY + 14) + 'px'
+    return
+  }
+  if (e.target.closest('.ev')) return
+  const hpx = parseFloat(getComputedStyle(col).getPropertyValue('--hpx'))
+  const y = e.clientY - col.getBoundingClientRect().top
+  const m = +col.dataset.g0 + Math.floor(y / hpx * 4) * 15
+  const g = col.querySelector('.ghost')
+  g.style.top = `calc(var(--hpx) * ${(m - +col.dataset.g0)/60})`; g.style.height = `calc(var(--hpx) * .5 - 2px)`
+  g.textContent = `+ ${hm(m)}${sid ? ' · ' + S_(sid).name.split(' ')[0] : ''}`; g.style.display = 'block'
+})
+document.getElementById('app').addEventListener('mouseleave', () => { tip.style.display = 'none' })
+
+/* ================================================================ screen 2 — roster */
+function cellOf(s, d){
+  const x = dayOf(s, d), p = s.duty[dowOf(d)]
+  if (x.kind === 'closed') return { cls:'m-closed', tm:'Closed', sub:`<i class="fa fa-lock"></i>${x.label}` }
+  if (x.kind === 'leave') return { cls:'m-leave', tm:'Leave', sub:`<i class="fa ${REASONS[x.off.reason][1]}"></i>${x.label}` }
+  if (x.kind === 'weekly') return { cls:'m-off', tm:'OFF', sub:'<i class="fa fa-moon-o"></i>Weekly off' }
+  return { cls: p.mode === 'biz' ? 'm-biz' : 'm-custom', tm:`${hm(x.from)} – ${hm(x.to)}`,
+    sub: (p.mode === 'biz' ? 'Business hours' : 'Own hours') + (x.brk ? ` · <i class="fa fa-coffee"></i>${hm(x.brk[0])}` : ''),
+    away: x.away.map(o => `<span class="away"><i class="fa ${REASONS[o.reason][1]}"></i>Away ${hm(o.from)}–${hm(o.to)}</span>`).join('') }
+}
+function roster(){
+  let h = `<div class="sav" style="position:relative">
+  <div class="tb">
+    <i class="fa fa-users" style="color:var(--acc);font-size:17px"></i><h3>Duty Roster</h3>
+    <span class="chip">Employee → Duty Roster</span>
+    <span class="sp"></span>
+    <button class="ib"><i class="fa fa-chevron-left"></i></button><span style="font-weight:600">20 – 26 Dec 2026</span><button class="ib"><i class="fa fa-chevron-right"></i></button>
+    <button class="btn" data-go="off"><i class="fa fa-calendar"></i>Off days</button>
+    <button class="btn dark" data-mk="1"><i class="fa fa-ban"></i>Mark off</button>
+  </div>
+  <div class="strip">
+    <span class="chip biz"><i class="fa fa-clock-o"></i>Business hours: Sun–Thu &amp; Sat 10:00–22:00 · Fri 14:00–23:00</span>
+    <a style="color:var(--acc);font-weight:600;text-decoration:none" href="#">Edit in Settings → Working Day</a>
+    <span style="flex:1"></span>
+    <span class="lg"><i class="d" style="background:var(--surface);box-shadow:inset 0 0 0 1px var(--border-2)"></i>Business hours</span>
+    <span class="lg"><i class="d" style="background:var(--acc)"></i>Own hours</span>
+    <span class="lg"><i class="d dk"></i>Off / leave / closed</span>
+  </div>`
+  h += S.roster === 'A' ? rosterA() : S.roster === 'B' ? rosterB() : rosterC()
+  return h + `</div>`
+}
+function rosterA(){
+  let h = `<div class="rost"><table><thead><tr><th>Employee</th>${WEEK.map(d => `<th class="${d===TODAY?'today':''}">${DOW[dowOf(d)]}<span class="dd">${d} Dec</span></th>`).join('')}<th>Hours</th></tr></thead><tbody>`
+  h += `<tr class="bizrow"><td><div class="who"><span class="av" style="background:var(--text)"><i class="fa fa-home"></i></span><div><div class="nm">Business hours</div><div class="ct">from Settings</div></div></div></td>`
+  WEEK.forEach(d => { const b = bizOf(d); h += `<td><div class="cell ${b ? 'm-biz' : 'm-closed'}"><div class="tm">${b ? `${hm(b[0])} – ${hm(b[1])}` : 'Closed'}</div><div class="sub">${b ? 'Open' : HOLIDAYS[d]}</div></div></td>` })
+  h += `<td></td></tr>`
+  STAFF.forEach(s => {
+    h += `<tr><td><div class="who">${avatar(s)}<div><div class="nm">${s.name}</div><div class="ct">${s.cat}</div></div></div></td>`
+    let tot = 0
+    WEEK.forEach(d => { const c = cellOf(s, d); tot += workedMin(s, d)
+      h += `<td><button class="cell ${c.cls} ${S.pop && S.pop.s===s.id && S.pop.d===d ? 'sel':''}" data-cell="${s.id}|${d}"><div class="tm">${c.tm}</div><div class="sub">${c.sub}</div>${c.away||''}</button></td>` })
+    h += `<td class="hrs">${(tot/60).toFixed(1)} h</td></tr>`
+  })
+  h += `</tbody></table></div>`
+  if (S.pop) h += popEditor()
+  return h
+}
+function popEditor(){
+  const s = S_(S.pop.s), d = S.pop.d, p = S.pop.edit, b = bizOf(d) || [600,1320]
+  const times = []; for (let m = T('08:00'); m <= T('24:00'); m += 30) times.push(m)
+  const sel = (k, v) => `<select class="in" data-pe="${k}">${times.map(m => `<option value="${m}" ${m===v?'selected':''}>${hm(m)}</option>`).join('')}</select>`
+  const offs = offsOn(s.id, d)
+  return `<div class="pop" style="left:${S.pop.x}px;top:${S.pop.y}px">
+    <div style="display:flex;gap:10px;align-items:center">${avatar(s,'sm')}<h4>${s.name} · ${DOW_L[dowOf(d)]}</h4><span style="flex:1"></span><button class="ib" data-pclose="1" style="width:26px;height:26px"><i class="fa fa-times"></i></button></div>
+    <div class="ln">Business hours that day: ${hm(b[0])} – ${hm(b[1])}</div>
+    <div class="seg"><button data-pm="biz" class="${p.mode==='biz'?'on':''}">Business hours</button><button data-pm="custom" class="${p.mode==='custom'?'on':''}">Own hours</button><button data-pm="off" class="${p.mode==='off'?'on':''}">Off</button></div>
+    ${p.mode === 'custom' ? `<div class="row"><div style="flex:1"><label>Starts</label>${sel('from', p.from)}</div><div style="flex:1"><label>Ends</label>${sel('to', p.to)}</div></div>` : ''}
+    ${p.mode !== 'off' ? `<div class="row" style="margin-top:12px"><span class="tog ${p.brk ? 'on':''}" data-pbrk="1"><i class="sw"></i>Break</span>${p.brk ? `<div style="flex:1">${sel('b0', p.brk[0])}</div><span style="color:var(--text-3)">–</span><div style="flex:1">${sel('b1', p.brk[1])}</div>` : ''}</div>` : ''}
+    <div class="opts">
+      <div class="opt ${S.pop.scope==='week'?'on':''}" data-ps="week"><i class="r"></i><div>Every ${DOW_L[dowOf(d)]}<small>Changes the weekly pattern</small></div></div>
+      <div class="opt ${S.pop.scope==='all'?'on':''}" data-ps="all"><i class="r"></i><div>Every working day<small>Copy to Sun–Sat, keeps the weekly off</small></div></div>
+      <div class="opt ${S.pop.scope==='once'?'on':''}" data-ps="once"><i class="r"></i><div>Only ${d} Dec<small>Saved as a one-day change (Off days)</small></div></div>
+    </div>
+    ${offs.length ? `<div class="hint"><i class="fa fa-info-circle"></i>${offs.map(o => `${REASONS[o.reason][0]} ${o.from!=null ? hm(o.from)+'–'+hm(o.to) : (o.d1===o.d2 ? 'whole day' : o.d1+'–'+o.d2+' Dec')}`).join(', ')} is set on Off days and still applies.</div>` : ''}
+    <div class="hint"><i class="fa fa-calendar"></i>${BOOK.filter(x => x.s===s.id && x.d===d).length} booking(s) that day. Bookings outside the new hours are kept and flagged on the calendar.</div>
+    <div class="ft"><button class="btn" data-pclose="1">Cancel</button><button class="btn pri" data-psave="1"><i class="fa fa-check"></i>Save</button></div>
+  </div>`
+}
+function rosterB(){
+  const d = S.rday, A0 = T('08:00'), A1 = T('24:00'), span = A1 - A0, pct = m => ((m - A0) / span * 100).toFixed(2) + '%'
+  const b = bizOf(d)
+  let h = `<div class="tl"><div class="tl-in">
+    <div style="display:flex;gap:10px;align-items:center;margin-bottom:12px"><div class="daytabs">${WEEK.map(x => `<button class="daytab ${x===d?'on':''}" data-rday="${x}">${DOW[dowOf(x)]}<small>${x} Dec</small></button>`).join('')}</div>
+    <span style="flex:1"></span><span class="hint" style="margin:0"><i class="fa fa-arrows-h"></i>Drag a bar's ends to change hours · click a bar for break / off</span></div>
+    <div class="tl-axis"><div></div><div class="ax">${Array.from({length:9},(_,i) => `<span style="left:${(i*12.5)}%">${hm(A0+i*120)}</span>`).join('')}</div><div></div></div>`
+  h += `<div class="tl-row"><div class="who"><span class="av" style="background:var(--text)"><i class="fa fa-home"></i></span><div><div class="nm" style="font-family:var(--serif);font-weight:400;font-size:14px">Business hours</div><div class="ct">Settings → Working Day</div></div></div>
+    <div class="track">${b ? `<div class="dt" style="left:${pct(b[0])};width:calc(${pct(b[1])} - ${pct(b[0])});background:var(--text);color:var(--surface)"><span>${hm(b[0])}</span><span>${hm(b[1])}</span></div>` : `<div class="full" style="left:0;right:0"><i class="fa fa-lock"></i>Closed</div>`}</div>
+    <div class="rt"><b>${b ? ((b[1]-b[0])/60)+' h open' : 'Closed'}</b></div></div>`
+  STAFF.forEach(s => {
+    const x = dayOf(s, d)
+    let tr = b ? `<div class="bz" style="left:${pct(b[0])};width:calc(${pct(b[1])} - ${pct(b[0])})"></div>` : ''
+    if (x.kind === 'on'){
+      tr += `<div class="dt ${x.mode==='biz'?'bizm':''}" style="left:${pct(x.from)};width:calc(${pct(x.to)} - ${pct(x.from)})"><i class="h"></i><span>${hm(x.from)} – ${hm(x.to)}</span><i class="h"></i></div>`
+      if (x.brk) tr += `<div class="nb" style="left:${pct(x.brk[0])};width:calc(${pct(x.brk[1])} - ${pct(x.brk[0])})" title="Break"><i class="fa fa-coffee"></i></div>`
+      x.away.forEach(o => tr += `<div class="nb" style="left:${pct(o.from)};width:calc(${pct(o.to)} - ${pct(o.from)})" title="Away"><i class="fa ${REASONS[o.reason][1]}"></i>&nbsp;Away</div>`)
+    } else tr += `<div class="full" style="left:${b ? pct(b[0]) : 0};${b ? `width:calc(${pct(b[1])} - ${pct(b[0])})` : 'right:0'}"><i class="fa ${x.kind==='weekly' ? 'fa-moon-o' : x.kind==='closed' ? 'fa-lock' : REASONS[x.off.reason][1]}"></i>${x.kind==='weekly' ? 'Weekly off' : x.kind==='closed' ? 'Closed' : 'Off · '+x.label + (x.off.d2 > x.off.d1 ? ` (till ${x.off.d2} Dec)` : '')}</div>`
+    h += `<div class="tl-row"><div class="who">${avatar(s)}<div><div class="nm">${s.name}</div><div class="ct">${s.cat}</div></div></div><div class="track">${tr}</div>
+      <div class="rt"><b>${x.kind==='on' ? (workedMin(s,d)/60).toFixed(1)+' h' : '—'}</b>${x.kind==='on' ? (x.mode==='biz' ? 'Business hours' : 'Own hours') : dutyText(s,d)}</div></div>`
+  })
+  const bars = Array.from({length:32},(_,i) => { const m = A0 + i*30 + 15; return STAFF.filter(s => { const x = dayOf(s,d); return x.kind==='on' && m>=x.from && m<x.to && !(x.brk && m>=x.brk[0] && m<x.brk[1]) && !x.away.some(o => m>=o.from && m<o.to) }).length })
+  h += `<div class="cov"><div class="who" style="padding:0"><div><div class="nm">Staff on duty</div><div class="ct">per half hour</div></div></div><div class="bars">${bars.map(n => `<i class="${n?'':'z'}" style="height:${n/STAFF.length*100}%" title="${n} on duty"></i>`).join('')}</div><div class="rt" style="padding-left:14px;font-size:11.5px;color:var(--text-2)">Peak ${Math.max(...bars)} of ${STAFF.length}</div></div>`
+  return h + `</div></div>`
+}
+function rosterC(){
+  const s = S_(S.focus)
+  let h = `<div class="fx"><div class="fx-list">`
+  STAFF.forEach(x => { const t = dayOf(x, TODAY)
+    const dot = t.kind === 'on' ? (t.away.length || t.brk ? 'part' : '') : 'off'
+    h += `<button class="fx-it ${x.id===s.id?'on':''}" data-focus="${x.id}">${avatar(x)}<div><div class="nm">${x.name}</div><div class="st"><i class="dot ${dot}"></i>Today: ${dutyText(x, TODAY)}</div></div></button>` })
+  h += `</div><div class="fx-main">
+    <div class="fx-hd">${avatar(s,'lg')}<div><h3>${s.name}</h3><div style="color:var(--text-3);font-size:12px">${s.cat} · Today ${dutyText(s, TODAY)}</div></div><span style="flex:1"></span><button class="btn"><i class="fa fa-files-o"></i>Copy Sunday to all days</button></div>
+    <div class="card"><div class="hd"><i class="fa fa-clock-o" style="color:var(--acc)"></i><h4>Weekly duty</h4><span class="sub">Repeats every week · business hours limit every day</span></div>`
+  for (let i = 0; i < 7; i++){
+    const p = s.duty[i], bz = BUSINESS[i]
+    h += `<div class="wk"><div class="dn">${DOW_L[i]}<small>Open ${hm(bz[0])}–${hm(bz[1])}</small></div>
+      <div class="seg" style="width:150px"><button class="${p.mode==='biz'?'on':''}" style="padding:5px 7px" title="Business hours">Biz</button><button class="${p.mode==='custom'?'on':''}" style="padding:5px 7px">Own</button><button class="${p.mode==='off'?'on':''}" style="padding:5px 7px">Off</button></div>
+      <div class="tms">${p.mode === 'off' ? `<div class="offbar"><i class="fa fa-moon-o"></i>Weekly off — every ${DOW_L[i]} is dark on the calendar</div>`
+        : p.mode === 'biz' ? `<div class="bizbar"><i class="fa fa-home" style="color:var(--text-3)"></i>${hm(bz[0])} – ${hm(bz[1])} <span style="color:var(--text-3)">(follows the salon)</span>${p.brk ? ` · <i class="fa fa-coffee"></i> Break <input class="in" value="${hm(p.brk[0])}"> – <input class="in" value="${hm(p.brk[1])}">` : ` · <a href="#" style="color:var(--acc)">+ Break</a>`}</div>`
+        : `<input class="in" value="${hm(p.from)}"> – <input class="in" value="${hm(p.to)}">${p.brk ? `<span style="margin-left:6px"><i class="fa fa-coffee"></i> Break</span> <input class="in" value="${hm(p.brk[0])}"> – <input class="in" value="${hm(p.brk[1])}">` : ` <a href="#" style="color:var(--acc)">+ Break</a>`}`}</div></div>`
+  }
+  h += `</div><div class="card"><div class="hd"><i class="fa fa-ban"></i><h4>Off days &amp; time off</h4><span class="sub">Date-specific, on top of the weekly duty</span><span style="flex:1"></span><button class="btn dark" data-mk="${s.id}"><i class="fa fa-plus"></i>Mark off</button></div>`
+  const mine = OFFS.filter(o => o.staff === s.id)
+  h += mine.length ? mine.map(offRow).join('') : `<div class="lv" style="color:var(--text-3)">No off days set.</div>`
+  return h + `</div></div></div>`
+}
+const offRow = o => `<div class="lv"><span class="ic"><i class="fa ${REASONS[o.reason][1]}"></i></span><div class="tx"><b>${REASONS[o.reason][0]}${o.from!=null ? ` · ${hm(o.from)}–${hm(o.to)}` : ''}</b><span>${o.d1===o.d2 ? label(o.d1) : `${label(o.d1)} → ${label(o.d2)} · ${o.d2-o.d1+1} days`}</span></div><button class="ib" title="Remove"><i class="fa fa-trash-o"></i></button></div>`
+
+/* ================================================================ screen 3 — off days */
+function offBoard(){
+  const first = dateOf(1).getDay()
+  let h = `<div class="sav" style="position:relative">
+    <div class="tb"><i class="fa fa-calendar" style="color:var(--acc);font-size:17px"></i><h3>Off Days · December 2026</h3><span class="sp"></span>
+      <button class="ib"><i class="fa fa-chevron-left"></i></button><button class="ib"><i class="fa fa-chevron-right"></i></button>
+      <button class="btn" data-go="roster"><i class="fa fa-users"></i>Duty roster</button>
+      <button class="btn dark" data-mk="1"><i class="fa fa-ban"></i>Mark off</button></div>
+    <div class="strip"><span class="lg"><i class="d dk"></i>Whole day off</span><span class="lg"><i class="d" style="background:var(--blk-2)"></i>Part of the day</span><span class="lg"><i class="d" style="background:repeating-linear-gradient(-45deg,var(--blk) 0 3px,var(--blk-2) 3px 6px)"></i>Company holiday (closed)</span><span class="lg">Faded avatars = weekly off</span></div>
+    <div class="od"><div class="mon"><div class="mon-h">${DOW.map(x => `<div>${x}</div>`).join('')}</div><div class="mon-g">`
+  for (let i = 0; i < first; i++) h += `<div class="md out"><div class="n">${30 - first + i + 1}</div></div>`
+  for (let d = 1; d <= 31; d++){
+    if (HOLIDAYS[d]){ h += `<div class="md hol"><div class="n">${d}<i class="fa fa-lock"></i></div><div class="hl">${HOLIDAYS[d]}<br>Closed</div></div>`; continue }
+    const offs = STAFF.flatMap(s => offsOn(s.id, d).map(o => ({ s, o })))
+    const weekly = STAFF.filter(s => s.duty[dowOf(d)].mode === 'off' && !offsOn(s.id,d).some(o => o.from == null))
+    h += `<div class="md ${d===TODAY?'today':''}"><div class="n">${d}${d===TODAY ? '<span style="font-size:10px">Today</span>' : ''}</div>
+      ${offs.map(({s,o}) => `<span class="oc ${o.from!=null?'part':''}">${avatar(s)}${s.name.split(' ')[0]} · ${o.from!=null ? hm(o.from)+'–'+hm(o.to) : REASONS[o.reason][0]}</span>`).join('')}
+      ${weekly.length ? `<div class="wo"><small>Weekly off</small>${weekly.map(s => avatar(s)).join('')}</div>` : ''}</div>`
+  }
+  const tail = (7 - (first + 31) % 7) % 7
+  for (let i = 1; i <= tail; i++) h += `<div class="md out"><div class="n">${i}</div></div>`
+  h += `</div></div><div class="side"><h4>Coming up</h4>${OFFS.filter(o => o.d2 >= TODAY).sort((a,b) => a.d1-b.d1).map(o => `<div style="display:flex;gap:8px;align-items:center">${avatar(S_(o.staff),'sm')}<b style="font-size:12px">${S_(o.staff).name}</b></div>${offRow(o)}`).join('')}</div></div>`
+  return h + `</div>`
+}
+/* ⋯ menu on a calendar column */
+function colMenu(s, d){
+  const fn = s.name.split(' ')[0]
+  return `<div class="hmenu">
+    <button data-hm="duty|${s.id}"><i class="fa fa-clock-o"></i><span>Edit duty time<small>${dutyText(s, d)}</small></span></button>
+    <hr>
+    <button data-hm="today|${s.id}"><i class="fa fa-ban"></i><span>Mark ${fn} off today<small>Whole day · ${label(d)}</small></span></button>
+    <button data-hm="part|${s.id}"><i class="fa fa-adjust"></i><span>Off for part of today<small>A few hours away, e.g. 16:00–18:00</small></span></button>
+    <button data-hm="days|${s.id}"><i class="fa fa-calendar"></i><span>Off for several days…<small>Leave, sick, training</small></span></button>
+  </div>`
+}
+
+/* ================================================================ screen 2 — duty time page */
+const PRESETS = [
+  { k:'biz',  l:'Follow salon hours', s:'Moves with Settings', mode:'biz' },
+  { k:'morn', l:'Morning', s:'10:00 – 18:00', from:T('10:00'), to:T('18:00') },
+  { k:'mid',  l:'Middle',  s:'12:00 – 20:00', from:T('12:00'), to:T('20:00') },
+  { k:'eve',  l:'Evening', s:'14:00 – 22:00', from:T('14:00'), to:T('22:00') },
+]
+const TIMES = (() => { const a = []; for (let m = T('08:00'); m <= T('24:00'); m += 30) a.push(m); return a })()
+const timeSel = (attr, v) => `<select class="in" ${attr}>${TIMES.map(m => `<option value="${m}" ${m===v?'selected':''}>${hm(m)}</option>`).join('')}</select>`
+const clone = o => JSON.parse(JSON.stringify(o))
+function draft(){ if (!S.dt || S.dt.sid !== S.dutyFor) S.dt = { sid:S.dutyFor, duty:clone(S_(S.dutyFor).duty) }; return S.dt }
+const presetOn = (p, duty) => duty.some(x => x.mode !== 'off') && duty.every(x => x.mode === 'off' || (p.mode === 'biz' ? x.mode === 'biz' : x.mode === 'custom' && x.from === p.from && x.to === p.to))
+const dayWin = (p, i) => { const b = BUSINESS[i]; if (p.mode === 'off') return null; return p.mode === 'biz' ? [b[0], b[1]] : [Math.max(p.from, b[0]), Math.min(p.to, b[1])] }
+const dayMins = (p, i) => { const w = dayWin(p, i); return w ? Math.max(0, (w[1]-w[0]) - (p.brk ? p.brk[1]-p.brk[0] : 0)) : 0 }
+
+function dutyPage(){
+  const s = S_(S.dutyFor), duty = draft().duty, fn = s.name.split(' ')[0]
+  const sameBrk = (duty.find(p => p.mode !== 'off' && p.brk) || {}).brk
+  const dirty = JSON.stringify(duty) !== JSON.stringify(s.duty)
+  const A0 = T('08:00'), A1 = T('24:00'), pc = m => ((m-A0)/(A1-A0)*100).toFixed(1)+'%', ht = (a,z) => ((z-a)/(A1-A0)*100).toFixed(1)+'%'
+  return `<div class="sav">
+  <div class="tb"><div><div class="crumb">Employee › <b>Duty time</b></div><h3>Duty time · ${s.name}</h3></div><span class="sp"></span>
+    <button class="btn" data-go="roster"><i class="fa fa-th"></i>All staff roster</button>
+    <button class="btn dark" data-mk="${s.id}"><i class="fa fa-ban"></i>Mark ${fn} off</button></div>
+  <div class="strip"><span class="fl" style="margin:0 4px 0 0">Employee</span><div class="taps">${STAFF.map(x => `<button class="tap ${x.id===s.id?'on':''}" data-duty="${x.id}">${avatar(x,'sm')}${x.name}</button>`).join('')}</div></div>
+  <div class="steps"><span><i class="num">1</i>Pick a pattern</span><span><i class="num">2</i>Tap the weekly off days</span><span><i class="num">3</i>Fine-tune any day</span><span><i class="num">4</i>Save</span></div>
+  <div class="pg"><div class="pg-main">
+    <div class="step"><div class="sh"><i class="num">1</i><div><h4>Start with a pattern</h4><div class="sub">Fills every working day in one tap — single days can still be changed below</div></div></div>
+      <div class="presets">${PRESETS.map(p => { const a = p.mode === 'biz' ? T('10:00') : p.from, z = p.mode === 'biz' ? T('22:00') : p.to
+        return `<button class="pre ${presetOn(p, duty)?'on':''}" data-pre="${p.k}"><b>${p.l}</b><small>${p.s}</small><span class="mb"><i style="left:${pc(a)};width:${ht(a,z)}"></i></span></button>` }).join('')}</div>
+      <div style="display:flex;gap:10px;align-items:center;margin-top:14px;flex-wrap:wrap"><span class="tog ${sameBrk?'on':''}" data-dbrk="1"><i class="sw"></i>Daily break</span>
+        ${sameBrk ? `${timeSel('data-dbk="0" style="width:auto"', sameBrk[0])}<span style="color:var(--text-3)">to</span>${timeSel('data-dbk="1" style="width:auto"', sameBrk[1])}<span class="hint" style="margin:0">Same break every working day — dark on the calendar, nobody can book it</span>`
+          : `<span class="hint" style="margin:0">Turn on for a lunch break, e.g. 14:00–14:30</span>`}</div>
+    </div>
+    <div class="step"><div class="sh"><i class="num">2</i><div><h4>Weekly off days</h4><div class="sub">Tap the days ${fn} never works — they turn dark on the calendar every week</div></div></div>
+      <div class="wdays">${duty.map((p,i) => `<button class="wd ${p.mode==='off'?'off':''}" data-wd="${i}">${DOW[i]}<small>${p.mode==='off'?'OFF':'Working'}</small></button>`).join('')}</div>
+    </div>
+    <div class="step"><div class="sh"><i class="num">3</i><div><h4>Fine-tune each day</h4><div class="sub">"Salon" follows the business hours · "Own" sets ${fn}'s times · the salon's hours always limit the day</div></div></div>
+      <table class="dtab"><thead><tr><th>Day</th><th>Hours</th><th>Starts</th><th>Ends</th><th>Break</th><th style="text-align:right">Total</th></tr></thead><tbody>
+      ${duty.map((p,i) => { const b = BUSINESS[i], w = dayWin(p,i), clip = p.mode==='custom' && (p.from < b[0] || p.to > b[1])
+        return `<tr><td><b>${DOW_L[i]}</b><div style="font-size:10.5px;color:var(--text-3)">Salon ${hm(b[0])}–${hm(b[1])}</div></td>
+          <td><div class="seg"><button class="${p.mode==='biz'?'on':''}" data-dm="${i}|biz">Salon</button><button class="${p.mode==='custom'?'on':''}" data-dm="${i}|custom">Own</button><button class="${p.mode==='off'?'on':''}" data-dm="${i}|off">Off</button></div></td>
+          ${p.mode==='off' ? `<td colspan="3"><span class="ob"><i class="fa fa-moon-o"></i>Weekly off</span></td>`
+            : `${p.mode==='biz' ? `<td style="color:var(--text-2)">${hm(b[0])}</td><td style="color:var(--text-2)">${hm(b[1])}</td>`
+              : `<td>${timeSel(`data-dt="${i}|from"`, p.from)}</td><td>${timeSel(`data-dt="${i}|to"`, p.to)}${clip ? `<span class="clip"><i class="fa fa-exclamation-triangle"></i> cut to ${hm(w[0])}–${hm(w[1])}</span>` : ''}</td>`}
+              <td>${p.brk ? `${hm(p.brk[0])}–${hm(p.brk[1])} <a href="#" data-nobrk="${i}" title="Remove break" style="color:var(--text-3)"><i class="fa fa-times"></i></a>` : `<a href="#" data-addbrk="${i}" style="color:var(--acc)">+ Break</a>`}</td>`}
+          <td style="text-align:right;font-weight:600">${p.mode==='off' ? '—' : (dayMins(p,i)/60).toFixed(1)+' h'}</td></tr>` }).join('')}
+      </tbody></table>
+    </div>
+  </div>
+  <div class="pg-rail">
+    <div><div class="fl">This week at a glance</div>
+      <div class="glance">${duty.map((p,i) => { const b = BUSINESS[i], w = dayWin(p,i)
+        return `<div class="gl"><span class="tk"><span class="bz" style="top:${pc(b[0])};height:${ht(b[0],b[1])}"></span>${w ? `<span class="du" style="top:${pc(w[0])};height:${ht(w[0],w[1])}"></span>${p.brk ? `<span class="nb" style="top:${pc(p.brk[0])};height:${ht(p.brk[0],p.brk[1])}"></span>` : ''}` : `<span class="of">OFF</span>`}</span><b>${DOW[i]}</b>${w ? `${hm(w[0])}<br>${hm(w[1])}` : 'Off<br>&nbsp;'}</div>` }).join('')}</div>
+      <div class="summary" style="margin-top:10px"><b>${(duty.reduce((a,p,i) => a + dayMins(p,i), 0)/60).toFixed(1)} h a week</b> · ${duty.filter(p => p.mode!=='off').length} working days · weekly off: ${duty.map((p,i) => p.mode==='off' ? DOW_L[i] : null).filter(Boolean).join(', ') || 'none'}</div></div>
+    <div><div class="fl" style="display:flex;align-items:center">Off days coming up<span style="flex:1"></span><a href="#" data-mk="${s.id}" style="color:var(--acc);text-transform:none;letter-spacing:0;font-size:11.5px">+ Mark off</a></div>
+      ${OFFS.filter(o => o.staff===s.id && o.d2 >= TODAY).map(offRow).join('') || `<div class="hint" style="margin:0">None. Use Mark off for leave, a sick day or a few hours away.</div>`}</div>
+    <div class="hint" style="margin:0"><i class="fa fa-lock"></i><span>Needs <code>employee duty.edit</code>. Bookings already outside the new hours stay and are flagged on the calendar.</span></div>
+  </div></div>
+  <div class="pg-ft"><span class="hint"><i class="fa fa-info-circle"></i>${dirty ? '<b style="color:var(--fn)">Unsaved changes</b> — the calendar still shows the old times.' : 'No changes yet.'}</span>
+    <button class="btn" data-dreset="1">Discard</button><button class="btn pri" data-dsave="1" ${dirty ? '' : 'disabled style="opacity:.5"'}><i class="fa fa-check"></i>Save duty time</button></div>
+  </div>`
+}
+
+/* ================================================================ screen 3 — mark off page */
+function isFree(o, d, f, t){
+  const y = dayOf(o, d); if (y.kind !== 'on' || f < y.from || t > y.to) return false
+  const b = bizOf(d)
+  if (blocksFor(o, d, b[0], b[1]).some(k => k.k !== 'closed' && f < k.t && t > k.f)) return false
+  return !BOOK.some(z => z.s === o.id && z.d === d && f < z.t && t > z.f)
+}
+const freeFor = (s, x) => STAFF.filter(o => o.id !== s.id && o.cat === s.cat && isFree(o, x.d, x.f, x.t))
+function pvCol(s, d, w, clash){
+  const b = bizOf(d)
+  if (!b) return `<div class="pvd"><div class="tk"><i class="n" style="top:0;bottom:0;display:grid;place-items:center;color:var(--blk-ink);font-size:9.5px">Closed</i></div><b>${DOW[dowOf(d)]} ${d}</b>Holiday</div>`
+  const pc = m => ((m-b[0])/(b[1]-b[0])*100).toFixed(2)+'%', ht = (a,z) => ((z-a)/(b[1]-b[0])*100).toFixed(2)+'%'
+  let h = blocksFor(s, d, b[0], b[1]).filter(k => k.k !== 'closed').map(k => `<i class="n" style="top:${pc(k.f)};height:${ht(k.f,k.t)}"></i>`).join('')
+  h += BOOK.filter(x => x.s === s.id && x.d === d).map(x => `<i class="b ${clash.includes(x)?'x':''}" style="top:${pc(x.f)};height:${ht(x.f,x.t)}" title="${x.cl}"></i>`).join('')
+  if (w && w[1] > w[0]) h += `<i class="new" style="top:${pc(w[0])};height:${ht(w[0],w[1])}">OFF</i>`
+  return `<div class="pvd"><div class="tk">${h}</div><b>${DOW[dowOf(d)]} ${d}</b>${hm(b[0])}–${hm(b[1])}</div>`
+}
+function markPage(){
+  const m = S.mk, s = S_(m.staff), fn = s.name.split(' ')[0], first = dateOf(1).getDay()
+  const days = []; for (let d = m.d1; d <= m.d2; d++) days.push(d)
+  const win = d => { const b = bizOf(d); if (!b) return null; return m.part ? [Math.max(T(m.from), b[0]), Math.min(T(m.to), b[1])] : [b[0], b[1]] }
+  const clash = BOOK.filter(x => x.s === m.staff && x.d >= m.d1 && x.d <= m.d2 && (w => w && x.f < w[1] && x.t > w[0])(win(x.d)))
+  const badTime = m.part && T(m.from) >= T(m.to)
+  const hols = days.filter(d => HOLIDAYS[d])
+  const range = m.d1 === m.d2 ? label(m.d1) : `${label(m.d1)} → ${label(m.d2)}`
+  const b1 = bizOf(m.d1) || [T('10:00'), T('22:00')]
+  const tOpts = v => TIMES.filter(t => t >= b1[0] && t <= b1[1]).map(t => `<option value="${hm(t)}" ${hm(t)===v?'selected':''}>${hm(t)}</option>`).join('')
+  const moved = clash.filter(x => (m.act[BOOK.indexOf(x)] || 'keep') !== 'keep').length
+  return `<div class="sav">
+  <div class="tb"><div><div class="crumb">Employee › Off days › <b>Mark off</b></div><h3>Mark employee off</h3></div><span class="sp"></span>
+    <button class="btn" data-duty="${s.id}"><i class="fa fa-clock-o"></i>${fn}'s duty time</button>
+    <button class="btn" data-go="off"><i class="fa fa-calendar"></i>Off days board</button></div>
+  <div class="steps"><span><i class="num">1</i>Who</span><span><i class="num">2</i>Which days</span><span><i class="num">3</i>Whole day or part</span><span><i class="num">4</i>Why</span><span><i class="num">5</i>Bookings in that time</span></div>
+  <div class="pg"><div class="pg-main">
+    <div class="step"><div class="sh"><i class="num">1</i><div><h4>Who is off?</h4></div></div>
+      <div class="taps">${STAFF.map(x => `<button class="tap ${x.id===s.id?'on':''}" data-mk-staff="${x.id}" style="padding-right:13px">${avatar(x,'sm')}<span style="text-align:left;line-height:1.25">${x.name}<small style="display:block;font-weight:500;font-size:10px;color:var(--text-3)">${x.cat} · today ${dutyText(x, TODAY)}</small></span></button>`).join('')}</div></div>
+    <div class="step"><div class="sh"><i class="num">2</i><div><h4>Which days?</h4><div class="sub">Tap the first day, then the last day. Tapping one day twice = just that day.</div></div></div>
+      <div class="taps" style="margin-bottom:12px">${[['Today',20,20],['Tomorrow',21,21],['Rest of this week',20,26],['Next week',27,31]].map(([l,a,z]) => `<button class="tap nav ${m.d1===a&&m.d2===z?'on':''}" data-qd="${a}|${z}">${l}</button>`).join('')}</div>
+      <div style="max-width:480px"><div style="display:flex;align-items:center;margin-bottom:8px"><b style="font-family:var(--serif);font-weight:400;font-size:15px">December 2026</b><span style="flex:1"></span><span class="hint" style="margin:0"><i class="fa fa-hand-o-up"></i>${m.pick==='d2' ? 'Now tap the last day' : 'Tap the first day'}</span></div>
+        <div class="rc-h">${DOW.map(x => `<div>${x.slice(0,2)}</div>`).join('')}</div>
+        <div class="rc-g">${'<span></span>'.repeat(first)}${Array.from({length:31},(_,i) => i+1).map(d => {
+          const past = d < TODAY, hol = HOLIDAYS[d], inR = d >= m.d1 && d <= m.d2, end = d === m.d1 || d === m.d2
+          const has = offsOn(s.id, d).length, wk = s.duty[dowOf(d)].mode === 'off'
+          return `<button class="rd ${past?'past':''} ${hol?'hol':''} ${inR && !hol ? (end?'end':'inr') : ''} ${has?'has':''} ${d===TODAY?'today':''}" ${past||hol ? 'disabled' : `data-rd="${d}"`}>${d}<small>${hol?'Closed':has?'Off':wk?'Wkly off':''}</small></button>` }).join('')}</div></div>
+      <div class="summary" style="margin-top:12px"><i class="fa fa-calendar"></i> <b>${range}</b> · ${days.length} day${days.length>1?'s':''}${hols.length ? ` · ${hols.map(d => d+' Dec').join(', ')} is a holiday (closed anyway)` : ''}</div></div>
+    <div class="step"><div class="sh"><i class="num">3</i><div><h4>Whole day or part of the day?</h4></div></div>
+      <div class="bigopt"><button class="bo ${!m.part?'on':''}" data-mk-part="0"><i class="fa fa-moon-o"></i><span><b>Whole day</b><small>Not bookable at all${days.length>1?', every day in the range':''}</small></span></button>
+        <button class="bo ${m.part?'on':''}" data-mk-part="1"><i class="fa fa-adjust"></i><span><b>Part of the day</b><small>A few hours away — doctor, school run</small></span></button></div>
+      ${m.part ? `<div style="display:flex;gap:8px;align-items:center;margin-top:12px;flex-wrap:wrap"><span class="fl" style="margin:0">From</span><select class="in" style="width:auto" data-mk-t="from">${tOpts(m.from)}</select><span class="fl" style="margin:0">To</span><select class="in" style="width:auto" data-mk-t="to">${tOpts(m.to)}</select>
+          <span style="width:8px"></span>${[['Morning','10:00','14:00'],['Afternoon','14:00','18:00'],['Evening','18:00','22:00']].map(([l,a,z]) => `<button class="tap nav ${m.from===a&&m.to===z?'on':''}" data-qp="${a}|${z}">${l} <span style="color:var(--text-3);font-weight:500">${a}–${z}</span></button>`).join('')}</div>
+        ${badTime ? `<span class="clip" style="margin-top:6px"><i class="fa fa-exclamation-triangle"></i> The end time must be after the start time.</span>` : ''}` : ''}</div>
+    <div class="step"><div class="sh"><i class="num">4</i><div><h4>Why?</h4><div class="sub">Shown on the dark block in the calendar and on the Off days board</div></div></div>
+      <div class="taps">${Object.entries(REASONS).map(([k,[l,ic]]) => `<button class="tap nav ${k===m.reason?'on':''}" data-mk-r="${k}"><i class="fa ${ic}"></i>${l}</button>`).join('')}</div>
+      <input class="in" style="margin-top:10px" placeholder="Note (optional) — e.g. travelling home, back on the 25th"></div>
+    <div class="step"><div class="sh"><i class="num">5</i><div><h4>Bookings in that time</h4><div class="sub">Move each one to a free ${s.cat} stylist now, or keep it and sort it out later</div></div></div>
+      ${clash.length ? clash.map(x => { const i = BOOK.indexOf(x), alt = freeFor(s, x), a = m.act[i] || 'keep'
+        return `<div class="cl"><span class="bar5 ${x.st}"></span><div class="tx"><b>${x.cl} · ${x.sv}</b><span>${label(x.d)} · ${hm(x.f)}–${hm(x.t)}</span></div>
+          <div class="taps">${alt.map(o => `<button class="tap ${a===o.id?'on':''}" data-ca="${i}|${o.id}">${avatar(o,'sm')}Move to ${o.name.split(' ')[0]}</button>`).join('')}<button class="tap nav ${a==='keep'?'on':''}" data-ca="${i}|keep"><i class="fa fa-flag"></i>Keep &amp; flag</button></div>
+          ${alt.length ? '' : `<span class="hint" style="margin:0;width:100%">No other ${s.cat} stylist is free at that time.</span>`}</div>` }).join('')
+        : `<div class="okk"><i class="fa fa-check-circle"></i>${fn} has no bookings in this time — nothing to move.</div>`}</div>
+  </div>
+  <div class="pg-rail">
+    <div class="fl" style="margin:0">How the calendar will look</div>
+    <div class="pv">${days.slice(0,5).map(d => pvCol(s, d, win(d), clash)).join('')}</div>
+    <div style="display:flex;flex-wrap:wrap;gap:4px 12px;font-size:11px;color:var(--text-3)">${days.length > 5 ? `<span>+ ${days.length-5} more day(s)</span>` : ''}<span class="lg" style="margin:0"><i class="d dk"></i>already not working</span> <span class="lg" style="margin:0"><i class="d" style="background:var(--acc)"></i>new off time</span> <span class="lg" style="margin:0"><i class="d" style="background:var(--now)"></i>booking clash</span></div>
+    <div class="summary"><b>${s.name}</b> will be <b>off ${m.part ? `${m.from}–${m.to}` : 'all day'}</b>, ${range}, for <b>${REASONS[m.reason][0].toLowerCase()}</b>. That time turns dark on the calendar and nobody can book ${fn}.${clash.length ? ` ${moved} booking${moved===1?'':'s'} moved, ${clash.length-moved} kept &amp; flagged.` : ''}</div>
+    <button class="btn dark" ${badTime ? 'disabled' : 'data-msave="1"'} style="justify-content:center;padding:11px;${badTime?'opacity:.5':''}"><i class="fa fa-check"></i>Mark ${fn} off</button>
+    <button class="btn" style="justify-content:center" data-go="off">Cancel</button>
+    <div class="hint" style="margin:0"><i class="fa fa-lock"></i><span>Needs <code>employee off day.create</code>. The same off time shows on the mobile app.</span></div>
+  </div></div></div>`
+}
+
+/* ================================================================ screen 4 — booking */
+function booking(){
+  const d = TODAY, b = bizOf(d), len = 60
+  const hair = STAFF.filter(s => s.cat === 'Hair' || s.id === 'lina')
+  const s = S_(S.bstaff)
+  /* start times step by the booking length; after a clash/break the next one starts when it ends */
+  const slots = []; let m = b[0]
+  const x = dayOf(s, d), blocks = blocksFor(s, d, b[0], b[1]).filter(k => k.k !== 'closed')
+  const busy = BOOK.filter(y => y.s === s.id && y.d === d)
+  while (m + len <= b[1]){
+    const bl = blocks.find(k => m < k.t && m + len > k.f)
+    const bz = busy.find(y => m < y.t && m + len > y.f)
+    if (bl){ slots.push({ m, cls:'na', why:bl.k==='break' ? 'Break' : bl.k==='away' ? 'Away' : bl.k==='off' ? 'Off' : 'Off duty', ic:bl.ic }); m = bl.f <= m ? Math.min(m + len, bl.t) : bl.t; continue }
+    if (bz){ slots.push({ m, cls:'busy', why:'Booked' }); m = bz.t > m ? bz.t : m + len; continue }
+    slots.push({ m, cls: S.bslot === m ? 'on' : '', why:`till ${hm(m+len)}` }); m += len
+  }
+  const pct = v => ((v - b[0]) / (b[1]-b[0]) * 100).toFixed(2) + '%'
+  let h = `<div class="sav"><div class="tb"><i class="fa fa-calendar" style="color:var(--acc);font-size:17px"></i><h3>New booking</h3><span class="chip biz"><i class="fa fa-clock-o"></i>${DOW_L[dowOf(d)]} ${d} Dec · open ${hm(b[0])}–${hm(b[1])}</span><span class="sp"></span><button class="ib"><i class="fa fa-times"></i></button></div>
+  <div class="bp"><div class="bp-l">
+    <div class="fl" style="margin:0">Service</div>
+    <div class="svc"><div><b>Haircut &amp; blow dry</b><br><span>Hair · ${len} min</span></div><b>QR 180</b></div>
+    <div class="fl" style="margin:6px 0 0">Who does it?</div>`
+  hair.forEach(y => {
+    const t = dayOf(y, d), off = t.kind !== 'on'
+    const free = !off && slotsFree(y, d, len)
+    h += `<button class="stf ${off?'dis':''} ${y.id===s.id?'on':''}" ${off?'disabled':`data-bstaff="${y.id}"`}>${avatar(y)}<div><div class="nm">${y.name}</div><div class="st">${off ? (t.kind==='weekly' ? 'Weekly off' : `Off · ${t.label}${t.off.d2>d ? ' till '+t.off.d2+' Dec' : ''}`) : `On duty ${hm(t.from)}–${hm(t.to)}${t.brk ? ' · break '+hm(t.brk[0]) : ''}`}</div></div>
+      <span class="bdg">${off ? 'Off today' : free + ' free'}</span></button>`
+  })
+  h += `<div class="hint"><i class="fa fa-info-circle"></i>Joy (Nails) is on her weekly off and Lina is on leave — they appear dark and can't be chosen for any time today.</div></div>
+  <div class="bp-r">
+    <div style="display:flex;align-items:center;gap:10px">${avatar(s)}<div><b>${s.name}'s day</b><div style="font-size:11px;color:var(--text-3)">${dutyText(s, d)}</div></div></div>
+    <div><div class="dayline">${blocks.map(k => `<i class="n" style="left:${pct(k.f)};width:calc(${pct(k.t)} - ${pct(k.f)})" title="${k.l}"></i>`).join('')}${busy.map(y => `<i class="b" style="left:${pct(y.f)};width:calc(${pct(y.t)} - ${pct(y.f)})" title="${y.cl}"></i>`).join('')}${S.bslot!=null ? `<i class="p" style="left:${pct(S.bslot)};width:calc(${pct(S.bslot+len)} - ${pct(S.bslot)})"></i>`:''}</div>
+      <div class="dl-ax">${Array.from({length:(b[1]-b[0])/120+1},(_,i) => `<span style="left:${(i*120/(b[1]-b[0])*100).toFixed(2)}%">${hm(b[0]+i*120)}</span>`).join('')}</div></div>
+    <div class="fl" style="margin:0">Start time</div>
+    <div class="slots">${slots.map(y => `<button class="sl ${y.cls}" ${y.cls==='na'||y.cls==='busy' ? 'disabled' : `data-bslot="${y.m}"`}>${hm(y.m)}<small>${y.ic ? `<i class="fa ${y.ic}"></i> ` : ''}${y.why}</small></button>`).join('')}</div>
+    <div class="strip" style="border:1px solid var(--border);border-radius:11px;margin-top:auto"><span class="lg"><i class="d" style="background:var(--surface);box-shadow:inset 0 0 0 1px var(--border-2)"></i>Free</span><span class="lg"><i class="d" style="background:repeating-linear-gradient(-45deg,var(--border-2) 0 2px,var(--surface) 2px 4px)"></i>Booked</span><span class="lg"><i class="d dk"></i>Not working (off duty / break / off)</span><span style="flex:1"></span><button class="btn pri" ${S.bslot==null?'disabled style="opacity:.5"':''}><i class="fa fa-check"></i>Book ${S.bslot!=null ? hm(S.bslot) : ''}</button></div>
+  </div></div></div>`
+  return h
+}
+function slotsFree(s, d, len){
+  const b = bizOf(d), blocks = blocksFor(s, d, b[0], b[1]).filter(k => k.k !== 'closed'), busy = BOOK.filter(y => y.s === s.id && y.d === d)
+  let n = 0; for (let m = b[0]; m + len <= b[1]; m += 30) if (!blocks.some(k => m < k.t && m+len > k.f) && !busy.some(y => m < y.t && m+len > y.f)) n++
+  return n
+}
+
+/* ================================================================ notes */
+const NOTES = {
+  cal:[
+    ['Business hours', 'The grid\'s first and last hour come from <code>Settings → Working Day</code> for that weekday. A day switched off there, or a date in <code>Settings → Holidays</code>, shows a closed page. Week view spans the widest day and paints the rest dark.'],
+    ['Per-stylist darkness', 'Off duty (before start / after finish), break, part-day "away" and whole-day off each get a dark block with its reason. Clicks, the + ghost and drag-to-move all refuse dark time.'],
+    ['"Show staff who are off"', 'Turn it off to drop the columns of anyone off all day; a line under the grid still lists them so nobody is forgotten.'],
+  ],
+  duty:[
+    ['Three ways in', 'Employee → Duty time, the ⋯ on a calendar column, or the employee\'s own page — always this same page.'],
+    ['Pattern first, exceptions second', 'One tap on a pattern fills every working day; the table changes a single day. "Salon" days follow Settings → Working Day, so they move if the salon\'s hours change later.'],
+    ['Weekly vs one-off', 'This page is the repeating week. A single day off or a few hours away is Mark off (Screen 3), so the weekly pattern stays clean.'],
+  ],
+  mark:[
+    ['Fast for the front desk', 'All taps, no dropdowns for the employee, dates or reason. "Today" → "Whole day" → "Sick" → Mark off is four taps.'],
+    ['Bookings are handled, not lost', 'Each clashing booking can move to a same-category stylist who is free then, or stay with a "Needs another stylist" flag.'],
+    ['What gets saved', 'One off-day record: employee, from–to date, optional from–to time, reason, note, who marked it. Removing it gives the time back.'],
+  ],
+  roster:[
+    ['No setup needed', 'An employee with nothing set simply follows the business hours. Own hours can never run past the salon\'s hours — they\'re clipped to them.'],
+    ['Three kinds of day', '<b style="display:inline">Business hours</b>, <b style="display:inline">Own hours</b> (start, end, optional break) or <b style="display:inline">Off</b> (weekly off). One-off changes ("only 20 Dec") are saved as an Off day so the weekly pattern stays clean.'],
+    ['Where it lives', 'Suggested: <code>Employee → Duty Roster</code> next to Service Staff, permission <code>employee duty.view / edit</code>. The same week also shows on the employee\'s own page.'],
+  ],
+  off:[
+    ['Whole day or part of the day', 'Part-day time off (doctor 16:00–18:00) darkens only those hours. Multi-day leave is one entry with a from and to date.'],
+    ['Existing bookings are not deleted', 'Marking someone off over a booking lists the clash first; the booking stays and gets a "Needs another stylist" flag so the front desk moves it.'],
+    ['Same data on mobile', 'The calendar API sends each staff member\'s duty and dark blocks per day, so the mobile grid and booking screen darken the same times.'],
+  ],
+  book:[
+    ['Enforced on the server', 'The time check that already refuses clashes also refuses a time outside the stylist\'s duty, in a break, in time off, or outside business hours — web, mobile and drag-to-move alike.'],
+    ['Start times', 'Still step by the booking length; after a break or booking the next time starts when it ends.'],
+    ['Staff picker', 'Off-today staff stay visible but dark with the reason, instead of silently disappearing.'],
+  ],
+}
+
+/* ================================================================ render + events */
+function render(){
+  bar()
+  const v = SCREENS[S.screen]
+  document.getElementById('vhead').innerHTML = `<span class="tag">${v.tag}</span><h2>${v.title}</h2><p>${v.p}</p>`
+  const PAGES = { cal:calendar, duty:dutyPage, mark:markPage, off:offBoard, roster:roster, book:booking }
+  let h = PAGES[S.screen]()
+  document.getElementById('app').innerHTML = h
+  const pop = document.querySelector('#app .pop')
+  if (pop){ const wrap = document.querySelector('#app .sav'); if (pop.offsetTop + pop.offsetHeight > wrap.clientHeight - 8) pop.style.top = Math.max(8, S.pop.above - pop.offsetHeight - 6) + 'px' }
+  document.getElementById('toastbox').innerHTML = S.toast ? `<div class="toast"><i class="fa fa-check-circle"></i>${S.toast}</div>` : ''
+  document.getElementById('notes').innerHTML = NOTES[S.screen].map(([b, t]) => `<div class="note"><b>${b}</b>${t}</div>`).join('')
+}
+
+document.getElementById('app').addEventListener('click', e => {
+  const q = sel => e.target.closest(sel)
+  let x
+  if (q('a[href="#"]')) e.preventDefault()
+  if (S.hmenu && !q('.hmenu') && !q('[data-hmenu]')){ S.hmenu = null; render() }
+  if ((x = q('[data-hmenu]'))){ S.hmenu = S.hmenu === x.dataset.hmenu ? null : x.dataset.hmenu; return render() }
+  if ((x = q('[data-hm]'))){
+    const [act, sid] = x.dataset.hm.split('|'); S.hmenu = null
+    if (act === 'duty'){ S.dutyFor = sid; S.dt = null; S.screen = 'duty' }
+    else { S.mk = { ...S.mk, staff:sid, d1:S.d, d2: act === 'days' ? Math.min(31, S.d + 2) : S.d, part: act === 'part', from:'16:00', to:'18:00', pick:'d1', act:{} }; S.screen = 'mark' }
+    scrollTo(0, 0); return render()
+  }
+  if ((x = q('[data-nav]'))){ if (S.view === 'day'){ S.d = Math.min(26, Math.max(18, S.d + +x.dataset.nav)) } return render() }
+  if ((x = q('[data-day]'))){ S.d = +x.dataset.day; return render() }
+  if ((x = q('[data-view]'))){ S.view = x.dataset.view; return render() }
+  if ((x = q('[data-tog]'))){ S[x.dataset.tog] = !S[x.dataset.tog]; return render() }
+  if ((x = q('[data-go]'))){ S.screen = x.dataset.go; S.pop = null; return render() }
+  if ((x = q('[data-rday]'))){ S.rday = +x.dataset.rday; return render() }
+  if ((x = q('[data-focus]'))){ S.focus = x.dataset.focus; return render() }
+  if ((x = q('[data-bstaff]'))){ S.bstaff = x.dataset.bstaff; S.bslot = null; return render() }
+  if ((x = q('[data-bslot]'))){ S.bslot = +x.dataset.bslot; return render() }
+  /* roster popover */
+  if ((x = q('[data-cell]'))){
+    const [sid, d] = x.dataset.cell.split('|'), s = S_(sid), p = s.duty[dowOf(+d)], b = bizOf(+d) || [600,1320]
+    const wrap = document.querySelector('#app .sav').getBoundingClientRect(), r = x.getBoundingClientRect()
+    let left = r.left - wrap.left, top = r.bottom - wrap.top + 6
+    if (left + 340 > wrap.width) left = wrap.width - 344
+    S.pop = { s:sid, d:+d, x:Math.max(8,left), y:top, above:r.top - wrap.top, scope:'week', edit:{ mode:p.mode, from:p.from ?? b[0], to:p.to ?? b[1], brk:p.brk ? [...p.brk] : null } }
+    return render()
+  }
+  if (q('[data-pclose]')){ S.pop = null; return render() }
+  if ((x = q('[data-pm]'))){ S.pop.edit.mode = x.dataset.pm; return render() }
+  if (q('[data-pbrk]')){ S.pop.edit.brk = S.pop.edit.brk ? null : [T('14:00'),T('14:30')]; return render() }
+  if ((x = q('[data-ps]'))){ S.pop.scope = x.dataset.ps; return render() }
+  if (q('[data-psave]')){
+    const s = S_(S.pop.s), e2 = S.pop.edit, idx = dowOf(S.pop.d)
+    const val = e2.mode === 'off' ? { mode:'off' } : e2.mode === 'biz' ? { mode:'biz', brk:e2.brk } : { mode:'custom', from:e2.from, to:e2.to, brk:e2.brk }
+    if (S.pop.scope === 'week') s.duty[idx] = val
+    if (S.pop.scope === 'all') s.duty = s.duty.map(p => p.mode === 'off' ? p : { ...val })
+    if (S.pop.scope === 'once' && e2.mode === 'off') OFFS.push({ id:Date.now(), staff:s.id, d1:S.pop.d, d2:S.pop.d, reason:'other' })
+    S.pop = null; return render()
+  }
+  /* duty time page */
+  if ((x = q('[data-duty]'))){ S.dutyFor = x.dataset.duty; S.dt = null; S.screen = 'duty'; return render() }
+  if ((x = q('[data-pre]'))){
+    const p = PRESETS.find(y => y.k === x.dataset.pre), d = draft()
+    d.duty = d.duty.map(o => o.mode === 'off' ? o : p.mode === 'biz' ? { mode:'biz', brk:o.brk } : { mode:'custom', from:p.from, to:p.to, brk:o.brk })
+    return render()
+  }
+  if (q('[data-dbrk]')){ const d = draft(), on = d.duty.some(o => o.mode !== 'off' && o.brk); d.duty.forEach(o => { if (o.mode !== 'off') o.brk = on ? null : [T('14:00'), T('14:30')] }); return render() }
+  if ((x = q('[data-wd]'))){ const d = draft(), i = +x.dataset.wd, br = (d.duty.find(o => o.brk) || {}).brk; d.duty[i] = d.duty[i].mode === 'off' ? { mode:'biz', brk: br ? [...br] : null } : { mode:'off' }; return render() }
+  if ((x = q('[data-dm]'))){
+    const [i, mode] = x.dataset.dm.split('|'), d = draft(), o = d.duty[+i], b = BUSINESS[+i]
+    d.duty[+i] = mode === 'off' ? { mode:'off' } : mode === 'biz' ? { mode:'biz', brk:o.brk || null } : { mode:'custom', from:o.from ?? b[0], to:o.to ?? b[1], brk:o.brk || null }
+    return render()
+  }
+  if ((x = q('[data-addbrk]'))){ draft().duty[+x.dataset.addbrk].brk = [T('14:00'), T('14:30')]; return render() }
+  if ((x = q('[data-nobrk]'))){ draft().duty[+x.dataset.nobrk].brk = null; return render() }
+  if (q('[data-dreset]')){ S.dt = null; return render() }
+  if (q('[data-dsave]')){ const s = S_(S.dutyFor); s.duty = clone(draft().duty); S.dt = null; toast(`Duty time saved for ${s.name} — the calendar now follows it`); return render() }
+  /* mark off page */
+  if ((x = q('[data-mk]'))){ if (x.dataset.mk !== '1') S.mk.staff = x.dataset.mk; S.mk.act = {}; S.screen = 'mark'; S.pop = null; scrollTo(0, 0); return render() }
+  if ((x = q('[data-mk-staff]'))){ S.mk.staff = x.dataset.mkStaff; S.mk.act = {}; return render() }
+  if ((x = q('[data-mk-part]'))){ S.mk.part = x.dataset.mkPart === '1'; return render() }
+  if ((x = q('[data-mk-r]'))){ S.mk.reason = x.dataset.mkR; return render() }
+  if ((x = q('[data-qd]'))){ const [a, z] = x.dataset.qd.split('|').map(Number); S.mk.d1 = a; S.mk.d2 = z; S.mk.pick = 'd1'; S.mk.act = {}; return render() }
+  if ((x = q('[data-rd]'))){
+    const d = +x.dataset.rd, m = S.mk
+    if (m.pick === 'd1' || d < m.d1){ m.d1 = m.d2 = d; m.pick = 'd2' } else { m.d2 = d; m.pick = 'd1' }
+    m.act = {}; return render()
+  }
+  if ((x = q('[data-qp]'))){ const [a, z] = x.dataset.qp.split('|'); S.mk.from = a; S.mk.to = z; return render() }
+  if ((x = q('[data-ca]'))){ const [i, v] = x.dataset.ca.split('|'); S.mk.act[i] = v; return render() }
+  if (q('[data-msave]')){
+    const m = S.mk, s = S_(m.staff)
+    OFFS.push({ id:Date.now(), staff:m.staff, d1:m.d1, d2:m.d2, reason:m.reason, ...(m.part ? { from:T(m.from), to:T(m.to) } : {}) })
+    let moved = 0
+    Object.entries(m.act).forEach(([i, v]) => { if (v !== 'keep'){ BOOK[+i].s = v; moved++ } })
+    toast(`${s.name} marked off${moved ? ` · ${moved} booking${moved>1?'s':''} moved` : ''}`)
+    if (m.d1 >= 18 && m.d1 <= 26){ S.screen = 'cal'; S.view = 'day'; S.d = m.d1 } else S.screen = 'off'
+    S.mk.act = {}; scrollTo(0, 0); return render()
+  }
+})
+function toast(msg){ S.toast = msg; clearTimeout(toast.t); toast.t = setTimeout(() => { S.toast = null; document.getElementById('toastbox').innerHTML = '' }, 3000) }
+document.getElementById('app').addEventListener('change', e => {
+  const x = e.target
+  if (x.dataset.sel){ S[x.dataset.sel] = x.value; return render() }
+  if (x.dataset.pe){ const v = +x.value, ed = S.pop.edit; if (x.dataset.pe === 'from') ed.from = v; if (x.dataset.pe === 'to') ed.to = v; if (x.dataset.pe === 'b0') ed.brk[0] = v; if (x.dataset.pe === 'b1') ed.brk[1] = v; return }
+  if (x.dataset.mkD){ S.mk[x.dataset.mkD] = +x.value; if (S.mk.d2 < S.mk.d1) S.mk.d2 = S.mk.d1; return render() }
+  if (x.dataset.mkT){ S.mk[x.dataset.mkT] = x.value; return render() }
+  if (x.dataset.dt){ const [i, k] = x.dataset.dt.split('|'); draft().duty[+i][k] = +x.value; return render() }
+  if (x.dataset.dbk){ draft().duty.forEach(p => { if (p.brk) p.brk[+x.dataset.dbk] = +x.value }); return render() }
+})
+
+render()
+</script>
+</body>
+</html>

@@ -395,6 +395,7 @@ return [
             'label' => 'Appointments',
             'permissions' => [
                 'appointment',
+                'employee duty roster',
                 'employee service staff',
             ],
         ],

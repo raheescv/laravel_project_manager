@@ -14,7 +14,7 @@
                 >
                     <small>{{ dayLabel(day, { weekday: 'short' }) }}</small>
                     <b>{{ Number(day.slice(8, 10)) }}</b>
-                    <em>{{ perDay[day].length ? `${perDay[day].length} booked` : '—' }}</em>
+                    <em :class="{ shut: closedLabel(day) }">{{ perDay[day].length ? `${perDay[day].length} booked` : closedLabel(day) || '—' }}</em>
                 </button>
             </div>
 
@@ -29,6 +29,16 @@
                     :class="{ today: day === today, 'drop-no': refused[day], 'drop-on': movesTo(day) }"
                     :data-column="day"
                 >
+                    <div
+                        v-for="band in bands[day]"
+                        :key="`${band.kind}-${band.from}`"
+                        class="sax-off"
+                        :class="[band.kind, { tall: band.to - band.from >= 45 }]"
+                        :style="{ top: lineAt(band.from), height: `calc(${(band.to - band.from) / 60} * var(--hpx))` }"
+                        :title="`${band.label} · ${fromTo(band.from, band.to)}`"
+                    >
+                        <span>{{ band.label }}</span>
+                    </div>
                     <template v-if="dropsOn(day)">
                         <div class="sax-drop" :class="{ no: drag.reason }" :style="{ top: topOf(drag.from), height: drag.block.style.height }"></div>
                         <span class="sax-drop-tag" :class="{ no: drag.reason }" :style="{ top: topOf(drag.from) }">{{ drag.reason || dropLabel(day) }}</span>
@@ -62,7 +72,7 @@
 
 <script setup>
 import { computed, ref } from 'vue'
-import { ACTIVE, appointmentDate, blockTitle, dayLabel, elapsedFill, fromTo, hourLabel, initials, layoutLanes, lengthOf, minutesOf, staffColour, STATUS } from './calendar.js'
+import { ACTIVE, appointmentDate, blockTitle, dayLabel, elapsedFill, fromTo, hourLabel, initials, layoutLanes, lengthOf, minutesOf, offStretches, salonHours, staffColour, STATUS } from './calendar.js'
 import { useBookingDrag } from './useBookingDrag.js'
 
 const props = defineProps({
@@ -75,6 +85,12 @@ const props = defineProps({
     movable: { type: Boolean, default: false },
     /** (block, day, from) => why the booking cannot start on that day at that minute, or ''. */
     whyNotOn: { type: Function, default: () => '' },
+    /** The salon's days by date ({ open, close, holiday }). */
+    salonDays: { type: Object, default: () => ({}) },
+    /** Each employee's day by date, as on the day grid. */
+    duty: { type: Object, default: () => ({}) },
+    /** With one employee picked in the staff filter: shade their duty, not only the salon's hours. */
+    onlyStaff: { type: Number, default: null },
 })
 const emit = defineEmits(['open', 'pick-day', 'move'])
 
@@ -105,6 +121,23 @@ function dropLabel(day) {
 const draggedBlock = computed(() => drag.value?.block ?? null)
 const draggedFrom = computed(() => drag.value?.from ?? null)
 const refused = computed(() => (draggedBlock.value ? Object.fromEntries(props.days.map((day) => [day, !!props.whyNotOn(draggedBlock.value, day, draggedFrom.value)])) : {}))
+
+const lineAt = (minutes) => `calc(${(minutes - props.hours.start * 60) / 60} * var(--hpx))`
+
+/** Per day, the dark stretches: the salon closed, or the one shown employee off duty. */
+const bands = computed(() =>
+    Object.fromEntries(
+        props.days.map((day) => [day, offStretches(props.salonDays[day], props.onlyStaff ? props.duty[props.onlyStaff]?.[day] : undefined, props.hours.start * 60, props.hours.end * 60)])
+    )
+)
+
+/** "Closed", a holiday's name, or the one shown employee's day off; '' on a working day. */
+function closedLabel(day) {
+    if (!props.salonDays[day]) return ''
+    if (!salonHours(props.salonDays[day])) return props.salonDays[day].holiday || 'Closed'
+    const state = props.onlyStaff ? props.duty[props.onlyStaff]?.[day] : null
+    return state && state.kind !== 'on' ? state.label : ''
+}
 
 const hourList = computed(() => Array.from({ length: props.hours.end - props.hours.start }, (_, i) => props.hours.start + i))
 const showNow = computed(() => props.nowMinutes >= props.hours.start * 60 && props.nowMinutes <= props.hours.end * 60)

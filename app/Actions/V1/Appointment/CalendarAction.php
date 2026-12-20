@@ -10,9 +10,10 @@ use Illuminate\Validation\ValidationException;
 
 /**
  * Everything the app's calendar draws for a day, a week or a month: who is looking and
- * what they may do, the staff columns, the appointments, and the busy days of
- * the month. A staff-scoped employee gets only their own column, without phone
- * numbers or prices (see CalendarService).
+ * what they may do, the staff columns, the appointments, the busy days of the
+ * month, and the salon's hours with each employee's duty (CalendarService::availability).
+ * A staff-scoped employee gets only their own column, without phone numbers or
+ * prices (see CalendarService).
  */
 class CalendarAction
 {
@@ -45,9 +46,10 @@ class CalendarAction
                 'edit' => $user->can('appointment.edit'),
                 'delete' => $user->can('appointment.delete'),
             ],
-            'staff' => $calendar->staff(),
+            'staff' => $staff = $calendar->staff(),
             'appointments' => $calendar->appointments($from, $to),
             'busy_days' => $calendar->busyDays($month),
+            ...$calendar->availability($from, $to, array_column($staff, 'id')),
         ];
     }
 }

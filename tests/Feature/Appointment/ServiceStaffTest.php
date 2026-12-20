@@ -17,6 +17,7 @@ use Tests\Support\SalonCalendar;
 beforeEach(function (): void {
     $this->world = PosWorld::create();
     $this->admin = $this->world->user;
+    SalonCalendar::openEveryDay($this->world);
     $this->stylist = SalonCalendar::employee($this->world, 'Amira Stylist');
     $this->nailTech = SalonCalendar::employee($this->world, 'Noor Nails');
 

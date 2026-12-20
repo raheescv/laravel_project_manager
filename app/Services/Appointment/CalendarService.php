@@ -6,6 +6,7 @@ use App\Models\Appointment;
 use App\Models\AppointmentItem;
 use App\Models\Product;
 use App\Models\User;
+use App\Services\Employee\DutyHours;
 use App\Support\ProductColours;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
@@ -185,6 +186,24 @@ class CalendarService
     }
 
     /**
+     * When the salon is open and who is on duty, per day: the salon's hours
+     * ('H:i', null when closed, with the holiday's name) and each employee's
+     * day as DutyHours::resolve() gives it. The calendar shades the rest.
+     *
+     * @param  list<int>  $employeeIds
+     * @return array{hours: object, duty: object}
+     */
+    public function availability(CarbonInterface $from, CarbonInterface $to, array $employeeIds): array
+    {
+        $days = DutyHours::days($from, $to);
+
+        return [
+            'hours' => (object) collect($days)->mapWithKeys(fn (array $day): array => [$day['date'] => ['open' => $day['open'], 'close' => $day['close'], 'holiday' => $day['holiday']]])->all(),
+            'duty' => (object) array_map(fn (array $dates): object => (object) $dates, DutyHours::of($employeeIds, $days)),
+        ];
+    }
+
+    /**
      * The bookable services. Family heads with variants are left out: their
      * variants are booked instead, and carry their family and size / design /
      * colour so the calendar can show one card per family with a size picker.
@@ -261,6 +280,7 @@ class CalendarService
             ->all();
         $attributes = $this->bookingAttributes($data, $items);
         $this->guardClash($attributes['items']);
+        $this->guardDuty($attributes['items'], $data['status']);
 
         return [
             ...$attributes,
@@ -333,6 +353,7 @@ class CalendarService
         if (! in_array($data['status'], self::RELEASED_STATUSES, true)) {
             $this->guardClash($attributes['items'], $appointment->id);
         }
+        $this->guardDuty(array_values(array_filter($attributes['items'], fn (array $item): bool => self::moved($item, $lines->get($item['id'] ?? 0)))), $data['status']);
 
         return [
             ...$attributes,
@@ -359,6 +380,7 @@ class CalendarService
 
         $items = ServiceTimes::inSequence($items, $this->visibleWindow($appointment)[1]);
         $this->guardClash($items);
+        $this->guardDuty($items, $appointment->status);
 
         return $items;
     }
@@ -400,6 +422,41 @@ class CalendarService
         if ($clash) {
             throw new RuntimeException($clash);
         }
+    }
+
+    /**
+     * Refuses services planned when their employee is not on duty: the salon is
+     * closed, they are off, outside their hours or on a break (Employee → Duty
+     * Roster). A finished or released appointment is only being put right.
+     *
+     * @param  list<array<string, mixed>>  $items
+     *
+     * @throws RuntimeException
+     */
+    private function guardDuty(array $items, string $status): void
+    {
+        if ($status === 'completed' || in_array($status, self::RELEASED_STATUSES, true)) {
+            return;
+        }
+        $refusal = DutyHours::refusal($items);
+        if ($refusal) {
+            throw new RuntimeException($refusal);
+        }
+    }
+
+    /**
+     * Whether an edited service is new, or has another employee or time than
+     * its saved line: one left where it was keeps its place even when the
+     * roster has changed since.
+     *
+     * @param  array<string, mixed>  $item
+     */
+    private static function moved(array $item, ?AppointmentItem $line): bool
+    {
+        return ! $line
+            || (int) $line->employee_id !== (int) $item['employee_id']
+            || $line->start_time->format('Y-m-d H:i:s') !== $item['start_time']
+            || $line->end_time->format('Y-m-d H:i:s') !== $item['end_time'];
     }
 
     public static function minutesFor(?Product $service): int

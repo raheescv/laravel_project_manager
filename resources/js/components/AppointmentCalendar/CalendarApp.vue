@@ -109,9 +109,14 @@
                     :now-minutes="nowMinutes"
                     :movable="!!can.edit"
                     :why-not-to="whyNotTo"
+                    :salon-day="availability.hours[date]"
+                    :duty="availability.duty"
+                    :roster="rosterLinks"
                     @open="selectedId = $event"
                     @move="moveBooking"
                     @resize="resizeBooking"
+                    @mark-off="markOff"
+                    @off-days="offDays = $event"
                 />
                 <WeekGrid
                     v-else
@@ -122,6 +127,9 @@
                     :now-minutes="nowMinutes"
                     :movable="!!can.edit"
                     :why-not-on="whyNotOn"
+                    :salon-days="availability.hours"
+                    :duty="availability.duty"
+                    :only-staff="staffFilter.length === 1 ? staffFilter[0] : null"
                     @open="selectedId = $event"
                     @pick-day="pickDay"
                     @move="moveToDay"
@@ -162,6 +170,16 @@
             @checkout="checkout"
         />
 
+        <MarkOffModal
+            v-if="offDays"
+            :member="offDays"
+            :date="date"
+            :today="today"
+            :saving="markingOff"
+            @close="offDays = null"
+            @save="markOff"
+        />
+
         <BookingSheet
             v-if="booking"
             :mode="booking.mode"
@@ -183,11 +201,12 @@ import { useToast } from 'vue-toastification'
 import AppointmentDrawer from './AppointmentDrawer.vue'
 import BookingSheet from './BookingSheet.vue'
 import DayGrid from './DayGrid.vue'
+import MarkOffModal from './MarkOffModal.vue'
 import StaffAgenda from './StaffAgenda.vue'
 import SummaryRail from './SummaryRail.vue'
 import WeekGrid from './WeekGrid.vue'
 import { calendarApi, errorMessage, pageConfig } from './api.js'
-import { addDays, appointmentDate, busyStretches, clock, dateTimeAt, dayLabel, daysBetween, fromTo, initials, lastOf, LEGEND, lengthOf, minutesOf, openingHours, overlapping, RELEASED, servicePayload, serviceTotals, staffColour, STATUS, timeFormat, weekStart, windowOf } from './calendar.js'
+import { addDays, appointmentDate, busyStretches, clock, dateTimeAt, dayLabel, daysBetween, fromTo, initials, lastOf, LEGEND, lengthOf, minutesOf, offDutyReason, openingHours, overlapping, RELEASED, salonHours, servicePayload, serviceTotals, staffColour, STATUS, timeFormat, weekStart, windowOf } from './calendar.js'
 
 const STORAGE = { rail: 'appointment-calendar.rail', staff: 'appointment-calendar.staff', view: 'appointment-calendar.view' }
 
@@ -216,6 +235,8 @@ const staff = ref([])
 const appointments = ref([])
 const services = ref([])
 const busyDays = ref([])
+/** The salon's hours per date and each employee's duty per date (CalendarService::availability). */
+const availability = ref({ hours: {}, duty: {} })
 const loading = ref(false)
 const loaded = ref(false)
 const selectedId = ref(null)
@@ -270,10 +291,15 @@ const columns = computed(() => {
     return staffFilter.value.length ? all.filter((member) => staffFilter.value.includes(member.id)) : all
 })
 
-/** Visible hours: the Settings → Working Day hours of the shown day (or week), stretched to fit anything booked earlier or later. */
+/**
+ * Visible hours: the salon's hours on the shown day (or the days of the week it
+ * opens), stretched to fit anything booked earlier or later. A closed day shows
+ * the week's usual hours, shaded.
+ */
 const hours = computed(() => {
     const days = view.value === 'week' ? weekDays.value : [date.value]
-    const windows = days.map((day) => openingHours(pageConfig.workingHours, day))
+    const open = days.map((day) => salonHours(availability.value.hours[day])).filter(Boolean)
+    const windows = open.length ? open : days.map((day) => openingHours(pageConfig.workingHours, day))
     let start = Math.floor(Math.min(...windows.map((w) => w.open)) / 60)
     let end = Math.min(24, Math.ceil(Math.max(...windows.map((w) => w.close)) / 60))
     const scope = view.value === 'week' ? visibleAppointments.value : dayAppointments.value
@@ -311,6 +337,7 @@ async function load() {
         staff.value = data.staff
         appointments.value = data.appointments
         busyDays.value = data.busy_days
+        availability.value = { hours: data.hours ?? {}, duty: data.duty ?? {} }
         loaded.value = true
     } catch (error) {
         if (id === requestId) toast.error(errorMessage(error, 'Could not load the appointments.'))
@@ -357,8 +384,13 @@ async function setStatus({ id, status }) {
     }
 }
 
+/** Why an employee is not on duty from–to on a day (closed, off, off duty, on a break), or ''. */
+const offDutyOn = (staffId, day, from, to) => offDutyReason(availability.value.hours[day], availability.value.duty[staffId]?.[day], from, to)
+
 /** Why dragged services cannot go to an employee and start minute, as the server would refuse it; '' when they can. */
 function whyNotTo({ appointment, items, staffId: currentId, from: currentFrom, to }, staffId, from) {
+    const offDuty = offDutyOn(staffId, date.value, from, from + to - currentFrom)
+    if (offDuty) return offDuty
     const others = appointment.items.filter((item) => !items.some((moved) => moved.id === item.id))
     if (staffId !== currentId) {
         if (!staff.value.some((member) => member.id === staffId)) return 'Not in this branch'
@@ -441,6 +473,8 @@ function whyNotOn({ appointment, from: currentFrom }, day, from) {
     const others = appointments.value.filter((a) => a.id !== appointment.id)
     for (const item of appointment.items) {
         const slot = windowOf(item, appointmentDate(appointment))
+        const offDuty = offDutyOn(item.employee_id, day, slot.from + from - currentFrom, slot.to + from - currentFrom)
+        if (offDuty) return `${(item.employee || 'Staff').split(' ')[0]}: ${offDuty.toLowerCase()}`
         const clash = overlapping(busyStretches(others, item.employee_id, day), slot.from + from - currentFrom, slot.to + from - currentFrom)
         if (clash) return `${(item.employee || 'Staff').split(' ')[0]} busy ${fromTo(clash.from, clash.to)}`
     }
@@ -468,6 +502,38 @@ function resizeBooking({ block, to }) {
         `${block.customer} now ends at ${clock(to)}.`,
         'Could not change when the booking ends.'
     )
+}
+
+/** What the staff column menu offers: marking someone off (and back), and the roster page. */
+const rosterLinks = computed(() => ({
+    markOff: !!can.markOff,
+    url: can.roster ? (day) => `${pageConfig.urls.roster}?week=${day}` : null,
+}))
+/** The employee the "Off for several days" form is open for, or null. */
+const offDays = ref(null)
+const markingOff = ref(false)
+
+/**
+ * Marks an employee off from one day to another (or back on their weekly
+ * pattern), then reads the calendar again so the shading follows. Bookings
+ * they already have then are kept, and the toast says so.
+ */
+async function markOff({ staffId, from, to, off }) {
+    if (markingOff.value) return
+    markingOff.value = true
+    const name = staff.value.find((member) => member.id === staffId)?.name ?? 'They'
+    try {
+        const response = await calendarApi.markOff({ employee_id: staffId, from, to, off })
+        const { bookings } = response.data
+        if (bookings) toast.warning(`${response.message} ${name.split(' ')[0]} still has ${bookings} ${bookings === 1 ? 'booking' : 'bookings'} then. Move ${bookings === 1 ? 'it' : 'them'} to someone else.`, { timeout: 8000 })
+        else toast.success(`${name}: ${response.message.charAt(0).toLowerCase()}${response.message.slice(1)}`)
+        offDays.value = null
+        load()
+    } catch (error) {
+        toast.error(errorMessage(error, 'Could not change the duty roster.'))
+    } finally {
+        markingOff.value = false
+    }
 }
 
 async function checkout(id) {

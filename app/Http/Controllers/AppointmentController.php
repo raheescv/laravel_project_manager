@@ -55,6 +55,8 @@ class AppointmentController extends Controller
                 'delete' => $user->can('appointment.delete'),
                 'checkout' => $user->can('appointment.checkout') && ! $calendar->staffScoped(),
                 'list' => $user->can('appointment.view'),
+                'roster' => $user->can('employee duty roster.view') && ! $calendar->staffScoped(),
+                'markOff' => $user->can('employee duty roster.edit') && ! $calendar->staffScoped(),
             ],
             'statuses' => appointmentStatuses(),
             'workingHours' => (object) WorkingDay::schedule(),
@@ -69,6 +71,8 @@ class AppointmentController extends Controller
                 'checkout' => route('appointment::calendar.checkout', '__ID__'),
                 'customers' => route('account::list'),
                 'list' => route('appointment::list'),
+                'roster' => route('users::employee::duty-roster'),
+                'markOff' => route('users::employee::duty-roster.off'),
             ],
         ];
 
@@ -97,11 +101,13 @@ class AppointmentController extends Controller
         }
         $month = $request->filled('month') ? Carbon::parse($request->string('month').'-01') : $from;
         $calendar = $this->calendarFor();
+        $staff = $calendar->staff();
 
         return $this->sendSuccess([
-            'staff' => $calendar->staff(),
+            'staff' => $staff,
             'appointments' => $calendar->appointments($from, $to),
             'busy_days' => $calendar->busyDays($month),
+            ...$calendar->availability($from, $to, array_column($staff, 'id')),
         ], 'Appointments');
     }
 

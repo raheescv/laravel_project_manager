@@ -95,11 +95,50 @@ export const openingHours = (schedule, iso) => {
     return { open: Math.min(...week.map((w) => w.open)), close: Math.max(...week.map((w) => w.close)) }
 }
 
+/** Opening and closing minutes of a salon day ({ open, close } as 'HH:MM', from the calendar's `hours`), or null when it is closed. */
+export const salonHours = (day) => {
+    if (!day?.open || !day?.close) return null
+    const open = minutesOf(day.open)
+    const close = minutesOf(day.close)
+    return { open, close: close > open ? close : 1440 }
+}
+
+/**
+ * The stretches from `start` to `end` minutes of a day in which someone cannot
+ * be booked: the salon is closed, they are off, before or after their shift,
+ * or on a break. `day` is the salon's day ({ open, close, holiday }), `state`
+ * the employee's (DutyHours::resolve on the server), or undefined for the
+ * salon's hours alone. Each is { from, to, kind: closed | off | break, label }.
+ */
+export function offStretches(day, state, start = 0, end = 1440) {
+    if (!day) return []
+    const hours = salonHours(day)
+    const whole = (kind, label) => [{ from: start, to: end, kind, label }]
+    if (!hours) return whole('closed', day.holiday || 'Salon closed')
+    if (state?.kind === 'closed') return whole('closed', state.label)
+    if (state?.kind === 'off') return whole('off', state.label)
+    const on = state?.kind === 'on' ? state : { from: hours.open, to: hours.close, rest: null }
+    return [
+        { from: start, to: hours.open, kind: 'closed', label: 'Closed' },
+        { from: hours.open, to: on.from, kind: 'off', label: 'Off duty' },
+        on.rest && { from: on.rest[0], to: on.rest[1], kind: 'break', label: 'Break' },
+        { from: on.to, to: hours.close, kind: 'off', label: 'Off duty' },
+        { from: hours.close, to: end, kind: 'closed', label: 'Closed' },
+    ]
+        .filter(Boolean)
+        .map((stretch) => ({ ...stretch, from: Math.max(stretch.from, start), to: Math.min(stretch.to, end) }))
+        .filter((stretch) => stretch.to > stretch.from)
+}
+
+/** Why someone cannot take from–to by their duty, e.g. "Off duty" or "Day off", or ''. */
+export const offDutyReason = (day, state, from, to) => overlapping(offStretches(day, state, 0, 2880), from, to)?.label ?? ''
+
 /**
  * Start times a booking of `length` minutes can be offered between first and
  * last, one after the other: 120 minutes gives 12:00, 14:00, 16:00… A time that
- * runs into a `busy` stretch ({ from, to }) is marked, and the next one starts
- * as soon as that stretch is over.
+ * runs into a `busy` stretch ({ from, to }) is marked 'busy', or 'off' when the
+ * stretch is off duty ({ off: true }), and the next one starts as soon as that
+ * stretch is over.
  */
 export const startTimes = ({ first, last, length, busy = [] }) => {
     const step = Math.max(15, length || 30)
@@ -107,7 +146,7 @@ export const startTimes = ({ first, last, length, busy = [] }) => {
     let t = first
     while (t <= last && t + length <= 24 * 60) {
         const clashes = busy.filter((b) => b.from < t + length && b.to > t)
-        list.push({ time: hm(t), state: clashes.length ? 'busy' : '' })
+        list.push({ time: hm(t), state: clashes.some((b) => b.off) ? 'off' : clashes.length ? 'busy' : '' })
         t = clashes.length ? Math.ceil(Math.max(...clashes.map((b) => b.to)) / 5) * 5 : t + step
     }
     return list

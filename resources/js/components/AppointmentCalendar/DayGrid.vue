@@ -8,11 +8,30 @@
         <div v-else class="sax-grid" :style="{ '--n': columns.length, '--hours': hours.end - hours.start }">
             <div class="sax-hrow">
                 <div class="sax-corner"><i class="fa fa-clock-o"></i></div>
-                <div v-for="column in columns" :key="column.id" class="sax-sh" :class="{ 'drop-no': refused[column.id], 'drop-on': movesTo(column.id) }">
+                <div
+                    v-for="column in columns"
+                    :key="column.id"
+                    class="sax-sh"
+                    :class="{ 'drop-no': refused[column.id], 'drop-on': movesTo(column.id), away: !onDuty(column.id) }"
+                >
+                    <div v-if="menuOffers(column.id).length" class="sax-pop sax-shmenu">
+                        <button type="button" class="sax-ibtn sm" :class="{ on: menuFor === column.id }" :title="`Duty for ${column.name}`" :aria-label="`Duty for ${column.name}`" @click.stop="menuFor = menuFor === column.id ? null : column.id">
+                            <i class="fa fa-ellipsis-h"></i>
+                        </button>
+                        <div v-if="menuFor === column.id" class="sax-menu" @click.stop>
+                            <div class="sax-menu-h"><b>{{ column.name.split(' ')[0] }} · {{ dayLabel(date, { weekday: 'short', day: 'numeric', month: 'short' }) }}</b></div>
+                            <button v-for="offer in menuOffers(column.id)" :key="offer.key" type="button" class="sax-menu-item" :class="offer.tone" @click="choose(offer, column)">
+                                <i class="fa" :class="offer.icon"></i>{{ offer.label }}
+                            </button>
+                        </div>
+                    </div>
                     <span class="sax-av" :style="{ '--c': staffColour(column.id) }">{{ initials(column.name) }}</span>
                     <div class="sax-who">
                         <div class="sax-nm" :title="column.name">{{ column.name }}</div>
                         <div v-if="column.role" class="sax-rl">{{ column.role }}</div>
+                        <div v-if="dutyLine(column.id)" class="sax-duty" :class="dutyLine(column.id).kind" :title="dutyLine(column.id).title">
+                            <i class="fa" :class="dutyLine(column.id).icon"></i>{{ dutyLine(column.id).text }}
+                        </div>
                         <div class="sax-mt">
                             <span>{{ stats[column.id].count }} {{ stats[column.id].count === 1 ? 'appt' : 'appts' }}</span>
                             <span v-if="stats[column.id].minutes">· {{ span(stats[column.id].minutes) }}</span>
@@ -35,6 +54,16 @@
                     :class="{ 'drop-no': refused[column.id], 'drop-on': movesTo(column.id) }"
                     :data-column="column.id"
                 >
+                    <div
+                        v-for="band in bands[column.id]"
+                        :key="`${band.kind}-${band.from}`"
+                        class="sax-off"
+                        :class="[band.kind, { tall: band.to - band.from >= 45 }]"
+                        :style="{ top: lineAt(band.from), height: `calc(${(band.to - band.from) / 60} * var(--hpx))` }"
+                        :title="`${band.label} · ${fromTo(band.from, band.to)}`"
+                    >
+                        <span>{{ band.label }}</span>
+                    </div>
                     <template v-if="dropsOn(column.id)">
                         <div v-if="drag.mode === 'move'" class="sax-drop" :class="{ no: drag.reason }" :style="{ top: topOf(drag.from), height: drag.block.style.height }"></div>
                         <span class="sax-drop-tag" :class="{ no: drag.reason }" :style="{ top: topOf(drag.from) }">{{ drag.reason || dropLabel(column) }}</span>
@@ -71,8 +100,8 @@
 </template>
 
 <script setup>
-import { computed, nextTick, onMounted, ref, watch } from 'vue'
-import { ACTIVE, appointmentDate, blockTitle, clock, elapsedFill, fromTo, hourLabel, initials, lastOf, layoutLanes, lengthOf, minutesOf, RELEASED, span, staffColour, STATUS, windowOf } from './calendar.js'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { ACTIVE, appointmentDate, blockTitle, clock, dayLabel, elapsedFill, fromTo, hourLabel, initials, lastOf, layoutLanes, lengthOf, minutesOf, offStretches, RELEASED, salonHours, span, staffColour, STATUS, windowOf } from './calendar.js'
 import { useBookingDrag } from './useBookingDrag.js'
 
 const props = defineProps({
@@ -87,8 +116,14 @@ const props = defineProps({
     movable: { type: Boolean, default: false },
     /** (block, staffId, from) => why the booking cannot go to that employee and start minute, or ''. */
     whyNotTo: { type: Function, default: () => '' },
+    /** The salon's day ({ open, close, holiday }), undefined until it is known. */
+    salonDay: { type: Object, default: undefined },
+    /** Each employee's day by date: { [staffId]: { [date]: { kind, label, from, to, rest, once } } }. */
+    duty: { type: Object, default: () => ({}) },
+    /** What the column menu may offer: { markOff: bool, url: (date) => roster page, or null }. */
+    roster: { type: Object, default: () => ({}) },
 })
-const emit = defineEmits(['open', 'move', 'resize'])
+const emit = defineEmits(['open', 'move', 'resize', 'mark-off', 'off-days'])
 
 const scroller = ref(null)
 const { drag, start, wasDragged } = useBookingDrag({
@@ -133,6 +168,56 @@ const draggedFrom = computed(() => drag.value?.from ?? null)
 const refused = computed(() =>
     draggedBlock.value ? Object.fromEntries(props.columns.map((column) => [column.id, !!props.whyNotTo(draggedBlock.value, column.id, draggedFrom.value)])) : {}
 )
+
+const lineAt = (minutes) => `calc(${(minutes - props.hours.start * 60) / 60} * var(--hpx))`
+
+/** One employee's day as the roster has it, or undefined for someone who is not on it. */
+const stateOf = (staffId) => props.duty[staffId]?.[props.date]
+
+/** Whether the employee works at some point of the shown day. */
+const onDuty = (staffId) => {
+    const state = stateOf(staffId)
+    return !props.salonDay || !state || state.kind === 'on'
+}
+
+/** Per column, the dark stretches in which nobody can book them: salon closed, off, off duty, on a break. */
+const bands = computed(() =>
+    Object.fromEntries(props.columns.map((column) => [column.id, offStretches(props.salonDay, stateOf(column.id), props.hours.start * 60, props.hours.end * 60)]))
+)
+
+/** Under the name: the shift ("10:00 – 18:00", break in the title), or why they are away. */
+function dutyLine(staffId) {
+    const state = stateOf(staffId)
+    if (!props.salonDay || !state) return null
+    if (state.kind !== 'on') return { kind: 'away', icon: state.kind === 'closed' ? 'fa-lock' : 'fa-moon-o', text: state.label, title: state.label }
+    const rest = state.rest ? `Break ${fromTo(state.rest[0], state.rest[1])}` : ''
+    return { kind: state.once ? 'once' : '', icon: 'fa-clock-o', text: fromTo(state.from, state.to), title: [state.once ? 'Changed for this day' : state.label, rest].filter(Boolean).join(' · ') }
+}
+
+/** The column menu: off today (or back on duty), off for several days, and the roster page. */
+const menuFor = ref(null)
+function menuOffers(staffId) {
+    const state = stateOf(staffId)
+    const known = !!props.salonDay && !!state
+    const offers = []
+    if (props.roster.markOff && known && state.kind !== 'closed') {
+        offers.push(
+            state.kind === 'off' && state.once
+                ? { key: 'back', icon: 'fa-sun-o', label: 'Back on duty this day', mark: { off: false } }
+                : state.kind === 'on' && { key: 'off', icon: 'fa-moon-o', label: 'Mark off this day', tone: 'warn', mark: { off: true } }
+        )
+    }
+    if (props.roster.markOff && known) offers.push({ key: 'days', icon: 'fa-calendar', label: 'Off for several days…', days: true })
+    if (props.roster.url) offers.push({ key: 'roster', icon: 'fa-th', label: 'Open duty roster', href: props.roster.url(props.date) })
+    return offers.filter(Boolean)
+}
+function choose(offer, column) {
+    menuFor.value = null
+    if (offer.href) window.location.href = offer.href
+    else if (offer.days) emit('off-days', column)
+    else emit('mark-off', { staffId: column.id, from: props.date, to: props.date, ...offer.mark })
+}
+const closeMenu = () => (menuFor.value = null)
 
 const isToday = computed(() => props.date === props.today)
 const hourList = computed(() => Array.from({ length: props.hours.end - props.hours.start }, (_, i) => props.hours.start + i))
@@ -231,7 +316,7 @@ function scrollToFocus() {
     const element = scroller.value
     if (!element) return
     const hourPx = parseFloat(getComputedStyle(element).getPropertyValue('--hpx')) || 64
-    const first = props.appointments.length ? Math.min(...props.appointments.map((a) => minutesOf(a.start))) : 9 * 60
+    const first = props.appointments.length ? Math.min(...props.appointments.map((a) => minutesOf(a.start))) : (salonHours(props.salonDay)?.open ?? 9 * 60) + 30
     const focus = isToday.value ? Math.max(props.hours.start * 60, props.nowMinutes - 90) : first - 30
     element.scrollTop = Math.max(0, ((focus - props.hours.start * 60) / 60) * hourPx)
 }
@@ -249,5 +334,7 @@ watch(
 onMounted(() => {
     focusedDate = props.date
     nextTick(scrollToFocus)
+    document.addEventListener('click', closeMenu)
 })
+onBeforeUnmount(() => document.removeEventListener('click', closeMenu))
 </script>
