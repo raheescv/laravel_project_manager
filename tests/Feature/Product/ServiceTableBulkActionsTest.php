@@ -132,3 +132,36 @@ it('skips a service already used in sales and still deletes the rest', function 
     expect(Product::find($this->service->id))->not->toBeNull()
         ->and(Product::find($unused->id))->toBeNull();
 });
+
+it('select all picks only the filtered services, so delete leaves the rest', function (): void {
+    $attributes = ['tenant_id' => $this->world->tenant->id, 'unit_id' => $this->service->unit_id, 'department_id' => $this->service->department_id, 'main_category_id' => $this->service->main_category_id, 'type' => 'service'];
+    $haircut = Product::factory()->create([...$attributes, 'name' => 'Haircut Classic']);
+    $haircutKids = Product::factory()->create([...$attributes, 'name' => 'Haircut Kids']);
+    $facial = Product::factory()->create([...$attributes, 'name' => 'Facial Gold']);
+
+    $component = Livewire::test(Table::class)
+        ->set('search', 'Haircut')
+        ->set('selectAll', true);
+
+    expect(collect($component->get('selected'))->map(fn ($id) => (int) $id)->sort()->values()->all())
+        ->toBe(collect([$haircut->id, $haircutKids->id])->sort()->values()->all());
+
+    $component->call('delete')->assertDispatched('success');
+
+    expect(Product::find($haircut->id))->toBeNull()
+        ->and(Product::find($haircutKids->id))->toBeNull()
+        ->and(Product::find($facial->id))->not->toBeNull()
+        ->and(Product::find($this->service->id))->not->toBeNull();
+});
+
+it('narrows a select all selection when the filter changes', function (): void {
+    $attributes = ['tenant_id' => $this->world->tenant->id, 'unit_id' => $this->service->unit_id, 'department_id' => $this->service->department_id, 'main_category_id' => $this->service->main_category_id, 'type' => 'service'];
+    $haircut = Product::factory()->create([...$attributes, 'name' => 'Haircut Classic']);
+    Product::factory()->create([...$attributes, 'name' => 'Facial Gold']);
+
+    $component = Livewire::test(Table::class)
+        ->set('selectAll', true)
+        ->set('search', 'Haircut');
+
+    expect(collect($component->get('selected'))->map(fn ($id) => (int) $id)->all())->toBe([$haircut->id]);
+});

@@ -264,6 +264,7 @@ class Table extends Component
     {
         if (! in_array($key, ['selectAll', 'openFamilies', 'compact', 'columns']) && ! preg_match('/^(selected|columns)\..*/', $key)) {
             $this->resetPage();
+            $this->syncSelectAll();
         }
     }
 
@@ -272,6 +273,7 @@ class Table extends Component
     {
         if ($value === 'variants') {
             $this->groupVariants = false;
+            $this->syncSelectAll();
         }
     }
 
@@ -279,16 +281,27 @@ class Table extends Component
     {
         if ($value && $this->variant === 'variants') {
             $this->variant = '';
+            $this->syncSelectAll();
         }
     }
 
     public function updatedSelectAll($value)
     {
-        if ($value) {
-            $this->selected = Product::product()->latest()->limit(2000)->pluck('id')->toArray();
-        } else {
-            $this->selected = [];
+        $this->selected = $value ? $this->filteredSelection() : [];
+    }
+
+    /** With Select All on, keeps the selection equal to what the current filters list. */
+    private function syncSelectAll(): void
+    {
+        if ($this->selectAll) {
+            $this->selected = $this->filteredSelection();
         }
+    }
+
+    /** @return array<int, int> ids of the filtered products, in list order, capped at 2000 */
+    private function filteredSelection(): array
+    {
+        return $this->productsQuery()->select('products.id')->limit(2000)->pluck('products.id')->all();
     }
 
     /** Resets one filter chip; the browser clears the matching TomSelect. */
@@ -299,6 +312,7 @@ class Table extends Component
         }
         $this->{$key} = '';
         $this->resetPage();
+        $this->syncSelectAll();
         $this->dispatch('product-filters-cleared', keys: [$key]);
     }
 
@@ -311,6 +325,7 @@ class Table extends Component
         }
         $this->search = '';
         $this->resetPage();
+        $this->syncSelectAll();
         $this->dispatch('product-filters-cleared', keys: $keys);
     }
 

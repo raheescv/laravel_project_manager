@@ -204,3 +204,42 @@ it('shows the linked brand even when the legacy brand text column is filled', fu
         ->assertOk()
         ->assertSee('Linked Brand');
 });
+
+it('select all picks only the filtered products, so delete leaves the rest', function (): void {
+    $attributes = ['tenant_id' => $this->world->tenant->id, 'unit_id' => $this->world->product->unit_id, 'department_id' => $this->world->product->department_id, 'main_category_id' => $this->world->product->main_category_id];
+    $brand = Brand::query()->create(['tenant_id' => $this->world->tenant->id, 'name' => 'Filtered Brand']);
+    $branded = Product::factory()->create([...$attributes, 'brand_id' => $brand->id, 'name' => 'Branded One']);
+    $brandedToo = Product::factory()->create([...$attributes, 'brand_id' => $brand->id, 'name' => 'Branded Two']);
+    $other = Product::factory()->create([...$attributes, 'name' => 'Unbranded']);
+
+    $component = Livewire::test(Table::class)
+        ->set('brand_id', $brand->id)
+        ->set('selectAll', true);
+
+    expect(collect($component->get('selected'))->map(fn ($id) => (int) $id)->sort()->values()->all())
+        ->toBe(collect([$branded->id, $brandedToo->id])->sort()->values()->all());
+
+    $component->call('delete')->assertDispatched('success');
+
+    expect(Product::find($branded->id))->toBeNull()
+        ->and(Product::find($brandedToo->id))->toBeNull()
+        ->and(Product::find($other->id))->not->toBeNull()
+        ->and(Product::find($this->world->product->id))->not->toBeNull();
+});
+
+it('keeps a select all selection in step with the filters', function (): void {
+    $attributes = ['tenant_id' => $this->world->tenant->id, 'unit_id' => $this->world->product->unit_id, 'department_id' => $this->world->product->department_id, 'main_category_id' => $this->world->product->main_category_id];
+    $brand = Brand::query()->create(['tenant_id' => $this->world->tenant->id, 'name' => 'Filtered Brand']);
+    $branded = Product::factory()->create([...$attributes, 'brand_id' => $brand->id, 'name' => 'Branded One']);
+    Product::factory()->create([...$attributes, 'name' => 'Unbranded']);
+
+    $component = Livewire::test(Table::class)
+        ->set('selectAll', true)
+        ->set('brand_id', $brand->id);
+
+    expect(collect($component->get('selected'))->map(fn ($id) => (int) $id)->all())->toBe([$branded->id]);
+
+    $component->call('clearFilter', 'brand_id');
+
+    expect(count($component->get('selected')))->toBe(Product::query()->product()->count());
+});

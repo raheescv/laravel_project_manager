@@ -195,16 +195,21 @@ class Table extends Component
     {
         if (! in_array($key, ['selectAll', 'openFamilies']) && ! preg_match('/^(selected|columns|openFamilies)\..*/', $key)) {
             $this->resetPage();
+            if ($this->selectAll) {
+                $this->selected = $this->filteredSelection();
+            }
         }
     }
 
     public function updatedSelectAll($value)
     {
-        if ($value) {
-            $this->selected = Product::service()->latest()->limit(2000)->pluck('id')->toArray();
-        } else {
-            $this->selected = [];
-        }
+        $this->selected = $value ? $this->filteredSelection() : [];
+    }
+
+    /** @return array<int, int> ids of the filtered services, capped at 2000 */
+    private function filteredSelection(): array
+    {
+        return $this->filteredQuery()->latest()->limit(2000)->pluck('products.id')->all();
     }
 
     public function export()
@@ -247,11 +252,36 @@ class Table extends Component
 
     public function render()
     {
-        $search = trim((string) $this->search);
-        $data = Product::with(['department:id,name', 'mainCategory:id,name', 'subCategory:id,name'])
+        $data = $this->filteredQuery()
+            ->with(['department:id,name', 'mainCategory:id,name', 'subCategory:id,name'])
             ->withCount('variants')
-            ->when($this->groupVariants, fn (Builder $query) => $query->familyHeads())
             ->orderBy($this->sortField, $this->sortDirection)
+            ->latest()
+            ->paginate($this->limit);
+
+        $this->loadOpenFamilies($data->getCollection());
+        $rowVariants = $this->rowVariants($data->getCollection());
+
+        return view('livewire.service.table', [
+            'data' => $data,
+            'rowVariants' => $rowVariants,
+            'hasVariantData' => collect($rowVariants)->contains(fn (array $row) => $row['designs'] || $row['sizes'] || $row['colours']),
+            'colourPalette' => ProductColours::palette(),
+            'columnLabels' => $this->columnLabels(),
+        ]);
+    }
+
+    /**
+     * The services the list shows for the current search and filters, across every
+     * page. Select All works from this same query, so it never reaches past the filter.
+     */
+    private function filteredQuery(): Builder
+    {
+        $search = trim((string) $this->search);
+
+        return Product::query()
+            ->service()
+            ->when($this->groupVariants, fn (Builder $query) => $query->familyHeads())
             ->when($search !== '', fn (Builder $query) => $this->whereFamilyMatches($query, function (Builder $member) use ($search): void {
                 $member->where('name', 'like', "%{$search}%")
                     ->orWhere('name_arabic', 'like', "%{$search}%")
@@ -274,21 +304,7 @@ class Table extends Component
             })
             ->when($this->status ?? '', function ($query, $value) {
                 return $query->where('status', $value);
-            })
-            ->service()
-            ->latest()
-            ->paginate($this->limit);
-
-        $this->loadOpenFamilies($data->getCollection());
-        $rowVariants = $this->rowVariants($data->getCollection());
-
-        return view('livewire.service.table', [
-            'data' => $data,
-            'rowVariants' => $rowVariants,
-            'hasVariantData' => collect($rowVariants)->contains(fn (array $row) => $row['designs'] || $row['sizes'] || $row['colours']),
-            'colourPalette' => ProductColours::palette(),
-            'columnLabels' => $this->columnLabels(),
-        ]);
+            });
     }
 
     /**
