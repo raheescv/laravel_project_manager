@@ -111,6 +111,7 @@
                     :why-not-to="whyNotTo"
                     @open="selectedId = $event"
                     @move="moveBooking"
+                    @resize="resizeBooking"
                 />
                 <WeekGrid
                     v-else
@@ -119,8 +120,11 @@
                     :hours="hours"
                     :today="today"
                     :now-minutes="nowMinutes"
+                    :movable="!!can.edit"
+                    :why-not-on="whyNotOn"
                     @open="selectedId = $event"
                     @pick-day="pickDay"
+                    @move="moveToDay"
                 />
                 <div v-if="loading && loaded" class="sax-refresh"><i class="fa fa-refresh fa-spin"></i></div>
             </div>
@@ -183,7 +187,7 @@ import StaffAgenda from './StaffAgenda.vue'
 import SummaryRail from './SummaryRail.vue'
 import WeekGrid from './WeekGrid.vue'
 import { calendarApi, errorMessage, pageConfig } from './api.js'
-import { addDays, appointmentDate, busyStretches, clock, dateTimeAt, dayLabel, fromTo, hm, initials, LEGEND, lengthOf, minutesOf, overlapping, RELEASED, servicePayload, serviceTotals, staffColour, STATUS, timeFormat, weekStart, windowOf } from './calendar.js'
+import { addDays, appointmentDate, busyStretches, clock, dateTimeAt, dayLabel, daysBetween, fromTo, initials, lastOf, LEGEND, lengthOf, minutesOf, openingHours, overlapping, RELEASED, servicePayload, serviceTotals, staffColour, STATUS, timeFormat, weekStart, windowOf } from './calendar.js'
 
 const STORAGE = { rail: 'appointment-calendar.rail', staff: 'appointment-calendar.staff', view: 'appointment-calendar.view' }
 
@@ -266,10 +270,12 @@ const columns = computed(() => {
     return staffFilter.value.length ? all.filter((member) => staffFilter.value.includes(member.id)) : all
 })
 
-/** Visible hours: 08:00–22:00, stretched to fit anything booked earlier or later. */
+/** Visible hours: the Settings → Working Day hours of the shown day (or week), stretched to fit anything booked earlier or later. */
 const hours = computed(() => {
-    let start = 8
-    let end = 22
+    const days = view.value === 'week' ? weekDays.value : [date.value]
+    const windows = days.map((day) => openingHours(pageConfig.workingHours, day))
+    let start = Math.floor(Math.min(...windows.map((w) => w.open)) / 60)
+    let end = Math.min(24, Math.ceil(Math.max(...windows.map((w) => w.close)) / 60))
     const scope = view.value === 'week' ? visibleAppointments.value : dayAppointments.value
     scope.forEach((a) => {
         const from = minutesOf(a.start)
@@ -370,20 +376,22 @@ function whyNotTo({ appointment, items, staffId: currentId, from: currentFrom, t
 }
 
 /**
- * Saves dragged services: only they change employee and time, the rest of the
- * client's appointment stays where it is. The appointment is read again first,
- * so a page left open cannot undo a colleague's change.
+ * Saves a dragged card: only its services change, the rest of the client's
+ * appointment stays where it is. The appointment is read again first, so a
+ * page left open cannot undo a colleague's change.
+ *
+ * @param change  (line) => the line after the drag, for each of the card's services; a line has
+ *                from and minutes, from counted from the start of the day the booking was on
  */
-async function moveBooking({ block, staffId, from }) {
+async function saveDragged(block, change, saved, failed) {
     const { appointment } = block
-    const name = staffId === block.staffId ? null : staff.value.find((member) => member.id === staffId)?.name
     const day = appointmentDate(appointment)
     const wasAt = new Map(block.items.map((item) => [item.id, item]))
     const move = (items) =>
         items.map((item) => {
             const slot = windowOf(item, day)
             const line = { ...item, minutes: slot.to - slot.from, from: slot.from }
-            return wasAt.has(item.id) ? { ...line, from: slot.from + from - block.from, employee_id: staffId, employee: name ?? item.employee } : line
+            return wasAt.has(item.id) ? change(line) : line
         })
 
     const shown = move(appointment.items).map((line) => ({ ...line, start: dateTimeAt(day, line.from), end: dateTimeAt(day, line.from + line.minutes) }))
@@ -399,21 +407,67 @@ async function moveBooking({ block, staffId, from }) {
             return
         }
         const lines = move(fresh.items)
+        const [startDate, startTime] = dateTimeAt(day, Math.min(...lines.map((line) => line.from))).split(' ')
         const response = await calendarApi.update(fresh.id, {
             account_id: fresh.customer.id,
-            date: day,
-            start_time: hm(Math.min(...lines.map((line) => line.from))),
+            date: startDate,
+            start_time: startTime,
             status: fresh.status,
             notes: fresh.notes,
             items: lines.map((line) => servicePayload(day, line)),
         })
         replaceAppointment(response.data)
-        const moved = [name, from === block.from ? null : fromTo(from, from + block.to - block.from)].filter(Boolean).join(', ')
-        toast.success(`${block.customer} moved to ${moved}.`)
+        toast.success(saved)
     } catch (error) {
-        toast.error(errorMessage(error, 'Could not move the booking.'))
+        toast.error(errorMessage(error, failed))
         load()
     }
+}
+
+/** Dragged services go to another employee and/or start time, keeping their lengths. */
+function moveBooking({ block, staffId, from }) {
+    const name = staffId === block.staffId ? null : staff.value.find((member) => member.id === staffId)?.name
+    const moved = [name, from === block.from ? null : fromTo(from, from + block.to - block.from)].filter(Boolean).join(', ')
+    saveDragged(
+        block,
+        (line) => ({ ...line, from: line.from + from - block.from, employee_id: staffId, employee: name ?? line.employee }),
+        `${block.customer} moved to ${moved}.`,
+        'Could not move the booking.'
+    )
+}
+
+/** Why a whole booking cannot start on a day at a minute, as the server would refuse it; '' when it can. */
+function whyNotOn({ appointment, from: currentFrom }, day, from) {
+    const others = appointments.value.filter((a) => a.id !== appointment.id)
+    for (const item of appointment.items) {
+        const slot = windowOf(item, appointmentDate(appointment))
+        const clash = overlapping(busyStretches(others, item.employee_id, day), slot.from + from - currentFrom, slot.to + from - currentFrom)
+        if (clash) return `${(item.employee || 'Staff').split(' ')[0]} busy ${fromTo(clash.from, clash.to)}`
+    }
+    return ''
+}
+
+/** A booking dragged on the week grid: all its services go to that day and time, with the same staff. */
+function moveToDay({ block, day, from }) {
+    const gap = daysBetween(block.column, day) * 1440 + from - block.from
+    const moved = [day === block.column ? null : dayLabel(day, { weekday: 'short', day: 'numeric', month: 'short' }), from === block.from ? null : fromTo(from, from + block.to - block.from)]
+    saveDragged(
+        { ...block, items: block.appointment.items },
+        (line) => ({ ...line, from: line.from + gap }),
+        `${block.customer} moved to ${moved.filter(Boolean).join(', ')}.`,
+        'Could not move the booking.'
+    )
+}
+
+/** A card's bottom edge was dragged: its last service now ends at that minute. */
+function resizeBooking({ block, to }) {
+    const last = lastOf(block.items, appointmentDate(block.appointment))
+    saveDragged(
+        block,
+        (line) => (line.id === last.id ? { ...line, minutes: line.minutes + to - block.to } : line),
+        `${block.customer} now ends at ${clock(to)}.`,
+        'Could not change when the booking ends.'
+    )
 }
 
 async function checkout(id) {

@@ -9,17 +9,26 @@ const SNAP = 15
 const HOLD_TIME = 10
 
 /**
- * Dragging a booking on the day grid: sideways to another staff column, up or
- * down to another start time. A mouse drags at once; a finger holds the card
- * first, so swiping still scrolls.
+ * Dragging a booking on a time grid: sideways to another column (an employee
+ * on the day grid, a day on the week grid), up or down to another start time,
+ * or by its bottom edge to end it earlier or later. A mouse drags at once; a
+ * finger holds the card first, so swiping still scrolls.
  *
- * @param scroller   ref of the scrolling element; its columns carry data-staff
+ * Each block carries `column` (the key of the column it is in), `from`, `to`
+ * and `movable`; for a bottom edge also `shortestTo`.
+ *
+ * @param scroller   ref of the scrolling element; its columns carry data-column
  * @param hours      () => { start, end }, the hours the grid shows
- * @param whyNotTo   (block, staffId, from) => why the booking cannot go there, or ''
- * @param onDrop     (block, staffId, from) => void, only for a real and allowed move
+ * @param keyOf      (data-column value) => the column's key, as the blocks carry it
+ * @param whyNotTo   (block, column, from) => why the booking cannot go there, or ''
+ * @param onDrop     (block, column, from) => void, only for a real and allowed move
+ * @param onResize   (block, to) => void, only for a real and allowed new end
  */
-export function useBookingDrag({ scroller, hours, whyNotTo, onDrop }) {
-    /** { block, x, y, over, from, changed, reason } while a card is dragged: x and y in px, from in minutes. */
+export function useBookingDrag({ scroller, hours, keyOf = Number, whyNotTo, onDrop, onResize = () => {} }) {
+    /**
+     * While a card is dragged: { mode, block, x, y, over, from, to, changed, reason }.
+     * mode is 'move' or 'resize'; x and y in px; from and to in minutes.
+     */
     const drag = ref(null)
     let press = null
     let holdTimer = null
@@ -29,24 +38,32 @@ export function useBookingDrag({ scroller, hours, whyNotTo, onDrop }) {
     const columnAt = (x, y) => {
         const box = scroller.value.getBoundingClientRect()
         if (x < box.left || x > box.right || y < box.top || y > box.bottom) return null
-        const column = [...scroller.value.querySelectorAll('[data-staff]')].find((el) => {
+        const column = [...scroller.value.querySelectorAll('[data-column]')].find((el) => {
             const rect = el.getBoundingClientRect()
             return x >= rect.left && x < rect.right
         })
-        return column ? Number(column.dataset.staff) : null
+        return column ? keyOf(column.dataset.column) : null
     }
 
     function follow() {
         const { block } = press
+        if (press.mode === 'resize') {
+            const to = endAt(block, press.y - press.startY + scroller.value.scrollTop - press.startTop)
+            const changed = to !== block.to
+            drag.value = { mode: 'resize', block, x: 0, y: 0, over: block.column, from: block.from, to, changed, reason: changed ? whyNotTo({ ...block, to }, block.column, block.from) : '' }
+            return
+        }
         const over = columnAt(press.x, press.y)
         const from = startAt(block, press.y - press.startY + scroller.value.scrollTop - press.startTop)
-        const changed = over !== null && (over !== block.staffId || from !== block.from)
+        const changed = over !== null && (over !== block.column || from !== block.from)
         drag.value = {
+            mode: 'move',
             block,
             x: press.x - press.startX + scroller.value.scrollLeft - press.startLeft,
             y: ((from - block.from) / 60) * press.hourPx,
             over,
             from,
+            to: from + block.to - block.from,
             changed,
             reason: changed ? whyNotTo(block, over, from) : '',
         }
@@ -61,13 +78,23 @@ export function useBookingDrag({ scroller, hours, whyNotTo, onDrop }) {
         return Math.max(start * 60, Math.min(latest, Math.round((block.from + minutes) / SNAP) * SNAP))
     }
 
+    /** The end time a pull of the bottom edge asks for: never before block.shortestTo, nor after the shown hours. */
+    function endAt(block, pulled) {
+        const minutes = (pulled / press.hourPx) * 60
+        if (Math.abs(minutes) < HOLD_TIME) return block.to
+        const snapped = Math.round((block.to + minutes) / SNAP) * SNAP
+        return Math.max(block.shortestTo, Math.min(hours().end * 60, snapped))
+    }
+
     /** Keeps scrolling while the card is held near an edge. */
     function edgeScroll() {
         if (!drag.value) return
         const box = scroller.value.getBoundingClientRect()
         const { scrollLeft, scrollTop } = scroller.value
-        if (press.x > box.right - EDGE) scroller.value.scrollLeft += 12
-        else if (press.x < box.left + EDGE) scroller.value.scrollLeft -= 12
+        // A bottom edge only goes up and down.
+        const sideways = press.mode === 'move'
+        if (sideways && press.x > box.right - EDGE) scroller.value.scrollLeft += 12
+        else if (sideways && press.x < box.left + EDGE) scroller.value.scrollLeft -= 12
         // Only once the card is really pulled that way: a sideways drag low on the page keeps its time.
         const pulled = press.y - press.startY
         if (pulled > EDGE / 2 && press.y > box.bottom - EDGE / 2) scroller.value.scrollTop += 8
@@ -101,7 +128,9 @@ export function useBookingDrag({ scroller, hours, whyNotTo, onDrop }) {
         if (event.pointerId !== press?.pointerId) return
         const dropped = drag.value
         stop()
-        if (dropped?.changed && !dropped.reason) onDrop(dropped.block, dropped.over, dropped.from)
+        if (!dropped?.changed || dropped.reason) return
+        if (dropped.mode === 'resize') onResize(dropped.block, dropped.to)
+        else onDrop(dropped.block, dropped.over, dropped.from)
     }
 
     function stop() {
@@ -122,9 +151,11 @@ export function useBookingDrag({ scroller, hours, whyNotTo, onDrop }) {
 
     const onKey = (event) => event.key === 'Escape' && stop()
 
-    function start(event, block) {
+    /** mode 'move' drags the whole card; 'resize' drags its bottom edge. */
+    function start(event, block, mode = 'move') {
         if (!block.movable || event.button !== 0 || press) return
         press = {
+            mode,
             block,
             pointerId: event.pointerId,
             touch: event.pointerType !== 'mouse',
@@ -134,7 +165,7 @@ export function useBookingDrag({ scroller, hours, whyNotTo, onDrop }) {
             y: event.clientY,
             startLeft: scroller.value.scrollLeft,
             startTop: scroller.value.scrollTop,
-            hourPx: scroller.value.querySelector('[data-staff]').offsetHeight / (hours().end - hours().start),
+            hourPx: scroller.value.querySelector('[data-column]').offsetHeight / (hours().end - hours().start),
             headPx: scroller.value.querySelector('.sax-hrow')?.offsetHeight ?? 0,
         }
         if (press.touch) holdTimer = setTimeout(begin, TOUCH_HOLD)

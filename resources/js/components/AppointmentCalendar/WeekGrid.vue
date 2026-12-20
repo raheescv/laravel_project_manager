@@ -1,5 +1,5 @@
 <template>
-    <div class="sax-scroll">
+    <div ref="scroller" class="sax-scroll">
         <div class="sax-grid is-week" :style="{ '--n': 7, '--hours': hours.end - hours.start }">
             <div class="sax-hrow">
                 <div class="sax-corner"><i class="fa fa-clock-o"></i></div>
@@ -8,7 +8,7 @@
                     :key="day"
                     type="button"
                     class="sax-dh"
-                    :class="{ today: day === today }"
+                    :class="{ today: day === today, 'drop-no': refused[day], 'drop-on': movesTo(day) }"
                     title="Open this day"
                     @click="$emit('pick-day', day)"
                 >
@@ -22,18 +22,30 @@
                 <div class="sax-gut">
                     <span v-for="hour in hourList" :key="hour" :style="{ top: `calc(${hour - hours.start} * var(--hpx))` }">{{ hourLabel(hour) }}</span>
                 </div>
-                <div v-for="day in days" :key="day" class="sax-col" :class="{ today: day === today }">
+                <div
+                    v-for="day in days"
+                    :key="day"
+                    class="sax-col"
+                    :class="{ today: day === today, 'drop-no': refused[day], 'drop-on': movesTo(day) }"
+                    :data-column="day"
+                >
+                    <template v-if="dropsOn(day)">
+                        <div class="sax-drop" :class="{ no: drag.reason }" :style="{ top: topOf(drag.from), height: drag.block.style.height }"></div>
+                        <span class="sax-drop-tag" :class="{ no: drag.reason }" :style="{ top: topOf(drag.from) }">{{ drag.reason || dropLabel(day) }}</span>
+                    </template>
                     <button
                         v-for="block in perDay[day]"
                         :key="block.id"
                         type="button"
                         class="sax-ev"
-                        :class="[block.status, block.size]"
-                        :style="block.style"
-                        :title="blockTitle(block)"
-                        @click="$emit('open', block.id)"
+                        :class="[block.status, block.size, { movable: block.movable, dragging: isDragged(block) }]"
+                        :style="isDragged(block) ? { ...block.style, transform: `translate(${drag.x}px, ${drag.y}px)` } : block.style"
+                        :title="blockTitle(block, 'Drag to another day or time')"
+                        @pointerdown="start($event, block)"
+                        @dragstart.prevent
+                        @click="wasDragged() || $emit('open', block.id)"
                     >
-                        <span class="t">{{ block.time }}</span>
+                        <span class="t">{{ isDragged(block) ? fromTo(drag.from, drag.to) : block.time }}</span>
                         <span class="c">{{ block.customer }}</span>
                         <span class="sax-faces">
                             <span v-for="member in block.staff" :key="member.id" class="sax-av xs" :style="{ '--c': staffColour(member.id) }" :title="member.name">{{ initials(member.name) }}</span>
@@ -49,8 +61,9 @@
 </template>
 
 <script setup>
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { appointmentDate, blockTitle, dayLabel, fromTo, hourLabel, initials, layoutLanes, lengthOf, minutesOf, staffColour, STATUS } from './calendar.js'
+import { useBookingDrag } from './useBookingDrag.js'
 
 const props = defineProps({
     days: { type: Array, required: true },
@@ -58,8 +71,38 @@ const props = defineProps({
     hours: { type: Object, required: true },
     today: { type: String, required: true },
     nowMinutes: { type: Number, required: true },
+    /** Whether bookings may be dragged to another day or time. */
+    movable: { type: Boolean, default: false },
+    /** (block, day, from) => why the booking cannot start on that day at that minute, or ''. */
+    whyNotOn: { type: Function, default: () => '' },
 })
-defineEmits(['open', 'pick-day'])
+const emit = defineEmits(['open', 'pick-day', 'move'])
+
+const scroller = ref(null)
+const { drag, start, wasDragged } = useBookingDrag({
+    scroller,
+    hours: () => props.hours,
+    keyOf: String,
+    whyNotTo: (...move) => props.whyNotOn(...move),
+    onDrop: (block, day, from) => emit('move', { block, day, from }),
+})
+const isDragged = (block) => drag.value?.block.key === block.key
+const dropsOn = (day) => !!drag.value?.changed && drag.value.over === day
+const movesTo = (day) => dropsOn(day) && !drag.value.reason
+const topOf = (minutes) => `calc(${(minutes - props.hours.start * 60) / 60} * var(--hpx) + 2px)`
+
+/** "Move to Tue 22", "16:30 – 17:30", or "Tue 22 · 16:30 – 17:30" when both change. */
+function dropLabel(day) {
+    const { block, from, to } = drag.value
+    const name = dayLabel(day, { weekday: 'short', day: 'numeric' })
+    if (from === block.from) return `Move to ${name}`
+    return day === block.column ? fromTo(from, to) : `${name} · ${fromTo(from, to)}`
+}
+
+/** While a booking is dragged: the days it cannot start on at the time it is held at. */
+const draggedBlock = computed(() => drag.value?.block ?? null)
+const draggedFrom = computed(() => drag.value?.from ?? null)
+const refused = computed(() => (draggedBlock.value ? Object.fromEntries(props.days.map((day) => [day, !!props.whyNotOn(draggedBlock.value, day, draggedFrom.value)])) : {}))
 
 const hourList = computed(() => Array.from({ length: props.hours.end - props.hours.start }, (_, i) => props.hours.start + i))
 const showNow = computed(() => props.nowMinutes >= props.hours.start * 60 && props.nowMinutes <= props.hours.end * 60)
@@ -72,16 +115,20 @@ const perDay = computed(() => {
         const day = appointmentDate(appointment)
         if (!result[day]) return
         const from = minutesOf(appointment.start)
-        const to = Math.min(props.hours.end * 60, from + Math.max(20, lengthOf(appointment)))
+        const to = from + lengthOf(appointment)
         const staff = new Map()
         appointment.items.forEach((item) => staff.set(item.employee_id, { id: item.employee_id, name: item.employee || 'Staff' }))
         const status = STATUS[appointment.status] ?? STATUS.pending
         result[day].push({
+            key: appointment.id,
             id: appointment.id,
+            appointment,
+            column: day,
+            movable: props.movable && ['pending', 'confirmed'].includes(appointment.status),
             from,
             to,
             status: status.key,
-            time: fromTo(from, from + lengthOf(appointment)),
+            time: fromTo(from, to),
             customer: appointment.customer.name || 'Walk-in',
             services: appointment.items.map((item) => item.name).join(' · '),
             notes: (appointment.notes ?? '').trim(),
@@ -89,16 +136,17 @@ const perDay = computed(() => {
         })
     })
     Object.keys(result).forEach((day) => {
-        result[day] = layoutLanes(result[day]).map((block) => {
-            const minutes = block.to - block.from
+        const shown = result[day].map((block) => ({ block, from: block.from, to: Math.min(props.hours.end * 60, Math.max(block.to, block.from + 20)) }))
+        result[day] = layoutLanes(shown).map(({ block, from, to, lane, lanes }) => {
+            const minutes = to - from
             return {
                 ...block,
                 size: minutes <= 30 ? 'xs' : 'sm',
                 style: {
-                    top: `calc(${(block.from - props.hours.start * 60) / 60} * var(--hpx) + 2px)`,
+                    top: topOf(block.from),
                     height: `calc(${minutes / 60} * var(--hpx) - 4px)`,
-                    left: `calc(${(block.lane / block.lanes) * 100}% + 3px)`,
-                    width: `calc(${100 / block.lanes}% - 6px)`,
+                    left: `calc(${(lane / lanes) * 100}% + 3px)`,
+                    width: `calc(${100 / lanes}% - 6px)`,
                 },
             }
         })

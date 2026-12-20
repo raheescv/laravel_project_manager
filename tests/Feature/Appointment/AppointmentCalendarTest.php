@@ -4,8 +4,10 @@ use App\Livewire\Appointment\Page;
 use App\Livewire\Appointment\Table;
 use App\Models\Appointment;
 use App\Models\AppointmentItem;
+use App\Models\Product;
 use App\Models\Sale;
 use App\Models\User;
+use App\Models\WorkingDay;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
 use Livewire\Livewire;
@@ -50,6 +52,21 @@ it('renders the calendar page with its Vue config', function (): void {
         ->assertSee('appointment-calendar-app', false)
         ->assertSee('calendar\/__ID__\/status', false)
         ->assertDontSee('AppointmentBookingModal', false);
+});
+
+it('sends the Settings → Working Day hours so the grid opens and closes with the company', function (): void {
+    WorkingDay::query()->delete();
+    WorkingDay::create(['day_name' => 'Monday', 'is_working' => true, 'start_time' => '10:00:00', 'end_time' => '22:00:00', 'order_no' => 1]);
+    WorkingDay::create(['day_name' => 'Wednesday', 'is_working' => true, 'start_time' => '10:00', 'end_time' => '20:00', 'order_no' => 3]);
+    WorkingDay::create(['day_name' => 'Friday', 'is_working' => false, 'start_time' => '09:00', 'end_time' => '18:00', 'order_no' => 5]);
+
+    calendarAs($this->admin)
+        ->get($this->world->url('/appointment/employee-calendar'))
+        ->assertSuccessful()
+        ->assertViewHas('config', fn (array $config): bool => (array) $config['workingHours'] === [
+            1 => ['start_time' => '10:00', 'end_time' => '22:00'],
+            3 => ['start_time' => '10:00', 'end_time' => '20:00'],
+        ]);
 });
 
 it('gives an admin every staff column with phone numbers and prices', function (): void {
@@ -476,6 +493,46 @@ it('moves one service of a booking and leaves the other where it is', function (
     expect(serviceTimes($appointment))->toBe([$this->cut->id => '10:00-10:45', $this->colour->id => '14:00-15:00']);
 });
 
+it('lengthens a dragged service up to the next booking of its employee, leaving the other service alone', function (): void {
+    $appointment = SalonCalendar::appointment($this->world, "{$this->date} 10:00", "{$this->date} 11:45", [[$this->cut, $this->stylist], [$this->colour, $this->colourist]]);
+    SalonCalendar::appointment($this->world, "{$this->date} 11:30", "{$this->date} 12:15", [[$this->cut, $this->stylist]]);
+    [$cut, $colour] = $appointment->items()->orderBy('id')->get();
+    $endsAfter = fn (int $minutes): array => ['items' => [
+        ['id' => $cut->id, 'service_id' => $this->cut->id, 'employee_id' => $this->stylist->id, 'start_time' => "{$this->date} 10:00", 'minutes' => $minutes],
+        ['id' => $colour->id, 'service_id' => $this->colour->id, 'employee_id' => $this->colourist->id, 'start_time' => "{$this->date} 10:45", 'minutes' => 60],
+    ]];
+
+    editBooking($this->admin, $appointment, $endsAfter(90))->assertSuccessful();
+    expect(serviceTimes($appointment))->toBe([$this->cut->id => '10:00-11:30', $this->colour->id => '10:45-11:45']);
+
+    editBooking($this->admin, $appointment, $endsAfter(105))
+        ->assertUnprocessable()
+        ->assertJsonPath('message', fn (string $message): bool => str_contains($message, 'Amira Stylist is busy'));
+    expect(serviceTimes($appointment))->toBe([$this->cut->id => '10:00-11:30', $this->colour->id => '10:45-11:45']);
+});
+
+it('moves a whole booking to another day with the same staff and gaps, unless one of them is busy there', function (): void {
+    $appointment = SalonCalendar::appointment($this->world, "{$this->date} 10:00", "{$this->date} 11:45", [[$this->cut, $this->stylist], [$this->colour, $this->colourist]]);
+    [$cut, $colour] = $appointment->items()->orderBy('id')->get();
+    $nextDay = Carbon::parse($this->date)->addDay()->toDateString();
+    SalonCalendar::appointment($this->world, "{$nextDay} 16:00", "{$nextDay} 17:00", [[$this->colour, $this->colourist]]);
+    $on = fn (string $start, string $then): array => ['date' => $nextDay, 'start_time' => $start, 'items' => [
+        ['id' => $cut->id, 'service_id' => $this->cut->id, 'employee_id' => $this->stylist->id, 'start_time' => "{$nextDay} {$start}", 'minutes' => 45],
+        ['id' => $colour->id, 'service_id' => $this->colour->id, 'employee_id' => $this->colourist->id, 'start_time' => "{$nextDay} {$then}", 'minutes' => 60],
+    ]];
+
+    editBooking($this->admin, $appointment, $on('15:00', '15:45'))
+        ->assertUnprocessable()
+        ->assertJsonPath('message', fn (string $message): bool => str_contains($message, 'Noor Colourist is busy'));
+
+    editBooking($this->admin, $appointment, $on('13:00', '13:45'))
+        ->assertSuccessful()
+        ->assertJsonPath('data.start', "{$nextDay} 13:00")
+        ->assertJsonPath('data.end', "{$nextDay} 14:45");
+    expect(serviceTimes($appointment))->toBe([$this->cut->id => '13:00-13:45', $this->colour->id => '13:45-14:45'])
+        ->and($appointment->items()->orderBy('id')->pluck('employee_id')->all())->toBe([$this->stylist->id, $this->colourist->id]);
+});
+
 it('adds a service at a time of its own', function (): void {
     $appointment = SalonCalendar::appointment($this->world, "{$this->date} 10:00", "{$this->date} 10:45", [[$this->cut, $this->stylist]]);
 
@@ -531,4 +588,134 @@ it('gives the services of existing appointments their times when upgrading', fun
 
     expect(serviceTimes($exact))->toBe([$this->cut->id => '10:00-10:45', $this->colour->id => '10:45-11:45'])
         ->and(serviceTimes($stretched))->toBe([$this->cut->id => '13:00-14:30', $this->colour->id => '14:30-16:30']);
+});
+
+/**
+ * A client of their own (not the shared walk-in account) for the history panel.
+ */
+function namedClient(string $name): int
+{
+    $walkIn = DB::table('accounts')->find(test()->customer);
+
+    return DB::table('accounts')->insertGetId([
+        'tenant_id' => $walkIn->tenant_id,
+        'account_category_id' => $walkIn->account_category_id,
+        'account_type' => 'asset',
+        'model' => 'customer',
+        'name' => $name,
+        'mobile' => '55598765',
+        'created_at' => now(),
+        'updated_at' => now(),
+    ]);
+}
+
+/**
+ * A completed till sale of services to the client, one line per [service, employee].
+ *
+ * @param  list<array{0: Product, 1: User}>  $lines
+ */
+function serviceSale(int $accountId, string $date, string $invoiceNo, array $lines): int
+{
+    $world = test()->world;
+    $saleId = DB::table('sales')->insertGetId([
+        'tenant_id' => $world->tenant->id,
+        'branch_id' => $world->branch->id,
+        'account_id' => $accountId,
+        'invoice_no' => $invoiceNo,
+        'date' => $date,
+        'status' => 'completed',
+        'created_by' => $world->user->id,
+        'created_at' => "{$date} 15:00:00",
+        'updated_at' => "{$date} 15:00:00",
+    ]);
+    foreach ($lines as [$service, $employee]) {
+        DB::table('sale_items')->insert([
+            'tenant_id' => $world->tenant->id,
+            'sale_id' => $saleId,
+            'employee_id' => $employee->id,
+            'inventory_id' => 0,
+            'product_id' => $service->id,
+            'unit_id' => $service->unit_id,
+            'unit_price' => $service->mrp,
+            'quantity' => 1,
+            'discount' => 0,
+            'tax' => 0,
+            'created_by' => $world->user->id,
+            'updated_by' => $world->user->id,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+    }
+
+    return $saleId;
+}
+
+it('shows a client\'s earlier appointments and service sales with dates and staff, newest first', function (): void {
+    $client = namedClient('Blogger');
+    $lastMonth = Carbon::today()->subMonth()->toDateString();
+    $lastWeek = Carbon::today()->subWeek()->toDateString();
+    $earlier = SalonCalendar::appointment($this->world, "{$lastMonth} 10:00", "{$lastMonth} 11:45", [[$this->cut, $this->stylist], [$this->colour, $this->colourist]], 'completed');
+    $checkedOut = SalonCalendar::appointment($this->world, "{$lastWeek} 12:00", "{$lastWeek} 12:45", [[$this->cut, $this->colourist]], 'completed');
+    $current = SalonCalendar::appointment($this->world, "{$this->date} 18:30", "{$this->date} 19:15", [[$this->cut, $this->stylist]]);
+    $someoneElse = SalonCalendar::appointment($this->world, "{$lastWeek} 09:00", "{$lastWeek} 09:45", [[$this->cut, $this->stylist]], 'completed');
+    Appointment::query()->whereKey([$earlier->id, $checkedOut->id, $current->id])->update(['account_id' => $client]);
+
+    $tillSale = serviceSale($client, Carbon::today()->subDays(3)->toDateString(), 'INV-77', [[$this->colour, $this->stylist]]);
+    $checkedOut->update(['sale_id' => serviceSale($client, $lastWeek, 'INV-70', [[$this->cut, $this->colourist]])]);
+
+    $history = calendarAs($this->admin)
+        ->getJson($this->world->url("/appointment/calendar/{$current->id}/history"))
+        ->assertSuccessful()
+        ->json('data');
+
+    expect($history['walk_in'])->toBeFalse()
+        ->and($history['customer']['name'])->toBe('Blogger')
+        ->and(array_column($history['visits'], 'key'))->toBe(["sale-{$tillSale}", "appointment-{$checkedOut->id}", "appointment-{$earlier->id}"])
+        ->and($history['visits'][0])->toMatchArray(['kind' => 'sale', 'reference' => 'INV-77', 'total' => 150.0])
+        ->and($history['visits'][0]['services'][0])->toMatchArray(['name' => 'Colour', 'employee' => 'Amira Stylist'])
+        ->and($history['visits'][2])->toMatchArray(['date' => $lastMonth, 'time' => '10:00', 'status' => 'completed', 'total' => 230.0])
+        ->and(array_column($history['visits'][2]['services'], 'employee'))->toBe(['Amira Stylist', 'Noor Colourist'])
+        ->and(array_column($history['visits'][2]['services'], 'minutes'))->toBe([45, 60])
+        ->and($history['summary'])->toMatchArray(['visits' => 3, 'last_visit' => Carbon::today()->subDays(3)->toDateString(), 'first_visit' => $lastMonth, 'upcoming' => 0])
+        ->and((float) $history['summary']['spent'])->toBe(460.0)
+        ->and((float) $history['summary']['average'])->toBe(153.33)
+        ->and($history['summary']['top_staff']['count'])->toBe(2)
+        ->and($history['summary']['top_service']['count'])->toBe(2)
+        ->and($history['visits'][1])->toMatchArray(['reference' => 'INV-70', 'booked_by' => $this->admin->name])
+        ->and($history['visits'][2]['services'][1])->toMatchArray(['from' => '10:45', 'to' => '11:45'])
+        ->and(collect($history['visits'])->pluck('key'))->not->toContain("appointment-{$someoneElse->id}");
+});
+
+it('hides prices in the client history from a staff-scoped employee', function (): void {
+    $client = namedClient('Blogger');
+    $lastWeek = Carbon::today()->subWeek()->toDateString();
+    $earlier = SalonCalendar::appointment($this->world, "{$lastWeek} 10:00", "{$lastWeek} 10:45", [[$this->cut, $this->colourist]], 'completed');
+    $current = SalonCalendar::appointment($this->world, "{$this->date} 10:00", "{$this->date} 10:45", [[$this->cut, $this->stylist]]);
+    Appointment::query()->whereKey([$earlier->id, $current->id])->update(['account_id' => $client]);
+
+    $history = calendarAs($this->stylist)
+        ->getJson($this->world->url("/appointment/calendar/{$current->id}/history"))
+        ->assertSuccessful()
+        ->json('data');
+
+    expect($history['visits'])->toHaveCount(1)
+        ->and($history['visits'][0]['total'])->toBeNull()
+        ->and($history['visits'][0]['services'][0])->toMatchArray(['name' => 'Haircut', 'employee' => 'Noor Colourist', 'price' => null])
+        ->and($history['summary']['spent'])->toBeNull();
+});
+
+it('has no history for the shared walk-in account and none for appointments the viewer cannot see', function (): void {
+    $walkIn = SalonCalendar::appointment($this->world, "{$this->date} 10:00", "{$this->date} 10:45", [[$this->cut, $this->stylist]]);
+    SalonCalendar::appointment($this->world, "{$this->date} 12:00", "{$this->date} 12:45", [[$this->cut, $this->stylist]], 'completed');
+    $notTheirs = SalonCalendar::appointment($this->world, "{$this->date} 14:00", "{$this->date} 14:45", [[$this->colour, $this->colourist]]);
+
+    calendarAs($this->admin)
+        ->getJson($this->world->url("/appointment/calendar/{$walkIn->id}/history"))
+        ->assertSuccessful()
+        ->assertJsonPath('data.walk_in', true)
+        ->assertJsonPath('data.visits', []);
+
+    calendarAs($this->stylist)
+        ->getJson($this->world->url("/appointment/calendar/{$notTheirs->id}/history"))
+        ->assertNotFound();
 });

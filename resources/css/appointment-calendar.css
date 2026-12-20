@@ -560,10 +560,32 @@
 /* dragging a booking to another employee or start time */
 .sax-ev.movable { cursor: grab; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 .sax-ev.dragging { z-index: 4; cursor: grabbing; transition: none; opacity: .92; box-shadow: 0 18px 30px -12px rgba(0, 0, 0, .5); }
+/* the bottom edge: drag to change when the booking ends */
+.sax-grip { position: absolute; left: 0; right: 0; bottom: 0; height: 9px; cursor: ns-resize; touch-action: none; }
+.sax-grip::after {
+    content: '';
+    position: absolute;
+    left: 50%;
+    bottom: 3px;
+    width: 26px;
+    height: 3px;
+    margin-left: -13px;
+    border-radius: 2px;
+    background: var(--st);
+    opacity: 0;
+    transition: opacity .12s;
+}
+.sax-ev:hover .sax-grip::after, .sax-ev.resizing .sax-grip::after { opacity: .6; }
+.sax-ev.resizing { cursor: ns-resize; transform: none; }
+.sax-ev.refused { border-color: var(--now); box-shadow: 0 0 0 1px var(--now); }
+@media (hover: none) {
+    .sax-grip { height: 14px; }
+    .sax-grip::after { opacity: .4; }
+}
 .sax-sh, .sax-col { transition: background-color .12s, opacity .12s; }
-.sax-sh.drop-no { opacity: .4; }
+.sax-sh.drop-no, .sax-dh.drop-no { opacity: .4; }
 .sax-col.drop-no { background-color: color-mix(in srgb, var(--text) 5%, transparent); }
-.sax-sh.drop-on { background-color: var(--surface); box-shadow: inset 2px 0 var(--acc), inset -2px 0 var(--acc), inset 0 2px var(--acc); }
+.sax-sh.drop-on, .sax-dh.drop-on { background-color: var(--surface); box-shadow: inset 2px 0 var(--acc), inset -2px 0 var(--acc), inset 0 2px var(--acc); }
 .sax-col.drop-on { background-color: var(--surface); box-shadow: inset 2px 0 var(--acc), inset -2px 0 var(--acc); }
 .sax-drop { position: absolute; left: 4px; right: 4px; border: 2px dashed var(--acc); border-radius: 10px; pointer-events: none; }
 .sax-drop.no { border-color: var(--now); }
@@ -894,6 +916,57 @@
 .sax-svrow .sd { color: var(--text-3); font-size: 11px; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .sax-svrow .sp { min-width: 64px; text-align: right; font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .sax-svtot { display: flex; justify-content: space-between; margin-top: 8px; padding-top: 10px; border-top: 1px solid var(--border); font-weight: 700; font-variant-numeric: tabular-nums; }
+.sax-histbtn { margin-left: auto; }
+.sax-drawer.wide { width: min(980px, calc(100vw - 48px)); }
+.sax-history { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+.sax-history .sax-dh { padding: 16px 24px 18px; }
+.sax-history .hh-who { display: flex; align-items: center; gap: 14px; margin-top: 14px; }
+.sax-history .hh-who .sax-av { width: 48px; height: 48px; font-size: 17px; }
+.sax-history .hh-who .big { margin: 0; font-size: 30px; line-height: 1.1; }
+.sax-history .hh-who .sub .fa { font-size: 11px; color: var(--text-3); }
+.sax-hstats { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 8px; margin-top: 16px; }
+.sax-hstats > div { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border-radius: 13px; background: var(--surface); border: 1px solid var(--border); min-width: 0; }
+.sax-hstats span { font-size: 9.5px; font-weight: 700; letter-spacing: .09em; text-transform: uppercase; color: var(--text-3); }
+.sax-hstats b { font-size: 16px; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sax-hstats small { font-size: 11px; line-height: 1.3; color: var(--text-3); }
+.sax-hfilters { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 12px 24px; border-bottom: 1px solid var(--border); background: var(--surface-2); }
+.sax-hfilters .sax-inp { flex: 1 1 240px; background: var(--surface); }
+.sax-hfilters .sax-seg { background: var(--surface); }
+.sax-hfilters .sax-seg button b { margin-left: 5px; font-size: 10px; color: var(--text-3); font-variant-numeric: tabular-nums; }
+.sax-hfilters .hf-count { margin-left: auto; display: flex; align-items: center; gap: 10px; font-size: 12px; color: var(--text-3); }
+.sax-hfilters .hf-count b { color: var(--text); }
+.sax-hfilters .sax-link .fa { margin-right: 4px; }
+.sax-sel { position: relative; display: flex; align-items: center; gap: 8px; height: 36px; margin: 0; padding: 0 10px 0 12px; border-radius: 11px; border: 1px solid var(--border-2); background: var(--surface); color: var(--text-3); }
+.sax-sel select { border: 0; outline: 0; background: none; font: inherit; font-size: 13px; color: var(--text); max-width: 180px; cursor: pointer; }
+.sax-sel:focus-within { border-color: var(--acc); box-shadow: 0 0 0 3px color-mix(in srgb, var(--acc) 18%, transparent); }
+.sax-history .sax-db { padding: 4px 24px 24px; }
+.sax-hmonth h5 { position: sticky; top: 0; z-index: 1; display: flex; align-items: baseline; gap: 8px; margin: 0; padding: 16px 0 8px; background: var(--surface); font-family: var(--serif); font-weight: 400; font-size: 17px; color: var(--text); }
+.sax-hmonth h5 span { font-family: inherit; font-size: 11px; color: var(--text-3); font-family: system-ui, sans-serif; }
+.sax-visit { display: flex; gap: 14px; margin-bottom: 10px; padding: 12px 14px; border-radius: 15px; border: 1px solid var(--border); border-left: 4px solid var(--st, var(--border-2)); background: var(--surface); }
+.sax-visit .vdate { flex: none; width: 54px; display: flex; flex-direction: column; align-items: center; padding: 6px 0; border-radius: 12px; background: color-mix(in srgb, var(--st, var(--acc)) 10%, var(--surface)); color: var(--st-ink, var(--text)); line-height: 1.1; }
+.sax-visit .vdate b { font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.sax-visit .vdate span { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; }
+.sax-visit .vdate small { margin-top: 2px; font-size: 10px; opacity: .8; }
+.sax-visit .vbody { flex: 1; min-width: 0; }
+.sax-visit .vh { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+.sax-visit .vd { min-width: 0; }
+.sax-visit .vd b { display: block; font-size: 14px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.sax-visit .vd small { display: block; color: var(--text-3); font-size: 11px; }
+.sax-htable { margin-top: 8px; border-top: 1px solid var(--border); }
+.sax-htable .hr { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1.1fr) 130px 60px 90px; align-items: center; gap: 10px; padding: 7px 0; font-size: 12.5px; }
+.sax-htable .hr + .hr { border-top: 1px dashed var(--border); }
+.sax-htable .hr.dim { opacity: .4; }
+.sax-htable .hs { display: flex; align-items: center; gap: 9px; min-width: 0; font-weight: 600; }
+.sax-htable .hs .si { width: 26px; height: 26px; border-radius: 8px; flex: none; }
+.sax-htable .he { display: flex; align-items: center; gap: 7px; min-width: 0; color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sax-htable .he .sax-av { width: 22px; height: 22px; font-size: 9px; flex: none; }
+.sax-htable .ht, .sax-htable .hm { color: var(--text-3); font-size: 11.5px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.sax-htable .hp { text-align: right; font-weight: 700; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.sax-visit .vf { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; padding-top: 8px; border-top: 1px solid var(--border); font-size: 11.5px; color: var(--text-3); }
+.sax-visit .vf .fa { margin-right: 5px; }
+.sax-visit .vf .vt { margin-left: auto; color: var(--text); font-size: 13px; font-variant-numeric: tabular-nums; }
+.sax-visit .sax-note { margin-top: 8px; }
+.sax-hmore { display: flex; margin: 6px auto 0; }
 .sax-note { padding: 10px 12px; border-radius: 11px; background: var(--surface-2); color: var(--text-2); font-size: 12px; line-height: 1.55; white-space: pre-line; }
 .sax-df { display: flex; gap: 8px; padding: 12px 18px 16px; border-top: 1px solid var(--border); }
 .sax-df .sax-pop .sax-gbtn { width: 40px; padding: 0; justify-content: center; }
@@ -1313,6 +1386,26 @@
         position: relative;
         animation-name: sax-rise;
     }
+    .sax-drawer.wide { width: 100%; height: 96%; max-height: 96%; }
+    .sax-history .sax-dh, .sax-hfilters { padding-left: 16px; padding-right: 16px; }
+    .sax-history .sax-db { padding: 2px 16px 16px; }
+    .sax-history .hh-who .big { font-size: 24px; }
+    .sax-hstats { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin-top: 12px; }
+    .sax-hstats > div { padding: 7px 9px; border-radius: 11px; }
+    .sax-hstats span { font-size: 8.5px; letter-spacing: .06em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .sax-hstats b { font-size: 13px; }
+    .sax-hstats small { display: none; }
+    .sax-hfilters .sax-inp { flex-basis: 100%; }
+    .sax-hfilters .sax-sel { flex: 1 1 40%; min-width: 0; }
+    .sax-hfilters .sax-sel select { max-width: none; width: 100%; }
+    .sax-hfilters .hf-count { margin-left: 0; width: 100%; }
+    .sax-hfilters .sax-seg { overflow-x: auto; max-width: 100%; }
+    .sax-visit { gap: 10px; padding: 10px; }
+    .sax-visit .vdate { width: 44px; }
+    .sax-htable .hr { grid-template-columns: minmax(0, 1fr) auto; row-gap: 2px; }
+    .sax-htable .he { grid-column: 1; }
+    .sax-htable .ht, .sax-htable .hm { display: none; }
+    .sax-htable .hp { grid-row: 1; grid-column: 2; }
     .sax-drawer::before {
         content: "";
         position: absolute;

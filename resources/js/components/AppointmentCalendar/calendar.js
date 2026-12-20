@@ -58,6 +58,23 @@ export const minutesOf = (value) => {
 }
 
 /**
+ * Opening and closing minutes of a day from Settings → Working Day ({ dayIndex: { start_time, end_time } }, 0 = Sunday).
+ * A closed day, or a week with nothing set, borrows the widest hours of the week, then 08:00–22:00.
+ */
+export const openingHours = (schedule, iso) => {
+    const toWindow = (day) => {
+        const open = minutesOf(day.start_time)
+        const close = minutesOf(day.end_time)
+        return { open, close: close > open ? close : 1440 }
+    }
+    const today = schedule?.[parseDate(iso).getDay()]
+    if (today) return toWindow(today)
+    const week = Object.values(schedule ?? {}).map(toWindow)
+    if (!week.length) return { open: 8 * 60, close: 22 * 60 }
+    return { open: Math.min(...week.map((w) => w.open)), close: Math.max(...week.map((w) => w.close)) }
+}
+
+/**
  * Start times a booking of `length` minutes can be offered between first and
  * last, one after the other: 120 minutes gives 12:00, 14:00, 16:00… A time that
  * runs into a `busy` stretch ({ from, to }) is marked, and the next one starts
@@ -89,13 +106,15 @@ export const dayLabel = (iso, options = { weekday: 'short', day: 'numeric', mont
 
 export const appointmentDate = (appointment) => appointment.start.slice(0, 10)
 
+/** Whole days from one 'YYYY-MM-DD' to another; negative when it is earlier. */
+export const daysBetween = (from, to) => Math.round((parseDate(to) - parseDate(from)) / 86400000)
+
 /** Length in minutes of an appointment or one of its services (it may run past midnight). */
 export const lengthOf = (slot) => Math.max(1, Math.round((new Date(slot.end.replace(' ', 'T')) - new Date(slot.start.replace(' ', 'T'))) / 60000))
 
 /** Minutes of a day { from, to } that an appointment or one of its services takes; past 24:00 is the next day. */
 export const windowOf = (slot, day = slot.start.slice(0, 10)) => {
-    const days = Math.round((parseDate(slot.start.slice(0, 10)) - parseDate(day)) / 86400000)
-    const from = days * 1440 + minutesOf(slot.start)
+    const from = daysBetween(day, slot.start.slice(0, 10)) * 1440 + minutesOf(slot.start)
     return { from, to: from + lengthOf(slot) }
 }
 
@@ -158,10 +177,13 @@ export const servicePayload = (day, { id, service_id, employee_id, from, minutes
     minutes,
 })
 
-/** What hovering a booking on the grid says: who, what, the full note, and that it can be dragged. */
-export function blockTitle(block) {
-    return [`${block.customer} — ${block.services}`, block.notes && `Note: ${block.notes}`, block.movable && 'Drag to another employee or time'].filter(Boolean).join('\n')
+/** What hovering a booking on the grid says: who, what, the full note, and how it can be dragged there. */
+export function blockTitle(block, dragHint) {
+    return [`${block.customer} — ${block.services}`, block.notes && `Note: ${block.notes}`, block.movable && dragHint].filter(Boolean).join('\n')
 }
+
+/** Of services on a day, the one that ends last: the one a card's bottom edge belongs to. */
+export const lastOf = (items, day) => items.reduce((last, item) => (windowOf(item, day).to > windowOf(last, day).to ? item : last))
 
 /**
  * Side-by-side lanes for overlapping blocks in one column.

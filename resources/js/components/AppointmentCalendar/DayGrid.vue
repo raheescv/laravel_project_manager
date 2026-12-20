@@ -8,7 +8,7 @@
         <div v-else class="sax-grid" :style="{ '--n': columns.length, '--hours': hours.end - hours.start }">
             <div class="sax-hrow">
                 <div class="sax-corner"><i class="fa fa-clock-o"></i></div>
-                <div v-for="column in columns" :key="column.id" class="sax-sh" :class="{ 'drop-no': refused[column.id], 'drop-on': dropsOn(column.id) && !drag.reason }">
+                <div v-for="column in columns" :key="column.id" class="sax-sh" :class="{ 'drop-no': refused[column.id], 'drop-on': movesTo(column.id) }">
                     <span class="sax-av" :style="{ '--c': staffColour(column.id) }">{{ initials(column.name) }}</span>
                     <div class="sax-who">
                         <div class="sax-nm" :title="column.name">{{ column.name }}</div>
@@ -32,11 +32,11 @@
                     v-for="column in columns"
                     :key="column.id"
                     class="sax-col"
-                    :class="{ 'drop-no': refused[column.id], 'drop-on': dropsOn(column.id) && !drag.reason }"
-                    :data-staff="column.id"
+                    :class="{ 'drop-no': refused[column.id], 'drop-on': movesTo(column.id) }"
+                    :data-column="column.id"
                 >
                     <template v-if="dropsOn(column.id)">
-                        <div class="sax-drop" :class="{ no: drag.reason }" :style="{ top: topOf(drag.from), height: drag.block.style.height }"></div>
+                        <div v-if="drag.mode === 'move'" class="sax-drop" :class="{ no: drag.reason }" :style="{ top: topOf(drag.from), height: drag.block.style.height }"></div>
                         <span class="sax-drop-tag" :class="{ no: drag.reason }" :style="{ top: topOf(drag.from) }">{{ drag.reason || dropLabel(column) }}</span>
                     </template>
                     <button
@@ -44,19 +44,20 @@
                         :key="block.key"
                         type="button"
                         class="sax-ev"
-                        :class="[block.status, block.size, { movable: block.movable, dragging: isDragged(block), noted: block.notes }]"
-                        :style="isDragged(block) ? { ...block.style, transform: `translate(${drag.x}px, ${drag.y}px)` } : block.style"
-                        :title="blockTitle(block)"
+                        :class="[block.status, isDragged(block) ? draggedSize : block.size, { movable: block.movable, dragging: isDragged(block), resizing: isResized(block), refused: isResized(block) && drag.reason, noted: block.notes }]"
+                        :style="cardStyle(block)"
+                        :title="blockTitle(block, 'Drag to another employee or time, or its bottom edge to change when it ends')"
                         @pointerdown="start($event, block)"
                         @dragstart.prevent
                         @click="wasDragged() || $emit('open', block.id)"
                     >
-                        <span class="t">{{ isDragged(block) ? timeFrom(block, drag.from) : block.time }}</span>
+                        <span class="t">{{ isDragged(block) ? fromTo(drag.from, drag.to) : block.time }}</span>
                         <span class="c">{{ block.customer }}</span>
                         <span class="s">{{ block.services }}</span>
                         <span v-if="block.notes && block.size !== 'xs'" class="n"><span>{{ block.notes }}</span></span>
                         <i v-if="block.notes" class="fa fa-comment-o n-i" aria-label="Has a note"></i>
-                        <span v-if="block.size === ''" class="sax-pill" :class="block.status">{{ block.label }}</span>
+                        <span v-if="(isDragged(block) ? draggedSize : block.size) === ''" class="sax-pill" :class="block.status">{{ block.label }}</span>
+                        <span v-if="block.movable" class="sax-grip" title="Drag to change when it ends" @pointerdown.stop="start($event, block, 'resize')"></span>
                     </button>
                 </div>
                 <template v-if="showNow">
@@ -71,7 +72,7 @@
 
 <script setup>
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
-import { appointmentDate, blockTitle, clock, fromTo, hourLabel, initials, layoutLanes, lengthOf, minutesOf, RELEASED, span, staffColour, STATUS, windowOf } from './calendar.js'
+import { appointmentDate, blockTitle, clock, fromTo, hourLabel, initials, lastOf, layoutLanes, lengthOf, minutesOf, RELEASED, span, staffColour, STATUS, windowOf } from './calendar.js'
 import { useBookingDrag } from './useBookingDrag.js'
 
 const props = defineProps({
@@ -87,7 +88,7 @@ const props = defineProps({
     /** (block, staffId, from) => why the booking cannot go to that employee and start minute, or ''. */
     whyNotTo: { type: Function, default: () => '' },
 })
-const emit = defineEmits(['open', 'move'])
+const emit = defineEmits(['open', 'move', 'resize'])
 
 const scroller = ref(null)
 const { drag, start, wasDragged } = useBookingDrag({
@@ -95,23 +96,36 @@ const { drag, start, wasDragged } = useBookingDrag({
     hours: () => props.hours,
     whyNotTo: (...move) => props.whyNotTo(...move),
     onDrop: (block, staffId, from) => emit('move', { block, staffId, from }),
+    onResize: (block, to) => emit('resize', { block, to }),
 })
 const isDragged = (block) => drag.value?.block.key === block.key
+const isResized = (block) => isDragged(block) && drag.value.mode === 'resize'
 
 const dropsOn = (columnId) => !!drag.value?.changed && drag.value.over === columnId
+const movesTo = (columnId) => dropsOn(columnId) && drag.value.mode === 'move' && !drag.value.reason
 const topOf = (minutes) => `calc(${(minutes - props.hours.start * 60) / 60} * var(--hpx) + 2px)`
-const timeFrom = (block, from) => fromTo(from, from + block.to - block.from)
+const heightOf = (minutes) => `calc(${minutes / 60} * var(--hpx) - 4px)`
+const sizeOf = (minutes) => (minutes <= 30 ? 'xs' : minutes < 90 ? 'sm' : '')
+
+/** The dragged card follows the pointer, or grows and shrinks with its bottom edge. */
+function cardStyle(block) {
+    if (!isDragged(block)) return block.style
+    if (drag.value.mode === 'resize') return { ...block.style, height: heightOf(Math.max(drag.value.to - block.from, SHORTEST_CARD)) }
+    return { ...block.style, transform: `translate(${drag.value.x}px, ${drag.value.y}px)` }
+}
+const draggedSize = computed(() => (drag.value ? sizeOf(Math.max(drag.value.to - drag.value.from, SHORTEST_CARD)) : ''))
 
 /** "Move to Sabina", "16:30 – 17:30", or "Sabina · 16:30 – 17:30" when both change. */
 function dropLabel(column) {
-    const { block, from } = drag.value
+    const { block, from, to, mode } = drag.value
     const name = column.name.split(' ')[0]
+    if (mode === 'resize') return `Until ${clock(to)}`
     if (from === block.from) return `Move to ${name}`
-    return column.id === block.staffId ? timeFrom(block, from) : `${name} · ${timeFrom(block, from)}`
+    return column.id === block.staffId ? fromTo(from, to) : `${name} · ${fromTo(from, to)}`
 }
 
-/** While a card is dragged: the columns that cannot take it at the time it is held at. */
-const draggedBlock = computed(() => drag.value?.block ?? null)
+/** While a card is moved: the columns that cannot take it at the time it is held at. */
+const draggedBlock = computed(() => (drag.value?.mode === 'move' ? drag.value.block : null))
 const draggedFrom = computed(() => drag.value?.from ?? null)
 const refused = computed(() =>
     draggedBlock.value ? Object.fromEntries(props.columns.map((column) => [column.id, !!props.whyNotTo(draggedBlock.value, column.id, draggedFrom.value)])) : {}
@@ -124,6 +138,8 @@ const nowTop = computed(() => `calc(${(props.nowMinutes - props.hours.start * 60
 
 /** A card is at least this many minutes tall, so a five-minute service can still be read and tapped. */
 const SHORTEST_CARD = 20
+/** Dragging a card's bottom edge up never leaves its last service shorter than this. */
+const SHORTEST_SERVICE = 5
 
 /**
  * Bookings per staff column, each at the time that employee works on it.
@@ -151,6 +167,7 @@ const blocks = computed(() => {
                 id: appointment.id,
                 appointment,
                 staffId,
+                column: staffId,
                 items,
                 movable: props.movable && ['pending', 'confirmed'].includes(appointment.status) && appointmentDate(appointment) === props.date,
                 from,
@@ -160,6 +177,7 @@ const blocks = computed(() => {
                 time: fromTo(from, to),
                 customer: appointment.customer.name || 'Walk-in',
                 services: items.map((item) => item.name).join(' · '),
+                shortestTo: windowOf(lastOf(items, props.date), props.date).from + SHORTEST_SERVICE,
                 notes: (appointment.notes ?? '').trim(),
             })
         })
@@ -170,10 +188,10 @@ const blocks = computed(() => {
             const minutes = to - from
             return {
                 ...block,
-                size: minutes <= 30 ? 'xs' : minutes < 90 ? 'sm' : '',
+                size: sizeOf(minutes),
                 style: {
                     top: topOf(block.from),
-                    height: `calc(${minutes / 60} * var(--hpx) - 4px)`,
+                    height: heightOf(minutes),
                     left: `calc(${(lane / lanes) * 100}% + 4px)`,
                     width: `calc(${100 / lanes}% - 8px)`,
                 },

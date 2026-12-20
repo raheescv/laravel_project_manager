@@ -219,8 +219,8 @@ import { useToast } from 'vue-toastification'
 import VariantPickerModal from '@/components/VariantPickerModal.vue'
 import StaffPickerModal from './StaffPickerModal.vue'
 import TimeInput from './TimeInput.vue'
-import { calendarApi, errorMessage, formatMoney } from './api.js'
-import { addDays, appointmentDate, busyStretches, clock, dayLabel, fromTo, hm, initials, minutesOf, overlapping, RELEASED, servicePayload, span, staffColour, startTimes, STATUS, timeRange, windowOf } from './calendar.js'
+import { calendarApi, errorMessage, formatMoney, pageConfig } from './api.js'
+import { addDays, appointmentDate, busyStretches, clock, dayLabel, fromTo, hm, initials, minutesOf, openingHours, overlapping, RELEASED, servicePayload, span, staffColour, startTimes, STATUS, timeRange, windowOf } from './calendar.js'
 
 const props = defineProps({
     mode: { type: String, required: true },
@@ -439,14 +439,12 @@ const nowMinutes = () => {
     return now.getHours() * 60 + now.getMinutes()
 }
 
-const OPENS = 8 * 60
-const LAST_START = 21 * 60 + 30
-
-/** Start times for one service, as far apart as it is long, around what its employee already has that day. */
+/** Start times for one service inside the day's Settings → Working Day hours, as far apart as it is long, around what its employee already has that day. */
 function slotsFor(line) {
-    const first = bookingDate.value === props.today ? Math.max(OPENS, Math.ceil((nowMinutes() + 1) / 30) * 30) : OPENS
+    const { open, close } = openingHours(pageConfig.workingHours, bookingDate.value)
+    const first = bookingDate.value === props.today ? Math.max(open, Math.ceil((nowMinutes() + 1) / 30) * 30) : open
     const busy = busyFor(employeeOf(line), line, true)
-    const list = startTimes({ first, last: LAST_START, length: line.minutes, busy })
+    const list = startTimes({ first, last: Math.max(open, close - line.minutes), length: line.minutes, busy })
 
     // The time it has now stays on offer when it falls between the steps.
     if (line.from !== null && line.from < 1440 && !list.some((slot) => minutesOf(slot.time) === line.from)) {

@@ -13,7 +13,9 @@ use App\Http\Requests\Appointment\UpdateBookingRequest;
 use App\Http\Requests\Appointment\UpdateStatusRequest;
 use App\Models\Appointment;
 use App\Models\Branch;
+use App\Models\WorkingDay;
 use App\Services\Appointment\CalendarService;
+use App\Services\Appointment\ClientHistory;
 use App\Traits\ApiResponseTrait;
 use Carbon\Carbon;
 use Closure;
@@ -54,6 +56,7 @@ class AppointmentController extends Controller
                 'list' => $user->can('appointment.view'),
             ],
             'statuses' => appointmentStatuses(),
+            'workingHours' => (object) WorkingDay::schedule(),
             'urls' => [
                 'data' => route('appointment::calendar.data'),
                 'services' => route('appointment::calendar.services'),
@@ -61,6 +64,7 @@ class AppointmentController extends Controller
                 'update' => route('appointment::calendar.update', '__ID__'),
                 'addServices' => route('appointment::calendar.add-services', '__ID__'),
                 'status' => route('appointment::calendar.status', '__ID__'),
+                'history' => route('appointment::calendar.history', '__ID__'),
                 'checkout' => route('appointment::calendar.checkout', '__ID__'),
                 'customers' => route('account::list'),
                 'list' => route('appointment::list'),
@@ -134,6 +138,16 @@ class AppointmentController extends Controller
         return $this->saved(
             fn (CalendarService $calendar): array => (new AddServicesAction())->execute($appointment->id, $calendar->addedServices($appointment, $request->validated('items')), Auth::id()),
         );
+    }
+
+    /**
+     * The client's other appointments and service sales, newest first.
+     */
+    public function history(int $id): JsonResponse
+    {
+        $appointment = Appointment::query()->visibleTo(Auth::user())->findOrFail($id);
+
+        return $this->sendSuccess((new ClientHistory($this->calendarFor()->staffScoped()))->for($appointment), 'Client history');
     }
 
     public function updateStatus(UpdateStatusRequest $request, int $id): JsonResponse

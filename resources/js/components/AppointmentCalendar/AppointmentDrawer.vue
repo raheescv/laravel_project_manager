@@ -1,6 +1,8 @@
 <template>
     <div class="sax-overlay" @click.self="$emit('close')">
-        <aside class="sax-drawer" :class="status.key" role="dialog" aria-label="Appointment details">
+        <aside class="sax-drawer" :class="[status.key, { wide: showHistory }]" role="dialog" aria-label="Appointment details">
+            <ClientHistory v-if="showHistory" :appointment="appointment" @back="showHistory = false" @close="$emit('close')" />
+            <template v-else>
             <header class="sax-dh">
                 <div class="dh-top">
                     <span class="sax-pill" :class="status.key">{{ status.label }}</span>
@@ -25,12 +27,13 @@
                     <div class="sax-cust">
                         <span class="sax-av muted">{{ initials(appointment.customer.name || 'Walk in') }}</span>
                         <b>{{ appointment.customer.name || 'Walk-in' }}</b>
+                        <button type="button" class="sax-tbtn sax-histbtn" title="Earlier services, dates and staff" @click="showHistory = true"><i class="fa fa-history"></i>History</button>
                     </div>
                     <div v-if="viewer.staff" class="sax-locked">
                         <i class="fa fa-lock"></i>
                         <div>Phone number and contact details are hidden for staff. Ask reception if you need to reach the client.</div>
                     </div>
-                    <div v-else-if="appointment.customer.mobile" class="sax-phone">
+                    <div v-else-if="hasPhone" class="sax-phone">
                         <i class="fa fa-phone"></i>
                         <span>{{ appointment.customer.mobile }}</span>
                         <a class="sax-ibtn" :href="`tel:${appointment.customer.mobile}`" title="Call"><i class="fa fa-phone"></i></a>
@@ -71,13 +74,15 @@
                 <div v-else-if="appointment.status === 'completed'" class="sax-donebar"><i class="fa fa-flag-checkered"></i>Finished</div>
                 <div v-else-if="isReleased" class="sax-donebar xx"><i class="fa fa-ban"></i>{{ status.label }}</div>
             </footer>
+            </template>
         </aside>
     </div>
 </template>
 
 <script setup>
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { formatMoney } from './api.js'
+import ClientHistory from './ClientHistory.vue'
 import { dayLabel, initials, lengthOf, RELEASED, span, staffColour, STATUS, timeRange } from './calendar.js'
 
 const props = defineProps({
@@ -89,10 +94,14 @@ const props = defineProps({
 const emit = defineEmits(['close', 'status', 'add-services', 'edit', 'checkout'])
 
 const menu = ref(false)
+const showHistory = ref(false)
+watch(() => props.appointment.id, () => (showHistory.value = false))
 const status = computed(() => STATUS[props.appointment.status] ?? STATUS.pending)
 const minutes = computed(() => lengthOf(props.appointment))
 const total = computed(() => props.appointment.items.reduce((sum, item) => sum + (item.price ?? 0), 0))
 const isReleased = computed(() => RELEASED.includes(props.appointment.status))
+/** A number worth dialling: placeholders such as "N/A" or "-" have no digits. */
+const hasPhone = computed(() => String(props.appointment.customer.mobile || '').replace(/\D/g, '').length >= 5)
 const whatsApp = computed(() => `https://wa.me/${String(props.appointment.customer.mobile || '').replace(/\D/g, '')}`)
 
 const next = computed(
@@ -140,7 +149,11 @@ function run(action) {
 }
 
 const closeMenu = () => (menu.value = false)
-const onKey = (event) => event.key === 'Escape' && emit('close')
+const onKey = (event) => {
+    if (event.key !== 'Escape') return
+    if (showHistory.value) showHistory.value = false
+    else emit('close')
+}
 onMounted(() => {
     document.addEventListener('click', closeMenu)
     document.addEventListener('keydown', onKey)

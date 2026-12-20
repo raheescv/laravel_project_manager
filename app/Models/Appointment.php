@@ -64,6 +64,12 @@ class Appointment extends Model implements AuditableContracts
         return $this->belongsTo(Account::class);
     }
 
+    /** The sale the appointment was checked out into. @return BelongsTo<Sale, $this> */
+    public function sale(): BelongsTo
+    {
+        return $this->belongsTo(Sale::class);
+    }
+
     /** @return HasMany<AppointmentItem, $this> */
     public function items(): HasMany
     {
