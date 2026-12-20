@@ -44,7 +44,7 @@
                         :key="block.key"
                         type="button"
                         class="sax-ev"
-                        :class="[block.status, isDragged(block) ? draggedSize : block.size, { movable: block.movable, dragging: isDragged(block), resizing: isResized(block), refused: isResized(block) && drag.reason, noted: block.notes }]"
+                        :class="[block.status, isDragged(block) ? draggedSize : block.size, { elapsing: !!fillOf(block), movable: block.movable, dragging: isDragged(block), resizing: isResized(block), refused: isResized(block) && drag.reason, noted: block.notes }]"
                         :style="cardStyle(block)"
                         :title="blockTitle(block, 'Drag to another employee or time, or its bottom edge to change when it ends')"
                         @pointerdown="start($event, block)"
@@ -72,7 +72,7 @@
 
 <script setup>
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
-import { ACTIVE, appointmentDate, blockTitle, clock, fromTo, hourLabel, initials, lastOf, layoutLanes, lengthOf, minutesOf, RELEASED, span, staffColour, STATUS, windowOf } from './calendar.js'
+import { ACTIVE, appointmentDate, blockTitle, clock, elapsedFill, fromTo, hourLabel, initials, lastOf, layoutLanes, lengthOf, minutesOf, RELEASED, span, staffColour, STATUS, windowOf } from './calendar.js'
 import { useBookingDrag } from './useBookingDrag.js'
 
 const props = defineProps({
@@ -107,10 +107,13 @@ const topOf = (minutes) => `calc(${(minutes - props.hours.start * 60) / 60} * va
 const heightOf = (minutes) => `calc(${minutes / 60} * var(--hpx) - 4px)`
 const sizeOf = (minutes) => (minutes <= 30 ? 'xs' : minutes < 90 ? 'sm' : '')
 
+/** Today, the part of a card the current time has already passed. */
+const fillOf = (block) => (isToday.value ? elapsedFill(block, props.nowMinutes) : null)
+
 /** The dragged card follows the pointer, or grows and shrinks with its bottom edge. */
 function cardStyle(block) {
-    if (!isDragged(block)) return block.style
-    if (drag.value.mode === 'resize') return { ...block.style, height: heightOf(Math.max(drag.value.to - block.from, SHORTEST_CARD)) }
+    if (!isDragged(block)) return { ...block.style, ...fillOf(block) }
+    if (drag.value.mode === 'resize') return { ...block.style, ...fillOf(block), height: heightOf(Math.max(drag.value.to - block.from, SHORTEST_CARD)) }
     return { ...block.style, transform: `translate(${drag.value.x}px, ${drag.value.y}px)` }
 }
 const draggedSize = computed(() => (drag.value ? sizeOf(Math.max(drag.value.to - drag.value.from, SHORTEST_CARD)) : ''))

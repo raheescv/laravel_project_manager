@@ -38,8 +38,8 @@
                         :key="block.id"
                         type="button"
                         class="sax-ev"
-                        :class="[block.status, block.size, { movable: block.movable, dragging: isDragged(block) }]"
-                        :style="isDragged(block) ? { ...block.style, transform: `translate(${drag.x}px, ${drag.y}px)` } : block.style"
+                        :class="[block.status, block.size, { elapsing: !!fillOf(day, block), movable: block.movable, dragging: isDragged(block) }]"
+                        :style="isDragged(block) ? { ...block.style, transform: `translate(${drag.x}px, ${drag.y}px)` } : { ...block.style, ...fillOf(day, block) }"
                         :title="blockTitle(block, 'Drag to another day or time')"
                         @pointerdown="start($event, block)"
                         @dragstart.prevent
@@ -62,7 +62,7 @@
 
 <script setup>
 import { computed, ref } from 'vue'
-import { ACTIVE, appointmentDate, blockTitle, dayLabel, fromTo, hourLabel, initials, layoutLanes, lengthOf, minutesOf, staffColour, STATUS } from './calendar.js'
+import { ACTIVE, appointmentDate, blockTitle, dayLabel, elapsedFill, fromTo, hourLabel, initials, layoutLanes, lengthOf, minutesOf, staffColour, STATUS } from './calendar.js'
 import { useBookingDrag } from './useBookingDrag.js'
 
 const props = defineProps({
@@ -90,6 +90,8 @@ const isDragged = (block) => drag.value?.block.key === block.key
 const dropsOn = (day) => !!drag.value?.changed && drag.value.over === day
 const movesTo = (day) => dropsOn(day) && !drag.value.reason
 const topOf = (minutes) => `calc(${(minutes - props.hours.start * 60) / 60} * var(--hpx) + 2px)`
+/** On today's column, the part of a booking the current time has already passed. */
+const fillOf = (day, block) => (day === props.today ? elapsedFill(block, props.nowMinutes) : null)
 
 /** "Move to Tue 22", "16:30 – 17:30", or "Tue 22 · 16:30 – 17:30" when both change. */
 function dropLabel(day) {

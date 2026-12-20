@@ -555,6 +555,12 @@
 .sax-ev.sm.noted { grid-template-rows: auto auto minmax(0, 1fr); align-content: stretch; }
 .sax-ev.sm .n { grid-column: 1 / -1; }
 .sax-ev.sm .s { grid-column: 1 / -1; -webkit-line-clamp: 1; }
+/* the current time runs through the card: time gone a shade darker, time left as it was */
+.sax-ev.elapsing {
+    --ev-gone: color-mix(in srgb, var(--st) 24%, var(--surface));
+    background: linear-gradient(to bottom, var(--ev-gone) 0 var(--elapsed, 0px), color-mix(in srgb, var(--st) 10%, var(--surface)) var(--elapsed, 0px));
+}
+.sax-ev.elapsing .n-i { background: var(--ev-gone); }
 .sax-ev.xx { background: repeating-linear-gradient(-45deg, var(--surface-2) 0 6px, var(--surface) 6px 12px); border-style: dashed; border-left-style: solid; opacity: .8; }
 .sax-ev.xx .c { text-decoration: line-through; color: var(--text-2); }
 .sax-faces { display: flex; margin-top: auto; padding-left: 2px; }

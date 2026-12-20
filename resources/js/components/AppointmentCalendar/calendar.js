@@ -198,6 +198,16 @@ export const servicePayload = (day, { id, service_id, employee_id, from, minutes
     minutes,
 })
 
+/**
+ * While the current time falls inside a card: how far down the time already gone
+ * reaches (the card sits 2px below its slot, inside a 1px border), so that part
+ * can be filled a shade darker than the time left.
+ */
+export function elapsedFill(block, nowMinutes) {
+    if (block.status === 'xx' || nowMinutes <= block.from || nowMinutes >= block.to) return null
+    return { '--elapsed': `max(0px, calc(${(nowMinutes - block.from) / 60} * var(--hpx) - 3px))` }
+}
+
 /** What hovering a booking on the grid says: who, what, the full note, and how it can be dragged there. */
 export function blockTitle(block, dragHint) {
     return [`${block.customer} — ${block.services}`, block.notes && `Note: ${block.notes}`, block.movable && dragHint].filter(Boolean).join('\n')
