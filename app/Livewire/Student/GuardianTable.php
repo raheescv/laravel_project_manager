@@ -19,7 +19,7 @@ class GuardianTable extends Component
 
     public $search = '';
 
-    public $status = '';
+    public $status = 'active';
 
     public $limit = 20;
 
@@ -102,7 +102,8 @@ class GuardianTable extends Component
 
     public function clearFilters()
     {
-        $this->reset('search', 'status');
+        $this->reset('search');
+        $this->status = '';
         $this->resetPage();
     }
 
