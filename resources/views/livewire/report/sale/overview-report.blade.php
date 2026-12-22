@@ -536,6 +536,7 @@
                                     <th class="ps-3"><x-sortable-header :direction="$productSortDirection" :sortField="$productSortField" field="product.id" label="#" />
                                     </th>
                                     <th><x-sortable-header :direction="$productSortDirection" :sortField="$productSortField" field="product.product" label="Name" /></th>
+                                    <th class="text-end" title="Latest purchase on or before the from date">Last Purchased Qty</th>
                                     <th class="text-end"><x-sortable-header :direction="$productSortDirection" :sortField="$productSortField" field="product.sales_quantity"
                                             label="Sold Qty" /></th>
                                     <th class="text-end"><x-sortable-header :direction="$productSortDirection" :sortField="$productSortField" field="product.return_quantity"
@@ -553,6 +554,14 @@
                                     <tr wire:key="{{ $item->id }}">
                                         <td class="ps-3">{{ $loop->iteration }}</td>
                                         <td>{{ $item->product }}</td>
+                                        <td class="text-end" data-testid="last-purchase-qty-{{ $item->id }}">
+                                            @if ($item->last_purchase_quantity !== null)
+                                                {{ number_format((float) $item->last_purchase_quantity) }}
+                                                <div class="small text-muted">{{ systemDate($item->last_purchase_date) }}</div>
+                                            @else
+                                                <span class="text-muted">-</span>
+                                            @endif
+                                        </td>
                                         <td class="text-end">{{ number_format($item->sales_quantity) }}</td>
                                         <td class="text-end">{{ number_format($item->return_quantity) }}</td>
                                         <td class="text-end">{{ currency($item->sale_total ?? 0) }}</td>
@@ -565,7 +574,7 @@
 
                             <tfoot class="bg-light">
                                 <tr>
-                                    <td colspan="2" class="ps-3 fw-bold">Total</td>
+                                    <td colspan="3" class="ps-3 fw-bold">Total</td>
                                     <td class="text-end fw-bold">{{ number_format($totalProductQuantity) }}</td>
                                     <td class="text-end fw-bold">{{ number_format($totalReturnedQuantity ?? 0) }}</td>
                                     <td class="text-end fw-bold">{{ currency($itemTotal) }}</td>

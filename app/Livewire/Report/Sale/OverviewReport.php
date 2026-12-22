@@ -2,6 +2,8 @@
 
 namespace App\Livewire\Report\Sale;
 
+use App\Enums\Purchase\PurchaseStatus;
+use App\Models\PurchaseItem;
 use App\Models\Sale;
 use App\Models\SaleItem;
 use App\Models\SalePayment;
@@ -12,7 +14,9 @@ use App\Models\TailoringOrder;
 use App\Models\TailoringOrderItem;
 use App\Models\TailoringOrderItemTailor;
 use App\Models\TailoringPayment;
+use App\Support\OpeningStock;
 use Carbon\Carbon;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Livewire\Component;
 use Livewire\WithPagination;
@@ -244,6 +248,40 @@ class OverviewReport extends Component
             ->groupBy('id', 'product', 'type')
             ->orderBy($this->productSortField, $this->productSortDirection)
             ->paginate($this->productPerPage, ['*'], 'products-page');
+    }
+
+    /**
+     * The most recent purchase of each product on or before the report's from date
+     * (latest overall when there is no from date), summed per bill in base units.
+     * Only posted bills count: completed or accepted, opening stock left out.
+     *
+     * @param  Collection<int, int>  $productIds
+     * @return Collection<int, object{product_id: int, quantity: string, date: string}>
+     */
+    private function getLastPurchases(Collection $productIds, ?string $from): Collection
+    {
+        if ($productIds->isEmpty()) {
+            return collect();
+        }
+
+        $rankedPurchases = PurchaseItem::query()
+            ->join('purchases', 'purchases.id', '=', 'purchase_items.purchase_id')
+            ->whereIn('purchase_items.product_id', $productIds)
+            ->whereIn('purchases.status', [PurchaseStatus::COMPLETED->value, PurchaseStatus::ACCEPTED->value])
+            ->whereNull('purchases.deleted_at')
+            ->when(OpeningStock::existingAccountId(), fn ($q, $accountId) => $q->where('purchases.account_id', '!=', $accountId))
+            ->when($this->branchId, fn ($q) => $q->where('purchases.branch_id', $this->branchId))
+            ->when($from, fn ($q) => $q->where('purchases.date', '<=', $from))
+            ->select('purchase_items.product_id', 'purchases.date')
+            ->selectRaw('SUM(purchase_items.base_unit_quantity) as quantity')
+            ->selectRaw('ROW_NUMBER() OVER (PARTITION BY purchase_items.product_id ORDER BY purchases.date DESC, purchases.id DESC) as purchase_rank')
+            ->groupBy('purchase_items.product_id', 'purchases.id', 'purchases.date');
+
+        return DB::query()
+            ->fromSub($rankedPurchases, 'ranked_purchases')
+            ->where('purchase_rank', 1)
+            ->get()
+            ->keyBy('product_id');
     }
 
     private function getSalePaymentsQuery()
@@ -555,6 +593,13 @@ class OverviewReport extends Component
 
         $employees = $this->getEmployeesQuery($baseQuery, $baseReturnQuery);
         $products = $this->getProductsQuery($baseQuery, $baseReturnQuery);
+        $lastPurchases = $this->getLastPurchases($products->getCollection()->pluck('id'), $from);
+        $products->through(function ($item) use ($lastPurchases) {
+            $item->last_purchase_quantity = $lastPurchases->get($item->id)?->quantity;
+            $item->last_purchase_date = $lastPurchases->get($item->id)?->date;
+
+            return $item;
+        });
 
         $sales = Sale::query()->customerSearch($this->branchId, $from, $to);
         $tailoringOrders = TailoringOrder::query()
