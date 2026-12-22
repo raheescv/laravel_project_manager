@@ -183,9 +183,6 @@ class BookingPlan {
   String? problemOf(BookingLine l) {
     final employee = employeeOf(l);
     if (employee == null) return 'Choose who does ${l.service.displayName}.';
-    final twice = lines.any((x) => x != l && x.service.id == l.service.id && employeeOf(x) == employee) ||
-        (adding?.items.any((i) => i.serviceId == l.service.id && i.employeeId == employee) ?? false);
-    if (twice) return '${nameOf(l)} already has this service in the appointment.';
     if (l.from == null) return 'No times left that day. Pick another one.';
     final clash = clashOf(l);
     return clash == null ? null : '${nameOf(l).split(' ').first} is busy ${clockRange(clash.from, clash.to)} with ${clash.who}.';
@@ -243,7 +240,6 @@ class DayBlock {
       for (final l in stretch.lines) {
         final service = services.where((s) => s.id == l.serviceId).firstOrNull;
         if (service != null && !service.doneBy(staffId)) return 'Does not do ${l.name}';
-        if (others.any((o) => o.employeeId == staffId && o.serviceId == l.serviceId)) return 'Already does this service here';
       }
     }
     final clash = overlapping([

@@ -16,12 +16,11 @@
                     class="sax-ask-opt"
                     :class="{ away: member.away }"
                     :style="{ '--c': staffColour(member.id) }"
-                    :disabled="member.taken"
                     @click="$emit('pick', member.id)"
                 >
                     <span class="sax-av" :style="{ '--c': staffColour(member.id) }">{{ initials(member.name) }}</span>
                     <span class="x"><b>{{ member.name }}</b><small v-if="member.role">{{ member.role }}</small></span>
-                    <em :class="{ busy: (member.busy && !member.away) || member.taken, away: member.away }">{{ member.taken ? 'Already on it' : member.busy || 'Free' }}</em>
+                    <em :class="{ busy: member.busy && !member.away, away: member.away }">{{ member.busy || 'Free' }}</em>
                 </button>
             </div>
         </div>
@@ -35,7 +34,7 @@ import { initials, staffColour } from './calendar.js'
 /** Asks who does a service that several employees may do; one tap answers. */
 defineProps({
     service: { type: Object, required: true },
-    /** id, name, role, busy ("Busy 10:00 – 10:45", "Day off"… or ''), away (not on duty then), taken (already does this service here) */
+    /** id, name, role, busy ("Busy 10:00 – 10:45", "Day off"… or ''), away (not on duty then) */
     members: { type: Array, required: true },
 })
 const emit = defineEmits(['close', 'pick'])

@@ -405,6 +405,20 @@ void main() {
       expect(p.problemOf(nails), 'Amira is busy 20:00 – 20:45 with Haircut & Blow-dry.');
     });
 
+    test('a group books the same service more than once, by the same stylist', () async {
+      final p = await planFor();
+      final cuts = [for (var i = 0; i < 3; i++) BookingLine(service: service(11), employeeId: 1)];
+      p.lines.addAll(cuts);
+      p.settle();
+      // One after another: the stylist does them in turn.
+      expect(times(p), ['16:30-17:15', '17:15-18:00', '18:00-18:45']);
+      expect([for (final l in cuts) p.problemOf(l)], [null, null, null]);
+      // Both pinned to one time, though, is still a clash.
+      p.setStart(cuts[0], 16 * 60 + 30);
+      p.setStart(cuts[1], 16 * 60 + 30);
+      expect(p.problemOf(cuts[1]), startsWith('Amira is busy 16:30 – 17:15'));
+    });
+
     test('an edited booking opens as it was saved and is not in its own way', () async {
       final a = repo.byId(5);
       final p = await planFor(editing: a)..openBooked(a);

@@ -3,9 +3,9 @@
 namespace App\Actions\Sale\Item;
 
 use App\Actions\Sale\Item\Option\SyncAction;
-use App\Models\Configuration;
 use App\Models\SaleItem;
 use App\Support\Sale\SaleItemOptions;
+use App\Support\Sale\SaleItemRowMode;
 use Exception;
 
 class CreateAction
@@ -49,7 +49,7 @@ class CreateAction
     /** Lines with options never merge: two Paw-er Drinks in different flavours are two lines. */
     private function validateDuplicate(array $data, bool $hasOptions): void
     {
-        if ($hasOptions || (Configuration::where('key', 'sale_item_row_mode')->value('value') ?? 'merge') === 'separate') {
+        if ($hasOptions || ! SaleItemRowMode::merges()) {
             return;
         }
 

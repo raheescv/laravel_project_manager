@@ -399,7 +399,6 @@ function whyNotTo({ appointment, items, staffId: currentId, from: currentFrom, t
             return allowed && !allowed.includes(staffId)
         })
         if (refusedItem) return `Does not do ${refusedItem.name}`
-        if (others.some((other) => other.employee_id === staffId && items.some((item) => item.service_id === other.service_id))) return 'Already does this service here'
     }
 
     const booked = [...appointmentsOfDay.value.filter((a) => a.id !== appointment.id), { ...appointment, items: others }]

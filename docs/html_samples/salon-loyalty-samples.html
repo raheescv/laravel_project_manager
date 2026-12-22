@@ -1,0 +1,1046 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Salon — Loyalty Rules (custom rewards) — Samples</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/4.3.0/css/font-awesome.min.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  *{ box-sizing:border-box; }
+  body{ margin:0; padding:0 0 60px; font-family:'Poppins',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;
+        background:#e9e5de; color:#211b14; -webkit-font-smoothing:antialiased; }
+  body[data-t="dark"]{ background:#0a0908; color:#f3ede5; }
+  button, select, input, textarea{ font-family:inherit; }
+
+  /* ── harness ─────────────────────────────────────────────────────── */
+  .bar{ position:sticky; top:0; z-index:90; display:flex; gap:7px; justify-content:center; align-items:center; flex-wrap:wrap;
+        padding:10px 12px; background:rgba(255,255,255,.9); backdrop-filter:blur(12px); border-bottom:1px solid #dcd5ca; }
+  body[data-t="dark"] .bar{ background:rgba(22,19,16,.92); border-color:#2d2720; }
+  .bar .k{ font-size:10px; font-weight:700; letter-spacing:.1em; text-transform:uppercase; color:#a39686; margin-right:2px; }
+  .bar button{ border:1px solid #d6cbbb; background:#fff; color:#5d5246; padding:6px 12px; border-radius:9px; font-weight:600; font-size:12px; cursor:pointer; }
+  body[data-t="dark"] .bar button{ background:#201c17; color:#c8bdb0; border-color:#3a332a; }
+  .bar button.on{ background:#211b14; color:#fff; border-color:#211b14; }
+  body[data-t="dark"] .bar button.on{ background:#f3ede5; color:#211b14; border-color:#f3ede5; }
+  .bar .sep{ width:1px; height:22px; background:#d6cbbb; margin:0 4px; }
+  body[data-t="dark"] .bar .sep{ background:#3a332a; }
+  .bar .grp{ display:flex; gap:6px; align-items:center; flex-wrap:wrap; }
+
+  .stage{ max-width:1360px; margin:22px auto; padding:0 16px; }
+  .vhead{ margin:0 0 14px; }
+  .vhead .tag{ display:inline-flex; background:#211b14; color:#fff; padding:4px 11px; border-radius:999px; font-size:10.5px; font-weight:700; letter-spacing:.08em; text-transform:uppercase; }
+  body[data-t="dark"] .vhead .tag{ background:#f3ede5; color:#211b14; }
+  .vhead h2{ margin:9px 0 3px; font-size:20px; font-weight:700; letter-spacing:-.02em; font-family:Georgia,'Times New Roman',serif; }
+  .vhead p{ margin:0; font-size:12.5px; color:#7a6e60; max-width:100ch; line-height:1.65; }
+  body[data-t="dark"] .vhead p{ color:#a39686; }
+  .notes{ margin-top:16px; display:grid; grid-template-columns:repeat(auto-fit,minmax(260px,1fr)); gap:10px; }
+  .note{ background:rgba(255,255,255,.6); border:1px solid #dcd5ca; border-radius:12px; padding:11px 13px; font-size:12px; line-height:1.6; color:#5d5246; }
+  body[data-t="dark"] .note{ background:#161310; border-color:#2d2720; color:#c8bdb0; }
+  .note b{ color:#211b14; display:block; margin-bottom:3px; font-size:12.5px; }
+  body[data-t="dark"] .note b{ color:#f3ede5; }
+
+  #frame{ margin:0 auto; container-type:inline-size; container-name:fr; transition:max-width .25s ease; }
+  #frame.desk{ max-width:1360px; } #frame.tab{ max-width:900px; } #frame.ph{ max-width:390px; }
+
+  /* ── .slx token layer (matches the .sax Atelier calendar) ─────────── */
+  .slx{
+    --acc:#7c3aed; --acc-soft:color-mix(in srgb,var(--acc) 10%,transparent); --acc-line:color-mix(in srgb,var(--acc) 38%,transparent);
+    --gold:#c08a1e; --gold-2:#e9c46a; --gold-soft:color-mix(in srgb,var(--gold) 12%,transparent); --gold-line:color-mix(in srgb,var(--gold) 40%,transparent);
+    --ok:#16a34a; --warn:#ea580c; --bk:#2563eb; --cf:#16a34a; --fn:#ea580c;
+    --bg:#f5f1ea; --surface:#fffdf9; --surface-2:#f9f5ef; --border:#ebe3d7; --border-2:#ddd2c2; --track:#e7dfd2;
+    --text:#211b14; --text-2:#5d5246; --text-3:#a39686; --serif:Georgia,'Times New Roman',serif;
+    background:var(--bg); color:var(--text); border:1px solid var(--border); border-radius:18px; overflow:hidden;
+    box-shadow:0 30px 60px -34px rgba(40,28,12,.45); font-size:12.5px; line-height:1.4; position:relative;
+  }
+  [data-t="dark"] .slx{
+    --bg:#12100d; --surface:#1a1713; --surface-2:#201c17; --border:#2d2720; --border-2:#3a332a; --track:#2f2922;
+    --text:#f3ede5; --text-2:#c8bdb0; --text-3:#8b8073; --acc-soft:color-mix(in srgb,var(--acc) 18%,transparent);
+    --gold:#e0a93a; --gold-soft:color-mix(in srgb,var(--gold) 16%,transparent);
+    box-shadow:0 30px 60px -30px #000;
+  }
+  .slx button{ cursor:pointer; }
+  .slx button:disabled{ cursor:not-allowed; opacity:.5; }
+  .slx h3, .slx h4{ margin:0; color:inherit; }
+
+  .tb{ display:flex; align-items:center; gap:10px; padding:14px 18px; background:var(--surface); border-bottom:1px solid var(--border); flex-wrap:wrap; }
+  .tb h3{ font-family:var(--serif); font-size:20px; font-weight:400; letter-spacing:-.01em; }
+  .tb .sub{ font-size:11.5px; color:var(--text-3); }
+  .tb .sp{ flex:1; }
+  .ib{ width:32px; height:32px; border-radius:9px; border:1px solid var(--border-2); background:var(--surface); color:var(--text-2); display:inline-grid; place-items:center; flex:none; }
+  .ib:hover{ border-color:var(--acc-line); color:var(--acc); }
+  .ib.sm{ width:28px; height:28px; border-radius:8px; font-size:12px; }
+  .seg{ display:inline-flex; background:var(--surface-2); border:1px solid var(--border); border-radius:10px; padding:3px; gap:2px; flex-wrap:wrap; }
+  .seg button{ border:0; background:transparent; color:var(--text-2); font-size:12px; font-weight:600; padding:5px 11px; border-radius:7px; display:inline-flex; gap:6px; align-items:center; }
+  .seg button.on{ background:var(--surface); color:var(--text); box-shadow:0 1px 3px rgba(40,28,12,.15); }
+  [data-t="dark"] .seg button.on{ background:var(--border-2); }
+  .btn{ border:1px solid var(--border-2); background:var(--surface); color:var(--text); font-weight:600; font-size:12px; padding:8px 14px; border-radius:10px; display:inline-flex; gap:7px; align-items:center; justify-content:center; white-space:nowrap; }
+  .btn:hover{ border-color:var(--acc-line); }
+  .btn.pri{ background:var(--acc); border-color:var(--acc); color:#fff; }
+  .btn.gold{ background:linear-gradient(135deg,var(--gold),#a8701a); border-color:transparent; color:#fff; box-shadow:0 8px 18px -10px var(--gold); }
+  .btn.ghost{ background:transparent; }
+  .btn.blk{ width:100%; padding:11px 14px; font-size:13px; }
+  .btn.sm{ padding:6px 10px; font-size:11.5px; border-radius:9px; }
+  .chip{ display:inline-flex; align-items:center; gap:6px; padding:4px 10px; border-radius:999px; font-size:11.5px; font-weight:600; background:var(--surface-2); border:1px solid var(--border); color:var(--text-2); white-space:nowrap; }
+  .chip .fa{ color:var(--acc); }
+  .chip.gold{ background:var(--gold-soft); border-color:var(--gold-line); color:var(--text); } .chip.gold .fa{ color:var(--gold); }
+  .chip.warn{ background:color-mix(in srgb,var(--warn) 10%,transparent); border-color:color-mix(in srgb,var(--warn) 35%,transparent); color:var(--text); } .chip.warn .fa{ color:var(--warn); }
+  .chip.rc{ background:color-mix(in srgb,var(--rc) 10%,transparent); border-color:color-mix(in srgb,var(--rc) 35%,transparent); color:var(--text); } .chip.rc .fa{ color:var(--rc); }
+  button.chip{ cursor:pointer; }
+  button.chip.on{ background:var(--text); color:var(--surface); border-color:var(--text); } button.chip.on .fa{ color:inherit; }
+  .av{ width:32px; height:32px; border-radius:50%; display:inline-grid; place-items:center; color:#fff; font-weight:700; font-size:11.5px; flex:none; }
+  .av.lg{ width:48px; height:48px; font-size:16px; } .av.sm{ width:24px; height:24px; font-size:9.5px; }
+  .tog{ display:inline-flex; align-items:center; gap:8px; font-size:12px; color:var(--text-2); cursor:pointer; user-select:none; border:0; background:none; padding:0; text-align:left; }
+  .tog i.sw{ width:34px; height:19px; border-radius:99px; background:var(--border-2); position:relative; transition:.15s; flex:none; }
+  .tog i.sw::after{ content:''; position:absolute; top:2px; left:2px; width:15px; height:15px; border-radius:50%; background:#fff; transition:.15s; box-shadow:0 1px 2px rgba(0,0,0,.25); }
+  .tog.on i.sw{ background:var(--acc); } .tog.on i.sw::after{ left:17px; }
+  .muted{ color:var(--text-3); }
+  .eyebrow{ font-size:10px; font-weight:700; letter-spacing:.12em; text-transform:uppercase; color:var(--text-3); }
+  .dot{ width:10px; height:10px; border-radius:50%; background:var(--rc); flex:none; display:inline-block; }
+  .inp{ border:1px solid var(--border-2); background:var(--surface); color:var(--text); border-radius:10px; padding:8px 11px; font-size:13px; outline:none; width:100%; }
+  .inp:focus{ border-color:var(--acc); box-shadow:0 0 0 3px var(--acc-soft); }
+  textarea.inp{ resize:vertical; min-height:44px; line-height:1.45; font-size:12.5px; }
+  .money{ display:inline-flex; align-items:center; border:1px solid var(--border-2); border-radius:10px; overflow:hidden; background:var(--surface); }
+  .money span{ padding:7px 9px; background:var(--surface-2); color:var(--text-3); font-size:11px; font-weight:700; border-right:1px solid var(--border); }
+  .money span.r{ border-right:0; border-left:1px solid var(--border); }
+  .money input{ border:0; width:76px; padding:7px 9px; font-size:13px; background:transparent; color:var(--text); font-weight:600; outline:none; }
+
+  /* ── A · Stamp card (tinted per rule via --rc) ──────────────────── */
+  .lwa{ --rc:#7c3aed; position:relative; border-radius:18px; padding:18px 18px 16px; color:#f7efe2; overflow:hidden; isolation:isolate;
+        background:radial-gradient(120% 90% at 100% 0%, color-mix(in srgb,var(--rc) 80%,transparent) 0%, transparent 55%),
+                   linear-gradient(140deg,#1a1422 0%, color-mix(in srgb,var(--rc) 28%,#1a1422) 55%, color-mix(in srgb,var(--rc) 50%,#1a1422) 100%);
+        box-shadow:0 24px 40px -24px color-mix(in srgb,var(--rc) 70%,#000), inset 0 1px 0 rgba(255,255,255,.08); }
+  .lwa::before{ content:''; position:absolute; inset:0; z-index:-1; opacity:.18;
+        background:repeating-linear-gradient(45deg, transparent 0 14px, rgba(233,196,106,.25) 14px 15px); mask:linear-gradient(110deg,transparent 30%,#000 100%); -webkit-mask:linear-gradient(110deg,transparent 30%,#000 100%); }
+  .lwa-top{ display:flex; justify-content:space-between; align-items:flex-start; }
+  .lwa .brand{ font-family:var(--serif); font-size:17px; }
+  .lwa .kind{ font-size:9.5px; letter-spacing:.22em; text-transform:uppercase; color:var(--gold-2); margin-top:2px; font-weight:600; }
+  .lwa-top .fa{ font-size:20px; color:var(--gold-2); }
+  .lwa-grid{ display:grid; grid-template-columns:repeat(var(--cols),1fr); gap:10px 6px; margin:18px 0 14px; }
+  .lwa .st{ display:flex; flex-direction:column; align-items:center; gap:5px; }
+  .lwa .st .ring{ width:42px; height:42px; border-radius:50%; display:grid; place-items:center; font-size:13px; font-weight:600; border:1.5px dashed rgba(255,255,255,.28); color:rgba(255,255,255,.45); }
+  .lwa .st.on .ring{ border:0; color:#2a1d40; background:radial-gradient(circle at 35% 30%,#fff4d0,var(--gold-2) 45%,#b8892c); box-shadow:0 4px 10px -4px rgba(0,0,0,.6), inset 0 -2px 0 rgba(0,0,0,.15); }
+  .lwa .st.free .ring{ border:1.5px solid var(--gold-2); color:var(--gold-2); font-size:17px; }
+  .lwa .st.free.ready .ring{ background:var(--gold-2); color:#2a1d40; animation:glow 1.8s ease-in-out infinite; }
+  .lwa .st small{ font-size:9.5px; color:rgba(255,255,255,.55); min-height:12px; white-space:nowrap; }
+  .lwa .st.free small{ color:var(--gold-2); font-weight:600; letter-spacing:.06em; text-transform:uppercase; }
+  .lwa .st.pop .ring{ animation:pop .6s cubic-bezier(.2,1.6,.4,1); }
+  .lwa .mtr{ margin:18px 0 14px; }
+  .lwa .mtr .amt{ font-family:var(--serif); font-size:30px; line-height:1; } .lwa .mtr .amt small{ font-size:14px; color:rgba(255,255,255,.55); font-family:'Poppins',sans-serif; }
+  .lwa .mtr .bar{ height:10px; border-radius:10px; background:rgba(255,255,255,.12); margin-top:12px; position:relative; overflow:hidden; }
+  .lwa .mtr .bar i{ position:absolute; inset:0 auto 0 0; border-radius:10px; background:linear-gradient(90deg,#b8892c,var(--gold-2)); }
+  .lwa .mtr .ends{ display:flex; justify-content:space-between; font-size:10px; color:rgba(255,255,255,.5); margin-top:6px; }
+  .lwa-foot{ display:flex; justify-content:space-between; align-items:flex-end; gap:12px; border-top:1px solid rgba(255,255,255,.1); padding-top:12px; }
+  .lwa-foot .nm{ font-weight:600; font-size:13px; letter-spacing:.02em; }
+  .lwa-foot .no{ font-size:10px; color:rgba(255,255,255,.5); letter-spacing:.14em; }
+  .lwa-foot .msg{ font-size:11.5px; text-align:right; color:#fff; max-width:24ch; line-height:1.35; }
+  .lwa-foot .msg b{ color:var(--gold-2); }
+  @keyframes glow{ 0%,100%{ box-shadow:0 0 0 0 rgba(233,196,106,.55); } 50%{ box-shadow:0 0 0 9px rgba(233,196,106,0); } }
+  @keyframes pop{ 0%{ transform:scale(.3) rotate(-30deg); } 100%{ transform:scale(1) rotate(0); } }
+
+  /* ── B · Ring ───────────────────────────────────────────────────── */
+  .lwb{ display:flex; gap:18px; align-items:center; padding:16px; border-radius:16px; background:var(--surface); border:1px solid var(--border); }
+  .lwb .rg{ position:relative; flex:none; }
+  .lwb .ctr{ position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; }
+  .lwb .ctr .big{ font-family:var(--serif); font-size:32px; line-height:1; } .lwb .ctr .big small{ font-size:15px; color:var(--text-3); }
+  .lwb .ctr .big.sm{ font-size:22px; }
+  .lwb .ctr .lb{ font-size:10px; color:var(--text-3); letter-spacing:.1em; text-transform:uppercase; margin-top:4px; font-weight:600; }
+  .lwb .ctr .gift{ width:52px; height:52px; border-radius:50%; display:grid; place-items:center; background:var(--gold-soft); color:var(--gold); font-size:22px; animation:glow 1.8s infinite; }
+  .lwb .side{ flex:1; min-width:0; }
+  .lwb .side h4{ font-family:var(--serif); font-weight:400; font-size:18px; line-height:1.25; }
+  .lwb .side p{ margin:5px 0 12px; color:var(--text-2); font-size:12px; }
+  .facts{ display:grid; grid-template-columns:repeat(3,1fr); gap:8px; }
+  .facts div{ background:var(--surface-2); border:1px solid var(--border); border-radius:11px; padding:8px 10px; }
+  .facts b{ display:block; font-size:14px; font-variant-numeric:tabular-nums; }
+  .facts span{ font-size:10px; color:var(--text-3); text-transform:uppercase; letter-spacing:.06em; font-weight:600; }
+
+  /* ── C · Track ──────────────────────────────────────────────────── */
+  .lwc{ padding:16px 16px 6px; border-radius:16px; background:var(--surface); border:1px solid var(--border); }
+  .lwc-hd{ display:flex; justify-content:space-between; align-items:baseline; gap:10px; margin-bottom:16px; }
+  .lwc-hd h4{ font-size:14px; font-weight:600; }
+  .lwc-hd .ct{ font-family:var(--serif); font-size:22px; white-space:nowrap; } .lwc-hd .ct small{ color:var(--text-3); font-size:13px; }
+  .trk{ position:relative; display:flex; justify-content:space-between; padding:0 2px; margin-bottom:6px; }
+  .trk::before, .trk .fill{ content:''; position:absolute; top:14px; left:16px; right:16px; height:4px; border-radius:4px; background:var(--track); }
+  .trk .fill{ right:auto; background:linear-gradient(90deg,var(--acc),color-mix(in srgb,var(--acc) 60%,var(--gold))); }
+  .trk .nd{ position:relative; z-index:1; display:flex; flex-direction:column; align-items:center; gap:5px; width:32px; }
+  .trk .nd i.d{ width:32px; height:32px; border-radius:50%; display:grid; place-items:center; background:var(--surface); border:2px solid var(--border-2); color:var(--text-3); font-style:normal; font-size:11px; font-weight:700; }
+  .trk .nd.on i.d{ background:var(--acc); border-color:var(--acc); color:#fff; }
+  .trk .nd.pop i.d{ animation:pop .6s cubic-bezier(.2,1.6,.4,1); }
+  .trk .nd.free i.d{ border-color:var(--gold); color:var(--gold); background:var(--gold-soft); }
+  .trk .nd.free.ready i.d{ background:var(--gold); color:#fff; animation:glow 1.8s infinite; }
+  .trk .nd small{ font-size:9.5px; color:var(--text-3); white-space:nowrap; }
+  .trk .nd.free small{ color:var(--gold); font-weight:700; text-transform:uppercase; letter-spacing:.06em; }
+  .sbar{ height:12px; border-radius:12px; background:var(--track); position:relative; overflow:hidden; }
+  .sbar i{ position:absolute; inset:0 auto 0 0; border-radius:12px; background:linear-gradient(90deg,var(--acc),color-mix(in srgb,var(--acc) 50%,var(--gold))); }
+  .sends{ display:flex; justify-content:space-between; font-size:10.5px; color:var(--text-3); margin:6px 0 4px; }
+  .ldg{ margin-top:10px; border-top:1px dashed var(--border-2); }
+  .ldg .r{ display:grid; grid-template-columns:58px 1fr auto; gap:10px; padding:8px 2px; border-bottom:1px solid var(--border); align-items:center; font-size:12px; }
+  .ldg .r:last-child{ border-bottom:0; }
+  .ldg .r .dt{ color:var(--text-3); font-size:11px; }
+  .ldg .r .am{ font-variant-numeric:tabular-nums; color:var(--text-2); }
+  .ldg .r .n{ display:inline-grid; place-items:center; width:18px; height:18px; border-radius:50%; background:var(--acc-soft); color:var(--acc); font-size:9.5px; font-weight:700; margin-right:6px; }
+
+  /* mini (tables, tabs) */
+  .mn{ display:inline-flex; align-items:center; gap:8px; }
+  .mn .dots{ display:flex; gap:3px; flex-wrap:wrap; max-width:120px; }
+  .mn .dots i{ width:9px; height:9px; border-radius:50%; background:var(--track); }
+  .mn .dots i.on{ background:var(--gold); }
+  .mn .dots i.free{ background:transparent; border:1.5px solid var(--gold); } .mn .dots i.free.ready{ background:var(--gold); }
+  .mn .bars{ display:flex; gap:2px; width:96px; }
+  .mn .bars i{ flex:1; height:6px; border-radius:3px; background:var(--track); }
+  .mn .bars i.on{ background:var(--acc); } .mn .bars i.free{ background:var(--gold-line); } .mn .bars i.free.ready{ background:var(--gold); }
+  .mn .line{ width:96px; height:6px; border-radius:6px; background:var(--track); position:relative; overflow:hidden; }
+  .mn .line i{ position:absolute; inset:0 auto 0 0; background:var(--acc); border-radius:6px; }
+  .mn .line.rd i{ background:var(--gold); }
+  .mn .tx{ font-size:11.5px; color:var(--text-2); font-variant-numeric:tabular-nums; white-space:nowrap; }
+  .mn .tx.rd{ color:var(--gold); font-weight:700; }
+
+  /* ── screen 1 · drawer over calendar ────────────────────────────── */
+  .s1{ position:relative; height:860px; overflow:hidden; }
+  .calbg{ position:absolute; inset:0; display:grid; grid-template-columns:56px repeat(4,1fr); filter:saturate(.7); opacity:.55; }
+  .calbg .h{ height:54px; border-bottom:1px solid var(--border); border-left:1px solid var(--border); background:var(--surface); display:flex; align-items:center; padding:0 10px; font-weight:600; }
+  .calbg .c{ border-left:1px solid var(--border); position:relative; background-image:linear-gradient(var(--border) 1px, transparent 1px); background-size:100% 60px; }
+  .calbg .e{ position:absolute; left:5px; right:5px; border-radius:9px; padding:6px 8px; background:color-mix(in srgb,var(--st) 12%,var(--surface)); border-left:3px solid var(--st); font-size:11px; }
+  .scrim{ position:absolute; inset:0; background:rgba(20,14,6,.28); backdrop-filter:blur(1.5px); }
+  .drw{ position:absolute; top:0; right:0; bottom:0; width:480px; background:var(--surface); border-left:1px solid var(--border); box-shadow:-30px 0 60px -30px rgba(0,0,0,.4); display:flex; flex-direction:column; }
+  .drw-hd{ padding:16px 18px 14px; border-bottom:1px solid var(--border); }
+  .drw-hd .who{ display:flex; gap:12px; align-items:center; }
+  .drw-hd .who h3{ font-size:16px; font-weight:600; }
+  .drw-hd .who .ph{ font-size:11.5px; color:var(--text-3); }
+  .drw-hd .chips{ display:flex; gap:6px; flex-wrap:wrap; margin-top:12px; }
+  .drw-bd{ flex:1; overflow:auto; padding:16px 18px 20px; display:flex; flex-direction:column; gap:16px; }
+  .appt{ display:flex; gap:12px; align-items:center; padding:11px 12px; border-radius:12px; background:var(--surface-2); border:1px solid var(--border); }
+  .appt .tm{ font-weight:700; font-size:13px; } .appt .sv{ font-size:12px; color:var(--text-2); }
+  .appt .stt{ margin-left:auto; font-size:11px; font-weight:700; padding:4px 9px; border-radius:99px; color:var(--st); background:color-mix(in srgb,var(--st) 12%,transparent); }
+  .sec-h{ display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:10px; }
+  .sec-h h4{ font-size:13px; font-weight:600; display:flex; align-items:center; gap:8px; }
+  .sec-h h4 .fa{ color:var(--gold); }
+  .rtabs{ display:flex; gap:6px; overflow-x:auto; padding-bottom:4px; margin-bottom:10px; scrollbar-width:thin; }
+  .rtab{ flex:none; display:flex; flex-direction:column; gap:6px; align-items:flex-start; text-align:left; border:1.5px solid var(--border); background:var(--surface-2); border-radius:12px; padding:8px 10px; color:var(--text); min-width:130px; }
+  .rtab .t{ display:flex; gap:6px; align-items:center; font-weight:600; font-size:11.5px; }
+  .rtab.on{ border-color:var(--rc); background:color-mix(in srgb,var(--rc) 8%,var(--surface)); }
+  .rtab .rdy{ color:var(--gold); }
+  .acts{ display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:12px; }
+  .tl{ position:relative; padding-left:18px; }
+  .tl::before{ content:''; position:absolute; left:5px; top:6px; bottom:6px; width:2px; background:var(--border); border-radius:2px; }
+  .tl .it{ position:relative; padding:6px 0 9px; font-size:12px; }
+  .tl .it::before{ content:''; position:absolute; left:-17px; top:10px; width:10px; height:10px; border-radius:50%; background:var(--rc,var(--acc)); box-shadow:0 0 0 3px var(--surface); }
+  .tl .it.rw::before{ background:var(--gold); } .tl .it.ex::before{ background:var(--warn); }
+  .tl .it .t{ display:flex; justify-content:space-between; gap:8px; } .tl .it .t b{ font-weight:600; }
+  .tl .it .m{ color:var(--text-3); font-size:11px; }
+  .demo{ border:1px dashed var(--border-2); border-radius:12px; padding:10px 12px; font-size:11.5px; color:var(--text-3); display:flex; gap:10px; align-items:center; justify-content:space-between; }
+  .ready-bn{ display:flex; gap:10px; align-items:center; padding:10px 12px; border-radius:12px; background:var(--gold-soft); border:1px solid var(--gold-line); font-size:12px; margin-top:10px; }
+  .ready-bn .fa{ color:var(--gold); font-size:16px; }
+  .notin{ font-size:11.5px; color:var(--text-3); padding:10px 12px; border:1px dashed var(--border-2); border-radius:12px; }
+
+  /* ── screen 2 · checkout ────────────────────────────────────────── */
+  .s2{ display:grid; grid-template-columns:1fr 380px; min-height:720px; }
+  .s2 .main{ padding:18px; display:flex; flex-direction:column; gap:12px; }
+  .s2 .rail{ background:var(--surface); border-left:1px solid var(--border); padding:18px; display:flex; flex-direction:column; gap:14px; }
+  .clrow{ display:flex; gap:12px; align-items:center; padding:12px 14px; border-radius:14px; background:var(--surface); border:1px solid var(--border); flex-wrap:wrap; }
+  .clrow .nm{ font-weight:600; font-size:14px; } .clrow .ph{ font-size:11.5px; color:var(--text-3); }
+  .rwd{ --rc:#7c3aed; position:relative; overflow:hidden; border-radius:16px; padding:15px 18px; color:#fff; display:flex; gap:16px; align-items:center;
+        background:radial-gradient(90% 140% at 0% 0%, rgba(233,196,106,.4), transparent 60%), linear-gradient(120deg,#1f1630, color-mix(in srgb,var(--rc) 70%,#1f1630)); box-shadow:0 20px 40px -26px color-mix(in srgb,var(--rc) 80%,#000); }
+  .rwd .ic{ width:48px; height:48px; border-radius:14px; display:grid; place-items:center; background:rgba(233,196,106,.18); color:var(--gold-2); font-size:22px; flex:none; border:1px solid rgba(233,196,106,.4); }
+  .rwd h4{ font-family:var(--serif); font-weight:400; font-size:18px; }
+  .rwd p{ margin:3px 0 0; font-size:12px; color:rgba(255,255,255,.72); }
+  .rwd .go{ margin-left:auto; display:flex; gap:8px; flex-wrap:wrap; justify-content:flex-end; }
+  .rwd .go .btn.ghost{ color:#fff; border-color:rgba(255,255,255,.3); }
+  .rwd.used{ background:linear-gradient(120deg,#14532d,#15803d); box-shadow:none; }
+  .rwd.used .ic{ background:rgba(255,255,255,.15); color:#fff; border-color:rgba(255,255,255,.3); }
+  .rwd.kept, .rwd.blocked{ background:var(--surface); color:var(--text); border:1px dashed var(--border-2); box-shadow:none; padding:11px 14px; }
+  .rwd.kept .ic, .rwd.blocked .ic{ width:36px; height:36px; font-size:15px; background:var(--gold-soft); color:var(--gold); border-color:var(--gold-line); border-radius:11px; }
+  .rwd.kept h4, .rwd.blocked h4{ font-family:'Poppins',sans-serif; font-size:13px; font-weight:600; }
+  .rwd.kept p, .rwd.blocked p{ color:var(--text-3); }
+  .rwd.kept .go .btn.ghost, .rwd.blocked .go .btn.ghost{ color:var(--text); border-color:var(--border-2); }
+  .earns{ display:flex; flex-direction:column; gap:6px; padding:12px 14px; border-radius:14px; background:var(--surface); border:1px solid var(--border); }
+  .earns .r{ display:flex; gap:10px; align-items:center; font-size:12px; flex-wrap:wrap; }
+  .earns .r b{ font-weight:600; } .earns .r .sp{ flex:1; }
+  .lines{ background:var(--surface); border:1px solid var(--border); border-radius:14px; overflow:hidden; }
+  .lines .hd{ display:flex; justify-content:space-between; padding:11px 14px; border-bottom:1px solid var(--border); font-weight:600; }
+  .ln{ display:grid; grid-template-columns:1fr auto auto; gap:12px; align-items:center; padding:12px 14px; border-bottom:1px solid var(--border); }
+  .ln:last-child{ border-bottom:0; }
+  .ln .t b{ display:block; font-weight:600; font-size:13px; } .ln .t span{ font-size:11.5px; color:var(--text-3); }
+  .ln .t .tags{ display:flex; gap:4px; margin-top:5px; flex-wrap:wrap; }
+  .ln .t .tags i{ font-style:normal; font-size:10px; font-weight:700; padding:1px 7px; border-radius:99px; color:var(--rc); background:color-mix(in srgb,var(--rc) 10%,transparent); }
+  .ln .pr{ font-variant-numeric:tabular-nums; font-weight:600; text-align:right; white-space:nowrap; }
+  .ln .pr s{ color:var(--text-3); font-weight:400; display:block; font-size:11px; }
+  .ln .pr .fr{ color:var(--gold); }
+  .ln.free{ background:var(--gold-soft); }
+  .pick{ border:1px dashed var(--gold-line); background:transparent; color:var(--gold); font-size:11px; font-weight:700; padding:5px 9px; border-radius:8px; display:inline-flex; gap:5px; align-items:center; }
+  .pick.on{ background:var(--gold); border-color:var(--gold); color:#fff; border-style:solid; }
+  .sum .r{ display:flex; justify-content:space-between; gap:10px; padding:6px 0; font-size:12.5px; color:var(--text-2); font-variant-numeric:tabular-nums; }
+  .sum .r.rw{ color:var(--gold); font-weight:600; }
+  .sum .r.tot{ border-top:1px solid var(--border); margin-top:6px; padding-top:12px; color:var(--text); font-size:15px; font-weight:700; }
+  .sum .r.tot b{ font-family:var(--serif); font-size:24px; font-weight:400; }
+  .pays{ display:grid; grid-template-columns:repeat(3,1fr); gap:6px; }
+  .pays button{ border:1px solid var(--border-2); background:var(--surface-2); border-radius:10px; padding:9px 4px; font-size:11.5px; font-weight:600; color:var(--text-2); display:flex; flex-direction:column; gap:4px; align-items:center; }
+  .pays button.on{ border-color:var(--acc); color:var(--acc); background:var(--acc-soft); }
+  .rcpt{ border:1px dashed var(--border-2); border-radius:12px; padding:10px 12px; font-size:11.5px; color:var(--text-2); font-family:ui-monospace,Menlo,monospace; line-height:1.6; background:var(--surface-2); white-space:pre-wrap; word-break:break-word; }
+
+  /* ── screen 3 · rules list ──────────────────────────────────────── */
+  .s3{ display:grid; grid-template-columns:1fr 360px; align-items:start; }
+  .s3 .main{ padding:18px; display:flex; flex-direction:column; gap:14px; min-width:0; }
+  .s3 .side{ padding:18px; border-left:1px solid var(--border); background:var(--surface); display:flex; flex-direction:column; gap:14px; min-height:100%; }
+  .master{ display:flex; justify-content:space-between; align-items:center; gap:12px; padding:14px 16px; border-radius:16px; background:linear-gradient(120deg,var(--acc-soft),var(--gold-soft)); border:1px solid var(--acc-line); }
+  .master b{ display:block; font-size:14px; } .master span{ font-size:11.5px; color:var(--text-2); }
+  .rr{ --rc:#7c3aed; display:grid; grid-template-columns:auto 1fr auto auto; gap:14px; align-items:center; padding:14px 16px; background:var(--surface); border:1px solid var(--border); border-radius:16px; position:relative; overflow:hidden; transition:border-color .15s, box-shadow .15s; }
+  .rr::before{ content:''; position:absolute; left:0; top:0; bottom:0; width:4px; background:var(--rc); }
+  .rr:hover{ border-color:color-mix(in srgb,var(--rc) 45%,transparent); box-shadow:0 12px 26px -20px color-mix(in srgb,var(--rc) 70%,#000); }
+  .rr .hdl{ color:var(--text-3); cursor:grab; display:flex; flex-direction:column; align-items:center; gap:2px; font-size:10px; font-weight:700; }
+  .rr .ico{ width:42px; height:42px; border-radius:12px; display:grid; place-items:center; background:color-mix(in srgb,var(--rc) 12%,transparent); color:var(--rc); font-size:18px; }
+  .rr .bd{ min-width:0; }
+  .rr .bd .nm{ display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+  .rr .bd .nm b{ font-size:14px; font-weight:600; }
+  .rr .bd .say{ font-size:12.5px; color:var(--text-2); margin:3px 0 8px; }
+  .rr .bd .say b{ color:var(--text); }
+  .rr .bd .cs{ display:flex; gap:5px; flex-wrap:wrap; }
+  .rr .bd .cs .chip{ font-size:10.5px; padding:3px 8px; }
+  .rr .stats{ display:flex; gap:16px; }
+  .rr .stats div{ text-align:right; } .rr .stats b{ display:block; font-size:15px; font-variant-numeric:tabular-nums; } .rr .stats span{ font-size:10px; color:var(--text-3); text-transform:uppercase; letter-spacing:.06em; font-weight:600; }
+  .rr .ra{ display:flex; gap:6px; align-items:center; }
+  .rr.paused{ background:var(--surface-2); } .rr.paused .ico, .rr.paused .bd, .rr.paused .stats{ opacity:.55; }
+  .rr .lead{ display:flex; gap:10px; align-items:center; }
+  .tpls{ display:grid; grid-template-columns:repeat(auto-fill,minmax(180px,1fr)); gap:10px; }
+  .tpl{ --rc:#7c3aed; text-align:left; border:1.5px dashed var(--border-2); background:transparent; border-radius:14px; padding:12px; color:var(--text); display:flex; flex-direction:column; gap:6px; transition:.15s; }
+  .tpl:hover{ border-style:solid; border-color:var(--rc); background:color-mix(in srgb,var(--rc) 6%,transparent); }
+  .tpl .fa{ color:var(--rc); font-size:16px; }
+  .tpl b{ font-size:12.5px; } .tpl span{ font-size:11px; color:var(--text-3); line-height:1.4; }
+  .gset{ display:flex; flex-direction:column; gap:0; }
+  .gset .rl{ display:flex; flex-direction:column; gap:8px; padding:12px 0; border-bottom:1px solid var(--border); }
+  .gset .rl:last-child{ border-bottom:0; }
+  .gset .rl b{ font-size:12.5px; font-weight:600; } .gset .rl span.h{ font-size:11px; color:var(--text-3); line-height:1.45; }
+  .sh{ display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; }
+  .sh h4{ font-size:14px; font-weight:600; }
+
+  /* ── screen 4 · rule editor ─────────────────────────────────────── */
+  .s4{ display:grid; grid-template-columns:1fr 400px; align-items:start; }
+  .s4 .form{ padding:18px; display:flex; flex-direction:column; gap:14px; min-width:0; }
+  .s4 .prev{ position:sticky; top:62px; padding:18px; border-left:1px solid var(--border); background:var(--surface); display:flex; flex-direction:column; gap:14px; }
+  .card{ background:var(--surface); border:1px solid var(--border); border-radius:16px; padding:16px; }
+  .card .hd{ display:flex; gap:12px; align-items:flex-start; margin-bottom:14px; }
+  .card .hd .n{ width:26px; height:26px; border-radius:8px; display:grid; place-items:center; background:var(--acc-soft); color:var(--acc); font-weight:700; font-size:12px; flex:none; }
+  .card .hd h4{ font-size:14px; font-weight:600; } .card .hd p{ margin:2px 0 0; font-size:11.5px; color:var(--text-3); }
+  .fld{ display:flex; flex-direction:column; gap:6px; } .fld label{ font-size:11px; font-weight:600; color:var(--text-2); }
+  .grid2{ display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+  .sw{ display:flex; gap:6px; flex-wrap:wrap; }
+  .sw button{ width:26px; height:26px; border-radius:50%; border:2px solid var(--surface); box-shadow:0 0 0 1px var(--border-2); }
+  .sw button.on{ box-shadow:0 0 0 2px var(--text); }
+  .rhythm{ display:flex; align-items:center; gap:16px; flex-wrap:wrap; }
+  .stp{ display:inline-flex; align-items:center; border:1px solid var(--border-2); border-radius:14px; overflow:hidden; background:var(--surface-2); }
+  .stp button{ width:44px; height:54px; border:0; background:transparent; font-size:15px; color:var(--text-2); }
+  .stp button:hover{ background:var(--acc-soft); color:var(--acc); }
+  .stp .v{ min-width:64px; padding:0 8px; text-align:center; font-family:var(--serif); font-size:30px; line-height:54px; border-left:1px solid var(--border); border-right:1px solid var(--border); background:var(--surface); white-space:nowrap; }
+  .stp .v.money-v{ font-size:22px; }
+  .rhythm .say{ font-size:13px; color:var(--text-2); line-height:1.5; } .rhythm .say b{ color:var(--text); }
+  .presets{ display:flex; gap:6px; margin-top:12px; flex-wrap:wrap; }
+  .tiles{ display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:10px; }
+  .tile{ text-align:left; border:1.5px solid var(--border); background:var(--surface-2); border-radius:13px; padding:12px; color:var(--text); position:relative; transition:border-color .15s, background .15s; }
+  .tile:hover{ border-color:var(--acc-line); }
+  .tile .fa{ font-size:17px; color:var(--text-3); margin-bottom:8px; display:block; }
+  .tile b{ display:block; font-size:12.5px; font-weight:600; } .tile span{ display:block; font-size:11px; color:var(--text-3); margin-top:3px; line-height:1.45; }
+  .tile.on{ border-color:var(--acc); background:var(--acc-soft); } .tile.on .fa{ color:var(--acc); }
+  .tile.on::after{ content:'\f00c'; font-family:FontAwesome; position:absolute; top:10px; right:10px; width:18px; height:18px; border-radius:50%; background:var(--acc); color:#fff; font-size:9px; display:grid; place-items:center; }
+  .row2{ display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin-top:12px; }
+  .sub-box{ margin-top:12px; padding:12px; border-radius:12px; background:var(--surface-2); border:1px solid var(--border); }
+  .rules{ display:flex; flex-direction:column; }
+  .rules .rl{ display:flex; justify-content:space-between; align-items:center; gap:12px; padding:12px 0; border-bottom:1px solid var(--border); flex-wrap:wrap; }
+  .rules .rl:last-child{ border-bottom:0; padding-bottom:0; } .rules .rl:first-child{ padding-top:0; }
+  .rules .rl b{ display:block; font-size:12.5px; font-weight:600; } .rules .rl span.h{ font-size:11px; color:var(--text-3); }
+  .phs{ display:flex; gap:5px; flex-wrap:wrap; margin-top:8px; }
+  .phs button{ border:1px solid var(--border-2); background:var(--surface-2); color:var(--acc); font-family:ui-monospace,Menlo,monospace; font-size:11px; padding:3px 8px; border-radius:7px; }
+  .plain{ background:var(--surface-2); border:1px solid var(--border); border-radius:14px; padding:12px 14px; }
+  .plain ul{ margin:8px 0 0; padding:0; list-style:none; display:flex; flex-direction:column; gap:8px; }
+  .plain li{ display:flex; gap:9px; font-size:12px; color:var(--text-2); line-height:1.45; }
+  .plain li .fa{ color:var(--acc); margin-top:2px; width:14px; text-align:center; flex:none; }
+  .warnbox{ display:flex; gap:9px; padding:10px 12px; border-radius:12px; font-size:11.5px; background:color-mix(in srgb,var(--warn) 9%,transparent); border:1px solid color-mix(in srgb,var(--warn) 30%,transparent); color:var(--text-2); }
+  .warnbox .fa{ color:var(--warn); margin-top:2px; }
+
+  /* ── screen 5 · board ───────────────────────────────────────────── */
+  .kpis{ display:grid; grid-template-columns:repeat(4,1fr); gap:12px; padding:18px 18px 0; }
+  .kpi{ background:var(--surface); border:1px solid var(--border); border-radius:16px; padding:14px 16px; }
+  .kpi .l{ font-size:10.5px; font-weight:700; letter-spacing:.08em; text-transform:uppercase; color:var(--text-3); display:flex; gap:7px; align-items:center; }
+  .kpi .v{ font-family:var(--serif); font-size:30px; margin-top:6px; letter-spacing:-.02em; }
+  .kpi .s{ font-size:11.5px; color:var(--text-2); }
+  .kpi.g{ --rc:#7c3aed; background:linear-gradient(140deg,#1f1630, color-mix(in srgb,var(--rc) 70%,#1f1630)); color:#fff; border:0; }
+  .kpi.g .l{ color:var(--gold-2); } .kpi.g .s{ color:rgba(255,255,255,.7); }
+  .rpick{ display:flex; gap:6px; padding:16px 18px 0; overflow-x:auto; }
+  .rpick button{ --rc:#7c3aed; flex:none; display:inline-flex; align-items:center; gap:7px; border:1.5px solid var(--border); background:var(--surface); color:var(--text-2); font-weight:600; font-size:12px; padding:7px 12px; border-radius:11px; }
+  .rpick button.on{ border-color:var(--rc); color:var(--text); background:color-mix(in srgb,var(--rc) 8%,var(--surface)); }
+  .flt{ display:flex; gap:8px; align-items:center; padding:14px 18px 12px; flex-wrap:wrap; }
+  .srch{ margin-left:auto; display:flex; align-items:center; gap:8px; border:1px solid var(--border-2); background:var(--surface); border-radius:10px; padding:0 10px; }
+  .srch input{ border:0; outline:none; background:transparent; padding:8px 0; width:180px; font-size:12.5px; color:var(--text); }
+  .srch .fa{ color:var(--text-3); }
+  .tbl{ margin:0 18px 18px; background:var(--surface); border:1px solid var(--border); border-radius:16px; overflow:hidden; }
+  .tbl table{ width:100%; border-collapse:collapse; }
+  .tbl th{ text-align:left; font-size:10.5px; letter-spacing:.08em; text-transform:uppercase; color:var(--text-3); font-weight:700; padding:11px 14px; border-bottom:1px solid var(--border); background:var(--surface-2); }
+  .tbl td{ padding:11px 14px; border-bottom:1px solid var(--border); vertical-align:middle; }
+  .tbl tr:last-child td{ border-bottom:0; }
+  .tbl tbody tr{ cursor:pointer; } .tbl tbody tr:hover{ background:var(--surface-2); }
+  .tbl .cl{ display:flex; gap:10px; align-items:center; } .tbl .cl b{ display:block; font-weight:600; } .tbl .cl span{ font-size:11px; color:var(--text-3); }
+  .tbl .num{ font-variant-numeric:tabular-nums; text-align:right; }
+  .tbl .go{ color:var(--text-3); }
+  .cards{ display:none; }
+  .empty{ padding:40px; text-align:center; color:var(--text-3); }
+
+  /* ── tablet ─────────────────────────────────────────────────────── */
+  @container fr (max-width: 1000px){
+    .s2{ grid-template-columns:1fr 320px; }
+    .s3, .s4{ grid-template-columns:1fr; }
+    .s3 .side, .s4 .prev{ position:static; border-left:0; border-top:1px solid var(--border); }
+    .rr{ grid-template-columns:auto 1fr auto; } .rr .stats{ grid-column:2 / -1; justify-content:flex-start; } .rr .stats div{ text-align:left; }
+    .kpis{ grid-template-columns:repeat(2,1fr); }
+    .tbl .hide-t{ display:none; }
+    .calbg{ grid-template-columns:56px repeat(2,1fr); } .calbg .x3, .calbg .x4{ display:none; }
+  }
+  /* ── phone ──────────────────────────────────────────────────────── */
+  @container fr (max-width: 560px){
+    .tb{ padding:12px 14px; } .tb h3{ font-size:18px; }
+    .s1{ height:auto; } .calbg, .scrim{ display:none; }
+    .drw{ position:static; width:auto; box-shadow:none; border:0; } .drw-bd{ padding:14px; }
+    .lwa{ padding:16px 14px 14px; } .lwa .st .ring{ width:36px; height:36px; } .lwa-grid{ gap:10px 4px; }
+    .lwa-foot{ flex-direction:column; align-items:flex-start; } .lwa-foot .msg{ text-align:left; max-width:none; }
+    .lwb{ flex-direction:column; text-align:center; } .facts{ text-align:left; }
+    .trk .nd{ width:22px; } .trk .nd i.d{ width:22px; height:22px; font-size:9px; } .trk::before, .trk .fill{ top:9px; left:11px; right:11px; }
+    .trk .nd small{ display:none; }
+    .s2{ grid-template-columns:1fr; } .s2 .rail{ border-left:0; border-top:1px solid var(--border); } .s2 .main{ padding:14px; }
+    .rwd{ flex-wrap:wrap; } .rwd .go{ margin-left:0; width:100%; } .rwd .go .btn{ flex:1; }
+    .ln{ grid-template-columns:1fr auto; } .ln .pk{ grid-column:1 / -1; }
+    .s3 .main, .s4 .form{ padding:14px; } .s3 .side, .s4 .prev{ padding:14px; }
+    .rr{ grid-template-columns:1fr; gap:10px; padding:14px 14px 14px 18px; } .rr .hdl{ display:none; } .rr .stats{ grid-column:auto; }
+    .rr .ra{ justify-content:flex-end; }
+    .grid2{ grid-template-columns:1fr; } .tiles{ grid-template-columns:1fr 1fr; }
+    .kpis{ padding:14px 14px 0; gap:8px; } .kpi .v{ font-size:24px; }
+    .rpick{ padding:14px 14px 0; }
+    .flt{ padding:12px 14px 10px; } .srch{ margin-left:0; width:100%; } .srch input{ width:100%; }
+    .tbl{ display:none; } .cards{ display:flex; flex-direction:column; gap:8px; padding:0 14px 14px; }
+    .cards .cd{ background:var(--surface); border:1px solid var(--border); border-radius:14px; padding:12px; display:flex; flex-direction:column; gap:10px; }
+    .cards .cd .top{ display:flex; gap:10px; align-items:center; } .cards .cd .top b{ display:block; font-weight:600; } .cards .cd .top span{ font-size:11px; color:var(--text-3); }
+    .cards .cd .bt{ display:flex; justify-content:space-between; align-items:center; gap:8px; font-size:11.5px; color:var(--text-3); flex-wrap:wrap; }
+  }
+
+  #toastbox{ position:fixed; bottom:22px; left:50%; transform:translateX(-50%); z-index:200; display:flex; flex-direction:column; gap:8px; align-items:center; }
+  .toast{ background:#211b14; color:#fff; padding:10px 16px; border-radius:12px; font-size:12.5px; font-weight:500; box-shadow:0 14px 30px -12px rgba(0,0,0,.5); display:flex; gap:9px; align-items:center; animation:tin .25s ease; }
+  .toast .fa{ color:#e9c46a; }
+  body[data-t="dark"] .toast{ background:#f3ede5; color:#211b14; } body[data-t="dark"] .toast .fa{ color:#a8701a; }
+  @keyframes tin{ from{ opacity:0; transform:translateY(10px); } }
+</style>
+</head>
+<body>
+<div class="bar" id="bar"></div>
+<div class="stage">
+  <div class="vhead" id="vhead"></div>
+  <div id="frame"><div class="slx" id="app"></div></div>
+  <div class="notes" id="notes"></div>
+</div>
+<div id="toastbox"></div>
+
+<script>
+/* ================================================================ catalogue */
+const CATS = ['Hair','Nails','Spa','Makeup','Barber']
+const SERVICES = [
+  ['Haircut & finish','Hair',150], ['Root colour','Hair',220], ['Blow dry','Hair',90], ['Highlights','Hair',320], ['Keratin treatment','Hair',380],
+  ['Deep-conditioning treatment','Hair',120], ['Gel manicure','Nails',110], ['Pedicure','Nails',120], ['Nail art','Nails',60],
+  ['Facial','Spa',180], ['Hot stone massage','Spa',260], ['Bridal makeup','Makeup',600], ['Beard trim','Barber',50],
+]
+const SVC = n => SERVICES.find(s => s[0] === n)
+const TYPES = ['Regular','VIP','Corporate','Staff']
+const BRANCHES = ['Pearl','West Bay','Lusail']
+const COLORS = ['#7c3aed','#db2777','#0f766e','#b45309','#0284c7','#4f46e5','#be123c','#15803d']
+const STAFF = ['Aisha','Sara','Maria','Joy','Noor']
+const MON = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec']
+
+/* ================================================================ rules (Settings → Loyalty rules) */
+const DEF = {
+  on:true, color:'#7c3aed', icon:'fa-star', earn:'visit', target:6, timing:'nth', scope:'all', cats:[], services:[],
+  minOn:false, min:50, walkins:true, reward:'one', pct:50, amount:100, freeSvc:'Blow dry', capOn:false, cap:200,
+  who:'all', types:[], br:'all', brs:[], dates:'always', from:'2026-12-01', to:'2027-02-28', expiry:'12',
+  tplProgress:'{card}: {count} of {target}. {left} more, then {reward}!',
+  tplReady:'{card}: your next visit gets {reward}!',
+  tplUsed:'{card}: reward used today. Your card starts again.',
+  stats:{ members:0, ready:0, used:0 },
+}
+let seq = 10
+const mk = o => ({ ...DEF, ...o, cats:[...(o.cats || [])], services:[...(o.services || [])], types:[...(o.types || [])], brs:[...(o.brs || [])] })
+let RULES = [
+  mk({ id:'hair', name:'Hair loyalty', card:'Hair card', color:'#7c3aed', icon:'fa-scissors', earn:'visit', target:6, timing:'nth', scope:'cats', cats:['Hair','Barber'],
+       reward:'one', capOn:true, cap:200, stats:{ members:184, ready:9, used:41 } }),
+  mk({ id:'nail', name:'Nail club', card:'Nail club', color:'#db2777', icon:'fa-heart', earn:'service', target:10, timing:'nth', scope:'services', services:['Gel manicure','Pedicure'],
+       reward:'service', freeSvc:'Gel manicure', expiry:'never', tplProgress:'{card}: {count} of {target} manicures. {left} more, then {reward}!', stats:{ members:96, ready:4, used:17 } }),
+  mk({ id:'spa', name:'Spa spend reward', card:'Spa rewards', color:'#0f766e', icon:'fa-leaf', earn:'spend', target:1000, scope:'cats', cats:['Spa'],
+       reward:'amount', amount:100, br:'some', brs:['Pearl','West Bay'], tplProgress:'{card}: {count} spent of {target}. {left} to go for {reward}.',
+       tplReady:'{card}: {reward} waiting on your next spa visit!', stats:{ members:63, ready:3, used:12 } }),
+  mk({ id:'vip', name:'VIP 4th visit', card:'VIP card', color:'#b45309', icon:'fa-diamond', earn:'visit', target:4, timing:'nth', scope:'all',
+       reward:'pct', pct:50, capOn:true, cap:300, who:'types', types:['VIP'], expiry:'6', stats:{ members:38, ready:5, used:22 } }),
+  mk({ id:'winter', on:false, name:'Winter colour offer', card:'Colour club', color:'#0284c7', icon:'fa-tint', earn:'service', target:3, timing:'after', scope:'services', services:['Root colour','Highlights'],
+       reward:'pct', pct:30, dates:'range', from:'2026-12-01', to:'2027-02-28', stats:{ members:0, ready:0, used:0 } }),
+]
+const RL = id => RULES.find(r => r.id === id)
+const G = { on:true, stack:false, auto:false, freeEarns:false, footer:'Thank you for visiting Atelier Salon' }
+
+const TEMPLATES = [
+  { t:'Every Nth visit free', s:'Pay for 5 visits, the 6th gets one service free.', icon:'fa-calendar', color:'#7c3aed', o:{ name:'Visit loyalty', card:'Loyalty card', earn:'visit', target:6, reward:'one' } },
+  { t:'Nth service free', s:'The 10th manicure is free.', icon:'fa-scissors', color:'#db2777', o:{ name:'Service club', card:'Service club', earn:'service', target:10, scope:'services', services:['Gel manicure'], reward:'service', freeSvc:'Gel manicure' } },
+  { t:'Spend & save', s:'Spend QAR 1,000, get QAR 100 off.', icon:'fa-money', color:'#0f766e', o:{ name:'Spend reward', card:'Spend card', earn:'spend', target:1000, reward:'amount', amount:100 } },
+  { t:'Percentage off', s:'VIPs get 50% off every 4th visit.', icon:'fa-tag', color:'#b45309', o:{ name:'Member discount', card:'Member card', earn:'visit', target:4, reward:'pct', pct:50, who:'types', types:['VIP'] } },
+  { t:'Seasonal offer', s:'Book 3 colours this winter, the next is 30% off.', icon:'fa-calendar-o', color:'#0284c7', o:{ name:'Seasonal offer', card:'Season card', earn:'service', target:3, timing:'after', reward:'pct', pct:30, dates:'range' } },
+]
+
+/* ================================================================ clients */
+const C = (id,name,phone,c,type,prog,used,visits,spent,last,since,seed,extra={}) => ({ id,name,phone,c,type,prog,used,visits,spent,last,since,seed,card:`LY-${String(1000 + seed * 137).slice(-4)}`,...extra })
+const CLIENTS = [
+  C('fatima','Fatima Al-Kuwari','5512 3344','#7c3aed','Regular',{ hair:5, nail:7, spa:820 },{ hair:1 },11,2140,'22 Nov','Mar 2025',0),
+  C('reem','Reem Saleh','3301 8812','#db2777','VIP',{ hair:4, nail:9, vip:2 },{ vip:1 },9,1610,'14 Dec','Aug 2025',3),
+  C('shaikha','Shaikha Al-Thani','6650 1290','#0891b2','VIP',{ hair:5, vip:3, spa:300 },{ hair:2, vip:3 },17,4120,'19 Dec','Jan 2024',5),
+  C('maryam','Maryam Fakhro','5590 7741','#a16207','Regular',{ hair:3 },{},3,470,'8 Mar','Jan 2026',2,{ expiring:'2 stamps expire on 3 Jan' }),
+  C('hessa','Hessa Al-Mannai','3345 6620','#0f766e','Corporate',{ hair:3, spa:640 },{ hair:1 },9,1880,'2 Dec','Nov 2024',1),
+  C('noora','Noora Jassim','7712 4408','#be123c','Regular',{ hair:4, nail:2 },{},6,1020,'11 Dec','Sep 2026',4),
+  C('dana','Dana Al-Ansari','5021 9930','#4f46e5','VIP',{ hair:0, vip:1 },{ hair:3, vip:2 },18,3960,'18 Dec','Jun 2023',6,{ justUsed:true }),
+  C('mona','Mona Khalil','3390 2215','#ea580c','Regular',{ nail:4 },{},4,430,'29 Nov','Oct 2026',7),
+  C('latifa','Latifa Nasser','6612 0084','#16a34a','Regular',{ hair:1 },{},1,120,'16 Dec','Dec 2026',2),
+  C('amal','Amal Rashid','5543 1170','#9333ea','Regular',{},{},0,0,'—','Today',1,{ isNew:true }),
+  C('asma','Asma Hamad','3378 5521','#0284c7','Corporate',{ hair:2, nail:8 },{ nail:1 },10,1450,'5 Dec','Feb 2025',3),
+  C('huda','Huda Bakr','7745 0031','#b45309','Regular',{ spa:180 },{},1,180,'4 Jan','Jan 2026',6,{ expiring:'QAR 180 expires on 4 Jan' }),
+]
+const CL = id => CLIENTS.find(c => c.id === id)
+
+/* ================================================================ state */
+const S = { screen:'rules', look:'a', theme:'light', width:'desk',
+  client:'fatima', cardRule:null, co:'fatima', applied:{}, kept:{}, pick:{}, pay:'card',
+  rule:'hair', lastTpl:'tplProgress', boardRule:'hair', filter:'all', q:'', popAt:-1 }
+
+/* ================================================================ helpers */
+const ini = n => n.split(' ').map(w => w[0]).join('').slice(0,2)
+const av = (cl, cls='') => `<span class="av ${cls}" style="background:${cl.c}">${ini(cl.name)}</span>`
+const qar = n => `QAR ${Math.round(Number(n)).toLocaleString('en-US')}`
+const ord = n => { const s = ['th','st','nd','rd'], v = n % 100; return n + (s[(v - 20) % 10] || s[v] || s[0]) }
+const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`
+const fmtD = s => { const d = new Date(s); return isNaN(d) ? '—' : `${d.getDate()} ${MON[d.getMonth()]}` }
+const unit = r => r.earn === 'service' ? 'service' : 'visit'
+const isSpend = r => r.earn === 'spend'
+const catOf = name => (SVC(name) || [])[1]
+const inScope = (r, name) => r.scope === 'all' ? true : r.scope === 'cats' ? r.cats.includes(catOf(name)) : r.services.includes(name)
+const eligible = (cl, r) => r.on && (r.who === 'all' || r.types.includes(cl.type))
+const memberOf = (cl, r) => eligible(cl, r) && (cl.prog[r.id] != null || (cl.isNew && r.who === 'all' && r.scope !== 'services'))
+function rewardText(r){
+  return { one:'one service free', whole:'the whole visit free', pct:`${r.pct}% off`, amount:`${qar(r.amount)} off`, service:`a free ${r.freeSvc}` }[r.reward]
+}
+function scopeText(r){
+  if (r.scope === 'all') return 'all services'
+  const list = r.scope === 'cats' ? r.cats : r.services
+  return list.length ? list.join(', ') : 'nothing picked yet'
+}
+function ruleSentence(r, rich=true){
+  const b = s => rich ? `<b>${s}</b>` : s
+  if (isSpend(r)) return `Spend ${b(qar(r.target))}, get ${b(rewardText(r))}`
+  if (r.timing === 'nth') return `Pay for ${b(plural(r.target - 1, unit(r)))}, the ${b(ord(r.target))} gets ${b(rewardText(r))}`
+  return `After ${b(plural(r.target, 'paid ' + unit(r)))}, the next gets ${b(rewardText(r))}`
+}
+function slots(cl, r, override){
+  const p = override != null ? override : (cl.prog[r.id] || 0)
+  if (isSpend(r)){ const n = Math.min(p, r.target); return { spend:true, paid:r.target, n, ready:n >= r.target, left:r.target - n, pct:n / r.target } }
+  const paid = r.timing === 'nth' ? r.target - 1 : r.target; const n = Math.min(p, paid)
+  return { paid, n, ready:n >= paid, left:paid - n, pct:n / paid }
+}
+function msg(cl, r, rich=true){
+  const s = slots(cl, r); const b = x => rich ? `<b>${x}</b>` : x
+  if (s.ready) return `Reward ready: ${b(rewardText(r))}`
+  if (s.spend) return `${b(qar(s.left) + ' more')} to unlock ${rewardText(r)}`
+  return `${b(plural(s.left, 'more ' + unit(r)))}, then ${rewardText(r)}`
+}
+function logOf(cl, r){
+  const s = slots(cl, r); const out = []
+  const pool = SERVICES.filter(x => inScope(r, x[0])); const src = pool.length ? pool : SERVICES
+  if (!s.n || cl.last === '—') return out
+  let [d, m] = cl.last.split(' '); let mi = MON.indexOf(m), day = +d, i = 0, sum = 0
+  while (isSpend(r) ? sum < s.n : i < s.n){
+    const p = src[(i + cl.seed) % src.length]; const amt = isSpend(r) ? Math.min(p[2], s.n - sum) : p[2]
+    out.unshift({ d:`${day} ${MON[(mi + 12) % 12]}`, sv:p[0], st:STAFF[(i + cl.seed) % STAFF.length], amt })
+    sum += amt; i++; mi -= 1; day = ((day + 11) % 26) + 1
+    if (i > 40) break
+  }
+  return out
+}
+function fillTpl(tpl, cl, r, override){
+  const s = slots(cl, r, override)
+  const v = { card:r.card, client:cl.name.split(' ')[0], reward:rewardText(r),
+    count:s.spend ? qar(s.n) : s.n, target:s.spend ? qar(s.paid) : s.paid, left:s.spend ? qar(s.left) : s.left,
+    expires:r.expiry === 'never' ? 'never' : `${r.expiry} months` }
+  return tpl.replace(/\{(\w+)\}/g, (m, k) => v[k] != null ? v[k] : m)
+}
+
+/* ================================================================ loyalty widgets */
+function bigWidget(cl, r){ return { a:cardA, b:ringB, c:trackC }[S.look](cl, r) }
+function miniWidget(cl, r){
+  const s = slots(cl, r)
+  const tx = s.ready ? `<span class="tx rd">Reward ready</span>` : `<span class="tx">${s.spend ? `${qar(s.n)} / ${qar(s.paid)}` : `${s.n} / ${s.paid}`}</span>`
+  if (s.spend) return `<span class="mn" style="--acc:${r.color}"><span class="line ${s.ready ? 'rd' : ''}"><i style="width:${s.pct * 100}%"></i></span>${tx}</span>`
+  if (S.look === 'b') return `<span class="mn" style="--acc:${r.color}"><span style="display:inline-grid">${ringSvg(cl, r, 30, 4)}</span>${tx}</span>`
+  const total = s.paid + 1; let h = ''
+  for (let i = 0; i < total; i++){ const f = i === total - 1; h += `<i class="${f ? 'free' + (s.ready ? ' ready' : '') : (i < s.n ? 'on' : '')}"></i>` }
+  return `<span class="mn" style="--acc:${r.color}"><span class="${S.look === 'c' ? 'bars' : 'dots'}">${h}</span>${tx}</span>`
+}
+function cardA(cl, r){
+  const s = slots(cl, r); const log = logOf(cl, r)
+  let body
+  if (s.spend){
+    body = `<div class="mtr"><div class="amt">${qar(s.n)} <small>of ${qar(s.paid)}</small></div><div class="bar"><i style="width:${s.pct * 100}%"></i></div>
+      <div class="ends"><span>${log.length ? 'since ' + log[0].d : 'no spend yet'}</span><span>${s.ready ? 'Unlocked' : qar(s.left) + ' to go'}</span></div></div>`
+  } else {
+    const total = s.paid + 1; const cols = total <= 7 ? total : Math.ceil(total / 2); let cells = ''
+    for (let i = 0; i < s.paid; i++){
+      const on = i < s.n
+      cells += `<div class="st ${on ? 'on' : ''} ${i === S.popAt ? 'pop' : ''}" title="${on && log[i] ? log[i].d + ' · ' + log[i].sv : ''}"><span class="ring">${on ? '<i class="fa fa-star"></i>' : i + 1}</span><small>${on && log[i] ? log[i].d : ''}</small></div>`
+    }
+    cells += `<div class="st free ${s.ready ? 'ready' : ''}"><span class="ring"><i class="fa fa-gift"></i></span><small>${s.ready ? 'Ready' : 'Reward'}</small></div>`
+    body = `<div class="lwa-grid" style="--cols:${cols}">${cells}</div>`
+  }
+  return `<div class="lwa" style="--rc:${r.color}">
+    <div class="lwa-top"><div><div class="brand">Atelier Salon</div><div class="kind">${r.card}</div></div><i class="fa ${r.icon}"></i></div>
+    ${body}
+    <div class="lwa-foot"><div><div class="nm">${cl.name}</div><div class="no">${cl.card} · SINCE ${cl.since.toUpperCase()}</div></div><div class="msg">${msg(cl, r)}</div></div></div>`
+}
+function ringSvg(cl, r, size, stroke){
+  const s = slots(cl, r); const rad = (size - stroke) / 2; const Cc = 2 * Math.PI * rad; const c = size / 2
+  if (s.spend){
+    return `<svg width="${size}" height="${size}" viewBox="0 0 ${size} ${size}"><circle cx="${c}" cy="${c}" r="${rad}" fill="none" stroke="var(--track)" stroke-width="${stroke}"/>
+      <circle cx="${c}" cy="${c}" r="${rad}" fill="none" stroke="${s.ready ? 'var(--gold)' : r.color}" stroke-width="${stroke}" stroke-linecap="round" stroke-dasharray="${Cc * s.pct} ${Cc}" transform="rotate(-90 ${c} ${c})"/></svg>`
+  }
+  const N = s.paid + 1; const gap = size > 60 ? 5 : 2.2; const seg = Cc / N - gap; let arcs = ''
+  for (let i = 0; i < N; i++){
+    const free = i === N - 1; const on = free ? s.ready : i < s.n
+    const col = free ? (s.ready ? 'var(--gold)' : 'var(--gold-line)') : (on ? r.color : 'var(--track)')
+    arcs += `<circle cx="${c}" cy="${c}" r="${rad}" fill="none" stroke="${col}" stroke-width="${stroke}" stroke-dasharray="${seg} ${Cc - seg}" transform="rotate(${-90 + i * 360 / N + (gap / Cc * 360) / 2} ${c} ${c})"/>`
+  }
+  return `<svg width="${size}" height="${size}" viewBox="0 0 ${size} ${size}">${arcs}</svg>`
+}
+function ringB(cl, r){
+  const s = slots(cl, r)
+  const ctr = s.ready ? `<div class="gift"><i class="fa fa-gift"></i></div><div class="lb" style="color:var(--gold)">Reward ready</div>`
+    : s.spend ? `<div class="big sm">${qar(s.n)}</div><div class="lb">of ${qar(s.paid)}</div>`
+    : `<div class="big">${s.n}<small>/${s.paid}</small></div><div class="lb">${unit(r)}s paid</div>`
+  return `<div class="lwb" style="--acc:${r.color}">
+    <div class="rg">${ringSvg(cl, r, 160, 13)}<div class="ctr">${ctr}</div></div>
+    <div class="side"><div class="eyebrow">${r.card}</div><h4>${msg(cl, r, false)}</h4>
+      <p>${ruleSentence(r, false)}. ${cl.expiring ? `<span style="color:var(--warn)">${cl.expiring}.</span>` : (r.expiry === 'never' ? 'Never expires.' : `Stamps last ${r.expiry} months.`)}</p>
+      <div class="facts"><div><b>${cl.used[r.id] || 0}</b><span>Rewards used</span></div><div><b>${cl.visits}</b><span>Visits</span></div><div><b>${qar(cl.spent)}</b><span>Spent</span></div></div></div></div>`
+}
+function trackC(cl, r){
+  const s = slots(cl, r); const log = logOf(cl, r)
+  let top
+  if (s.spend){
+    top = `<div class="sbar"><i style="width:${s.pct * 100}%"></i></div><div class="sends"><span>QAR 0</span><span>${qar(s.paid)} → ${rewardText(r)}</span></div>`
+  } else {
+    const N = s.paid + 1; let nodes = ''
+    for (let i = 0; i < N; i++){
+      if (i === N - 1) nodes += `<div class="nd free ${s.ready ? 'ready' : ''}"><i class="d"><i class="fa fa-gift"></i></i><small>Reward</small></div>`
+      else nodes += `<div class="nd ${i < s.n ? 'on' : ''} ${i === S.popAt ? 'pop' : ''}"><i class="d">${i < s.n ? '<i class="fa fa-check"></i>' : i + 1}</i><small>${i < s.n && log[i] ? log[i].d : ''}</small></div>`
+    }
+    top = `<div class="trk"><span class="fill" style="width:calc((100% - 32px) * ${s.ready ? 1 : s.n / s.paid})"></span>${nodes}</div>`
+  }
+  const rows = log.length ? log.slice(-5).map((l, i, a) => `<div class="r"><span class="dt">${l.d}</span><span>${s.spend ? '' : `<span class="n">${log.length - a.length + i + 1}</span>`}${l.sv} <span class="muted">· ${l.st}</span></span><span class="am">${qar(l.amt)}</span></div>`).reverse().join('')
+    : `<div class="r"><span class="dt">—</span><span class="muted">Nothing yet. The first finished visit starts this card.</span><span></span></div>`
+  return `<div class="lwc" style="--acc:${r.color}">
+    <div class="lwc-hd"><div><div class="eyebrow">${r.card} · ${cl.card}</div><h4>${msg(cl, r, false)}</h4></div><div class="ct">${s.spend ? `${qar(s.n)}` : `${s.n}<small> / ${s.paid}</small>`}</div></div>
+    ${top}<div class="ldg">${rows}</div></div>`
+}
+
+/* ================================================================ harness */
+const SCREENS = [['rules','1 · Loyalty rules'], ['editor','2 · Rule editor'], ['client','3 · Client card'], ['checkout','4 · Checkout'], ['board','5 · Board']]
+const LOOKS = [['a','A · Stamp card'], ['b','B · Ring'], ['c','C · Track']]
+function bar(){
+  const b = (k, v, l) => `<button class="${S[k] === v ? 'on' : ''}" onclick="set('${k}','${v}')">${l}</button>`
+  document.getElementById('bar').innerHTML =
+    `<div class="grp"><span class="k">Screen</span>${SCREENS.map(([v, l]) => b('screen', v, l)).join('')}</div><span class="sep"></span>
+     <div class="grp"><span class="k">Look</span>${LOOKS.map(([v, l]) => b('look', v, l)).join('')}</div><span class="sep"></span>
+     <div class="grp"><span class="k">Width</span>${b('width','desk','Desktop')}${b('width','tab','Tablet')}${b('width','ph','Phone')}</div><span class="sep"></span>
+     <div class="grp">${b('theme','light','Light')}${b('theme','dark','Dark')}</div>`
+}
+function set(k, v){ S[k] = v; S.popAt = -1; render() }
+function toast(html){ const t = document.createElement('div'); t.className = 'toast'; t.innerHTML = html; document.getElementById('toastbox').appendChild(t); setTimeout(() => t.remove(), 2600) }
+function tst(i, t){ toast(`<i class="fa ${i}"></i>${t}`) }
+
+const HEADS = {
+  rules:['Screen 1','Settings → Loyalty rules: each salon sets its own','The salon is not stuck with "every 6th free". It can make as many rules as it likes: the Nth visit, the Nth service, spend a set amount, a percentage off, only for VIPs, only in some branches, only this season. Start from a template or a blank rule, and pause or reorder rules any time. Shop-wide choices are on the right, like whether one bill can use more than one reward.'],
+  editor:['Screen 2','Rule editor: build a rule by tapping','Each section is one question, and the preview on the right updates as you tap. It shows the card the client will see, the rule in plain words, and the exact receipt lines. The receipt wording is part of the rule, with placeholders, so nothing is hard-coded.'],
+  client:['Screen 3','Client card: one card per rule the client is in','The drawer shows a tab for each rule the client belongs to. VIP rules only appear for VIP clients, and service rules only once the client has booked those services. Pick a client to see each state, and use the dashed demo button to finish a visit.'],
+  checkout:['Screen 4','Checkout: every rule checked on its own','Every rule is checked separately. Ready rewards show as banners, and each line shows which rules it counts toward. The receipt prints each rule\'s own wording. Shaikha has two rewards ready, which shows the "one reward per bill" setting at work.'],
+  board:['Screen 5','Loyalty board, per rule','Pick a rule to see who is close and who has a reward waiting. Totals, filters and the progress widget all follow that rule\'s type: stamps for visit and service rules, money for spend rules.'],
+}
+const NOTES = {
+  rules:[['Rule types','Earn by visits, by services, or by spending. Reward: one service free, whole visit free, % off, a fixed amount off, or a named service free.'],
+         ['Several rules at once','Stamps go onto every rule a bill matches. Rewards follow the shop setting: one per bill (the client keeps the others) or several on one bill.'],
+         ['Order matters','Drag rules to set their priority. With "one reward per bill", the top ready rule is offered first and the cashier can swap.']],
+  editor:[['Who and where','Customer types come from the existing Customer Type list. Branches come from the branch list. Dates make a rule seasonal.'],
+          ['Receipt wording','Each rule has three lines: progress, ready and used, with placeholders like {card}, {count} and {reward}. Arabic text works too, because receipts go through Browsershot.'],
+          ['Editing a live rule','Changing the target or the reward never takes away stamps already earned. Clients who are already past a lower target get their reward on the next visit (shown as a warning).']],
+  client:[['Where it lives','The drawer\'s "Loyalty" section and the customer view use the same tabs and widget, so the three looks apply everywhere.'],
+          ['Membership','A client is in a rule once they match its "who" (all clients or certain customer types) and have one counted visit, or straight away for open rules.'],
+          ['Adjust','"Adjust" needs loyalty.adjust and a reason, per rule. It is logged on the card history.']],
+  checkout:[['Line tags','Small coloured tags show which rules each service counts toward, so the cashier knows why a stamp is (or is not) earned.'],
+            ['Free visit earns?','A shop setting decides whether a reward visit also earns stamps on other rules. It is off by default.'],
+            ['Undo','Returning or deleting the sale gives back the reward and removes the stamps or spend it earned, for every rule.']],
+  board:[['Filters','Reward ready, close (1 stamp away, or within 20% of a spend target), expiring and new all follow the selected rule.'],
+         ['Export','The board uses the usual queued Excel export and column toggles, like the other lists.'],
+         ['Later','Reminder messages (WhatsApp/SMS) for "close" clients can come later. They are left out of this first version.']],
+}
+
+/* ================================================================ screen 1 · rules list */
+function ruleRow(r, i){
+  const cs = [
+    `<span class="chip"><i class="fa fa-tags"></i>${scopeText(r)[0].toUpperCase() + scopeText(r).slice(1)}</span>`,
+    r.who === 'all' ? `<span class="chip"><i class="fa fa-users"></i>All clients</span>` : `<span class="chip rc" style="--rc:${r.color}"><i class="fa fa-user"></i>${r.types.join(', ') || 'No type'}</span>`,
+    r.br === 'all' ? `<span class="chip"><i class="fa fa-sitemap"></i>All branches</span>` : `<span class="chip"><i class="fa fa-map-marker"></i>${r.brs.join(', ') || 'No branch'}</span>`,
+    r.dates === 'range' ? `<span class="chip warn"><i class="fa fa-calendar-o"></i>${fmtD(r.from)} – ${fmtD(r.to)}</span>` : '',
+    r.expiry === 'never' ? '' : `<span class="chip"><i class="fa fa-clock-o"></i>Expires ${r.expiry} mo</span>`,
+    r.capOn && ['one','whole','pct','service'].includes(r.reward) ? `<span class="chip"><i class="fa fa-shield"></i>Max ${qar(r.cap)}</span>` : '',
+  ].join('')
+  return `<div class="rr ${r.on ? '' : 'paused'}" style="--rc:${r.color}">
+    <div class="lead"><span class="hdl" title="Drag to reorder"><i class="fa fa-bars"></i>${i + 1}</span><span class="ico"><i class="fa ${r.icon}"></i></span></div>
+    <div class="bd"><div class="nm"><b>${r.name}</b>${r.on ? '' : '<span class="chip">Paused</span>'}</div>
+      <div class="say">${ruleSentence(r)}</div><div class="cs">${cs}</div></div>
+    <div class="stats"><div><b>${r.stats.members}</b><span>Members</span></div><div><b style="color:var(--gold)">${r.stats.ready}</b><span>Ready</span></div><div><b>${r.stats.used}</b><span>Used</span></div></div>
+    <div class="ra"><button class="tog ${r.on ? 'on' : ''}" title="On / off" onclick="RL('${r.id}').on=!RL('${r.id}').on;render()"><i class="sw"></i></button>
+      <button class="ib sm" title="Edit" onclick="S.rule='${r.id}';set('screen','editor')"><i class="fa fa-pencil"></i></button>
+      <button class="ib sm" title="Duplicate" onclick="dupRule('${r.id}')"><i class="fa fa-files-o"></i></button></div></div>`
+}
+function dupRule(id){ const r = RL(id); const n = mk({ ...r, id:'r' + (++seq), name:r.name + ' (copy)', on:false, stats:{ members:0, ready:0, used:0 } }); RULES.splice(RULES.indexOf(r) + 1, 0, n); tst('fa-files-o', 'Copied as a paused rule'); render() }
+function newRule(ti){
+  const t = TEMPLATES[ti]; const o = t ? t.o : { name:'New rule', card:'Loyalty card' }
+  const r = mk({ ...o, id:'r' + (++seq), color:t ? t.color : COLORS[seq % COLORS.length], icon:t ? t.icon : 'fa-star', on:false, stats:{ members:0, ready:0, used:0 } })
+  RULES.push(r); S.rule = r.id; set('screen', 'editor')
+}
+function screenRules(){
+  const gs = (k, a, b) => `<div class="seg"><button class="${G[k] ? '' : 'on'}" onclick="G.${k}=false;render()">${a}</button><button class="${G[k] ? 'on' : ''}" onclick="G.${k}=true;render()">${b}</button></div>`
+  return `
+  <div class="tb"><div><h3>Loyalty rules</h3><div class="sub">Settings · Salon</div></div><span class="sp"></span>
+    <button class="btn" onclick="set('screen','board')"><i class="fa fa-th-list"></i>Board</button><button class="btn pri" onclick="newRule(-1)"><i class="fa fa-plus"></i>New rule</button></div>
+  <div class="s3">
+    <div class="main">
+      <div class="master"><div><b>Loyalty is ${G.on ? 'on' : 'off'}</b><span>${G.on ? `${RULES.filter(r => r.on).length} of ${RULES.length} rules running` : 'All rules are paused. Stamps already earned are kept.'}</span></div>
+        <button class="tog ${G.on ? 'on' : ''}" onclick="G.on=!G.on;render()"><i class="sw"></i></button></div>
+      <div class="sh"><h4>Your rules</h4><span class="muted" style="font-size:11.5px"><i class="fa fa-bars"></i> drag to set priority</span></div>
+      <div style="display:flex;flex-direction:column;gap:10px;${G.on ? '' : 'opacity:.5'}">${RULES.map(ruleRow).join('')}</div>
+      <div class="sh" style="margin-top:6px"><h4>Start from a template</h4></div>
+      <div class="tpls">${TEMPLATES.map((t, i) => `<button class="tpl" style="--rc:${t.color}" onclick="newRule(${i})"><i class="fa ${t.icon}"></i><b>${t.t}</b><span>${t.s}</span></button>`).join('')}
+        <button class="tpl" style="--rc:#5d5246" onclick="newRule(-1)"><i class="fa fa-plus"></i><b>Blank rule</b><span>Start from nothing and pick every option.</span></button></div>
+    </div>
+    <div class="side">
+      <div class="eyebrow">Shop-wide settings</div>
+      <div class="gset">
+        <div class="rl"><b>When one bill can use more than one reward</b><span class="h">For example, Shaikha has her Hair card and VIP card ready on the same visit.</span>${gs('stack', 'One reward per bill', 'Allow several')}</div>
+        <div class="rl"><b>Applying rewards</b><span class="h">"Cashier taps Apply" lets the client choose to save the reward for later.</span>${gs('auto', 'Cashier taps Apply', 'Apply automatically')}</div>
+        <div class="rl"><b>Does a reward visit earn stamps on other rules?</b><span class="h">For example, a free haircut still counting toward the Nail club.</span>${gs('freeEarns', 'No', 'Yes')}</div>
+        <div class="rl"><b>Receipt footer</b><span class="h">Printed under every rule line on the receipt.</span><input class="inp" id="g-footer" value="${G.footer}" oninput="G.footer=this.value;renderKeep()"></div>
+      </div>
+      <div class="plain"><div class="eyebrow">Permissions</div><ul>
+        <li><i class="fa fa-lock"></i><span><b>loyalty.manage</b>: create, edit and pause rules</span></li>
+        <li><i class="fa fa-sliders"></i><span><b>loyalty.adjust</b>: add or remove stamps by hand, with a reason</span></li>
+        <li><i class="fa fa-eye"></i><span><b>loyalty.view</b>: see cards and the board</span></li></ul></div>
+    </div>
+  </div>`
+}
+
+/* ================================================================ screen 2 · rule editor */
+const R = () => RL(S.rule) || RULES[0]
+function up(k, v){ R()[k] = v; render() }
+function upK(k, v){ R()[k] = v; renderKeep() }
+function flip(k){ R()[k] = !R()[k]; render() }
+function tgl(k, v){ const a = R()[k]; const i = a.indexOf(v); i < 0 ? a.push(v) : a.splice(i, 1); render() }
+function ins(ph){ const r = R(); r[S.lastTpl] = (r[S.lastTpl] || '').replace(/\s*$/, ' ') + ph; render() }
+const tile = (k, v, icon, t, s) => `<button class="tile ${R()[k] === v ? 'on' : ''}" onclick="up('${k}','${v}')"><i class="fa ${icon}"></i><b>${t}</b><span>${s}</span></button>`
+const togR = (k, label) => `<button class="tog ${R()[k] ? 'on' : ''}" onclick="flip('${k}')"><i class="sw"></i>${label || ''}</button>`
+const segR = (k, opts) => `<div class="seg">${opts.map(([v, l]) => `<button class="${String(R()[k]) === String(v) ? 'on' : ''}" onclick="up('${k}',${typeof v === 'number' ? v : `'${v}'`})">${l}</button>`).join('')}</div>`
+const chipsR = (k, list) => `<div class="presets">${list.map(x => `<button class="chip ${R()[k].includes(x) ? 'on' : ''}" onclick="tgl('${k}','${x.replace(/'/g, "\\'")}')">${R()[k].includes(x) ? '<i class="fa fa-check"></i>' : ''}${x}</button>`).join('')}</div>`
+function screenEditor(){
+  const r = R(); const sp = isSpend(r)
+  const stepBy = sp ? 100 : 1, minT = sp ? 100 : 2, maxT = sp ? 20000 : 20
+  const say = sp ? `Spend <b>${qar(r.target)}</b> on ${scopeText(r)}<br><span class="muted">then get ${rewardText(r)}.</span>`
+    : r.timing === 'nth' ? `The <b>${ord(r.target)} ${unit(r)}</b> is the reward.<br><span class="muted">Pay for ${r.target - 1}, the ${ord(r.target)} gets ${rewardText(r)}.</span>`
+    : `After <b>${plural(r.target, 'paid ' + unit(r))}</b>, the next is the reward.<br><span class="muted">Pay for ${r.target}, the ${ord(r.target + 1)} gets ${rewardText(r)}.</span>`
+  const sample = { ...CL('fatima'), name:'Sample client', prog:{ [r.id]:sp ? Math.round(r.target * .62) : Math.max(0, (r.timing === 'nth' ? r.target - 1 : r.target) - 1) }, used:{}, expiring:null }
+  const sN = slots(sample, r)
+  const sampleReady = sp ? r.target : sN.paid
+  const recLines = [
+    ['After a normal visit', fillTpl(r.tplProgress, sample, r)],
+    ['When the reward is ready', fillTpl(r.tplReady, sample, r, sampleReady)],
+    ['When the reward is used', fillTpl(r.tplUsed, sample, r, 0)],
+  ]
+  const summary = [
+    ['fa-star', ruleSentence(r) + '.'],
+    ['fa-check', sp ? `Every QAR spent on ${scopeText(r)} counts.` : r.earn === 'visit' ? `One stamp per finished visit that includes ${scopeText(r)}.` : `One stamp per ${scopeText(r) === 'all services' ? 'service' : 'service from: ' + scopeText(r)}. Two in one visit = 2 stamps.`],
+    ['fa-money', r.minOn ? `Bills under ${qar(r.min)} don't count.` : 'Any bill amount counts.'],
+    ['fa-users', r.who === 'all' ? 'Open to all clients.' : `Only for ${r.types.join(', ') || '(pick a customer type)'} clients.`],
+    ['fa-sitemap', r.br === 'all' ? 'Works in every branch.' : `Only in ${r.brs.join(', ') || '(pick a branch)'}.`],
+    ['fa-calendar-o', r.dates === 'always' ? 'Runs all year.' : `Runs ${fmtD(r.from)} – ${fmtD(r.to)}.`],
+    ['fa-clock-o', r.expiry === 'never' ? 'Progress never expires.' : `Progress expires ${r.expiry} months after it was earned.`],
+  ]
+  const lowered = r.id === 'hair' && !sp && r.target < 6
+  return `
+  <div class="tb"><button class="ib" onclick="set('screen','rules')"><i class="fa fa-arrow-left"></i></button><div><h3>${r.name || 'Untitled rule'}</h3><div class="sub">Loyalty rules · ${r.on ? 'Running' : 'Paused'}</div></div><span class="sp"></span>
+    <button class="tog ${r.on ? 'on' : ''}" onclick="flip('on')"><i class="sw"></i>${r.on ? 'Running' : 'Paused'}</button>
+    <button class="btn ghost" onclick="set('screen','rules')">Cancel</button><button class="btn pri" onclick="tst('fa-check','Rule saved (preview)');set('screen','rules')"><i class="fa fa-check"></i>Save rule</button></div>
+  <div class="s4">
+    <div class="form">
+      <div class="card"><div class="hd"><span class="n">1</span><div><h4>Name &amp; look</h4><p>What staff and clients see on the card and the receipt.</p></div></div>
+        <div class="grid2"><div class="fld"><label>Rule name (staff)</label><input class="inp" id="f-name" value="${r.name}" oninput="upK('name',this.value)"></div>
+          <div class="fld"><label>Card name (client)</label><input class="inp" id="f-card" value="${r.card}" oninput="upK('card',this.value)"></div></div>
+        <div class="row2"><span class="muted" style="font-size:11px;font-weight:600">Colour</span><div class="sw">${COLORS.map(c => `<button class="${r.color === c ? 'on' : ''}" style="background:${c}" onclick="up('color','${c}')"></button>`).join('')}</div>
+          <span class="muted" style="font-size:11px;font-weight:600;margin-left:8px">Icon</span><div class="seg">${['fa-star','fa-scissors','fa-heart','fa-leaf','fa-diamond','fa-gift','fa-tint'].map(i => `<button class="${r.icon === i ? 'on' : ''}" onclick="up('icon','${i}')"><i class="fa ${i}"></i></button>`).join('')}</div></div></div>
+
+      <div class="card"><div class="hd"><span class="n">2</span><div><h4>How clients earn</h4><p>Pick what counts, then the target.</p></div></div>
+        <div class="tiles">${tile('earn', 'visit', 'fa-calendar', 'Visits', 'One stamp per finished visit.')}${tile('earn', 'service', 'fa-scissors', 'Services', 'One stamp per service done.')}${tile('earn', 'spend', 'fa-money', 'Spend', 'Every QAR spent counts.')}</div>
+        <div class="row2" style="margin-top:16px"><div class="rhythm"><div class="stp"><button onclick="up('target',Math.max(${minT},R().target-${stepBy}))"><i class="fa fa-minus"></i></button>
+          <span class="v ${sp ? 'money-v' : ''}">${sp ? qar(r.target) : r.target}</span><button onclick="up('target',Math.min(${maxT},R().target+${stepBy}))"><i class="fa fa-plus"></i></button></div><div class="say">${say}</div></div></div>
+        ${sp ? `<div class="presets">${[500, 1000, 2000, 5000].map(v => `<button class="chip ${r.target === v ? 'on' : ''}" onclick="up('target',${v})">${qar(v)}</button>`).join('')}</div>`
+          : `<div class="presets">${[4, 5, 6, 8, 10, 12].map(v => `<button class="chip ${r.target === v ? 'on' : ''}" onclick="up('target',${v})">${ord(v)}</button>`).join('')}</div>
+             <div class="sub-box"><div style="font-size:11.5px;font-weight:600;margin-bottom:8px">Which one is the reward?</div>${segR('timing', [['nth', `The ${ord(r.target)} itself`], ['after', `The one after ${r.target} paid`]])}</div>`}
+        ${lowered ? `<div class="warnbox" style="margin-top:12px"><i class="fa fa-exclamation-triangle"></i><span>Lowering the target: 3 clients are already past it. They get their reward on their next visit, and no stamps are lost.</span></div>` : ''}</div>
+
+      <div class="card"><div class="hd"><span class="n">3</span><div><h4>What counts</h4><p>Only finished, paid visits. Cancelled and no-show never count.</p></div></div>
+        <div class="tiles">${tile('scope', 'all', 'fa-th-large', 'All services', 'Everything on the menu.')}${tile('scope', 'cats', 'fa-tags', 'Categories', 'Only the categories you pick.')}${tile('scope', 'services', 'fa-check-square-o', 'Certain services', 'Only the services you pick.')}</div>
+        ${r.scope === 'cats' ? chipsR('cats', CATS) : ''}${r.scope === 'services' ? chipsR('services', SERVICES.map(s => s[0])) : ''}
+        <div class="row2">${togR('minOn', 'Only bills of at least')}<span class="money"><span>QAR</span><input id="f-min" value="${r.min}" oninput="upK('min',+this.value||0)"></span></div>
+        <div class="row2">${togR('walkins', 'Walk-in sales count too (no booking needed)')}</div></div>
+
+      <div class="card"><div class="hd"><span class="n">4</span><div><h4>The reward</h4><p>What the client gets when the card is full.</p></div></div>
+        <div class="tiles">${tile('reward', 'one', 'fa-gift', 'One service free', 'Highest-priced by default.')}${tile('reward', 'whole', 'fa-diamond', 'Whole visit free', 'Every counted service.')}${tile('reward', 'pct', 'fa-tag', '% off', 'A percentage off.')}${tile('reward', 'amount', 'fa-money', 'Amount off', 'A fixed amount off.')}${tile('reward', 'service', 'fa-scissors', 'A named service', 'e.g. a free blow dry.')}</div>
+        <div class="row2">
+          ${r.reward === 'pct' ? `<span class="muted">Discount</span><span class="money"><input id="f-pct" value="${r.pct}" oninput="upK('pct',Math.min(100,+this.value||0))"><span class="r">%</span></span>` : ''}
+          ${r.reward === 'amount' ? `<span class="muted">Amount</span><span class="money"><span>QAR</span><input id="f-amt" value="${r.amount}" oninput="upK('amount',+this.value||0)"></span>` : ''}
+          ${r.reward === 'service' ? `<span class="muted">Service</span><select class="inp" style="width:auto" onchange="up('freeSvc',this.value)">${SERVICES.map(s => `<option ${r.freeSvc === s[0] ? 'selected' : ''}>${s[0]}</option>`).join('')}</select>` : ''}
+          ${r.reward !== 'amount' ? `${togR('capOn', 'Never more than')}<span class="money"><span>QAR</span><input id="f-cap" value="${r.cap}" oninput="upK('cap',+this.value||0)"></span>` : ''}</div></div>
+
+      <div class="card"><div class="hd"><span class="n">5</span><div><h4>Who, where &amp; when</h4><p>Limit the rule to some clients, branches or dates.</p></div></div>
+        <div class="rules">
+          <div class="rl"><div><b>Clients</b><span class="h">Customer types come from Settings → Customer Type.</span></div>${segR('who', [['all', 'All clients'], ['types', 'Certain types']])}</div>
+          ${r.who === 'types' ? `<div class="rl" style="justify-content:flex-start">${chipsR('types', TYPES)}</div>` : ''}
+          <div class="rl"><div><b>Branches</b><span class="h">Where clients can earn and use it.</span></div>${segR('br', [['all', 'All branches'], ['some', 'Some']])}</div>
+          ${r.br === 'some' ? `<div class="rl" style="justify-content:flex-start">${chipsR('brs', BRANCHES)}</div>` : ''}
+          <div class="rl"><div><b>Dates</b><span class="h">Make it a seasonal offer.</span></div>${segR('dates', [['always', 'All year'], ['range', 'From – to']])}</div>
+          ${r.dates === 'range' ? `<div class="rl"><div class="grid2" style="width:100%"><div class="fld"><label>From</label><input type="date" class="inp" value="${r.from}" onchange="up('from',this.value)"></div><div class="fld"><label>To</label><input type="date" class="inp" value="${r.to}" onchange="up('to',this.value)"></div></div></div>` : ''}
+          <div class="rl"><div><b>Progress expires</b><span class="h">Old stamps or spend drop off. The client is told when.</span></div>${segR('expiry', [['never', 'Never'], ['6', '6 mo'], ['12', '12 mo'], ['24', '24 mo']])}</div>
+        </div></div>
+
+      <div class="card"><div class="hd"><span class="n">6</span><div><h4>Receipt wording</h4><p>Your own words, per rule. Tap a placeholder to add it.</p></div></div>
+        <div class="fld"><label>After a normal visit</label><textarea class="inp" id="f-tp" onfocus="S.lastTpl='tplProgress'" oninput="upK('tplProgress',this.value)">${r.tplProgress}</textarea></div>
+        <div class="fld" style="margin-top:10px"><label>When the reward is ready</label><textarea class="inp" id="f-tr" onfocus="S.lastTpl='tplReady'" oninput="upK('tplReady',this.value)">${r.tplReady}</textarea></div>
+        <div class="fld" style="margin-top:10px"><label>When the reward is used</label><textarea class="inp" id="f-tu" onfocus="S.lastTpl='tplUsed'" oninput="upK('tplUsed',this.value)">${r.tplUsed}</textarea></div>
+        <div class="phs">${['{card}','{client}','{count}','{target}','{left}','{reward}','{expires}'].map(p => `<button onclick="ins('${p}')">${p}</button>`).join('')}</div></div>
+    </div>
+    <div class="prev">
+      <div class="eyebrow">Live preview</div>
+      ${bigWidget(sample, r)}
+      <div class="plain"><div class="eyebrow">In plain words</div><ul>${summary.map(([i, t]) => `<li><i class="fa ${i}"></i><span>${t}</span></li>`).join('')}</ul></div>
+      <div><div class="eyebrow" style="margin-bottom:6px">On the receipt</div>${recLines.map(([l, t]) => `<div class="muted" style="font-size:10.5px;margin:8px 0 4px;font-weight:600">${l}</div><div class="rcpt">${t}\n${G.footer}</div>`).join('')}</div>
+    </div>
+  </div>`
+}
+
+/* ================================================================ screen 3 · client card */
+function clientRules(cl){ return RULES.filter(r => memberOf(cl, r)) }
+function clientPicker(cur){
+  const pick = ['fatima','reem','shaikha','maryam','amal'].map(CL)
+  const tag = c => { const rs = clientRules(c); const rd = rs.filter(r => slots(c, r).ready).length; return c.isNew ? 'New' : rd ? `${rd} ready` : c.expiring ? 'Expiring' : plural(rs.length, 'card') }
+  return `<div class="seg">${pick.map(c => `<button class="${cur === c.id ? 'on' : ''}" onclick="S.client='${c.id}';S.cardRule=null;render()">${av(c, 'sm')}${c.name.split(' ')[0]} <span class="muted" style="font-weight:500">· ${tag(c)}</span></button>`).join('')}</div>`
+}
+function screenClient(){
+  const cl = CL(S.client); const rs = clientRules(cl)
+  let r = RL(S.cardRule); if (!r || !rs.includes(r)) r = rs.find(x => slots(cl, x).ready) || rs[0]
+  const anyReady = rs.some(x => slots(cl, x).ready)
+  const ev = (top, h, st, t) => `<div class="e" style="top:${top}px;height:${h}px;--st:${st}"><b>${t[0]}</b><br><span class="muted">${t[1]}</span></div>`
+  let loyalty = `<div class="notin">${cl.name.split(' ')[0]} isn't on any loyalty card yet.</div>`, tl = ''
+  if (r){
+    const s = slots(cl, r); const log = logOf(cl, r); const items = []
+    if (cl.expiring) items.push(`<div class="it ex"><div class="t"><b>Expiring</b><span class="muted">soon</span></div><div class="m">${cl.expiring}</div></div>`)
+    log.slice().reverse().slice(0, 4).forEach((l, i) => items.push(`<div class="it" style="--rc:${r.color}"><div class="t"><b>${s.spend ? '+' + qar(l.amt) : 'Stamp ' + (log.length - i)}</b><span class="muted">${l.d}</span></div><div class="m">${l.sv} · ${l.st}</div></div>`))
+    for (let i = 0; i < Math.min(cl.used[r.id] || 0, 2); i++) items.push(`<div class="it rw"><div class="t"><b>Reward used</b><span class="muted">${['18 Dec','14 Jun'][i]}</span></div><div class="m">${rewardText(r)}</div></div>`)
+    if (!items.length) items.push(`<div class="it"><div class="t"><b>Card opened</b><span class="muted">today</span></div><div class="m">The first finished visit adds to it</div></div>`)
+    tl = `<div><div class="sec-h"><h4><i class="fa fa-history"></i>${r.card} history</h4></div><div class="tl">${items.join('')}</div></div>`
+    loyalty = `
+      ${rs.length > 1 ? `<div class="rtabs">${rs.map(x => { const sx = slots(cl, x); return `<button class="rtab ${x === r ? 'on' : ''}" style="--rc:${x.color}" onclick="S.cardRule='${x.id}';render()"><span class="t"><span class="dot"></span>${x.card}${sx.ready ? ' <i class="fa fa-gift rdy"></i>' : ''}</span>${miniWidget(cl, x)}</button>` }).join('')}</div>` : ''}
+      ${bigWidget(cl, r)}
+      ${s.ready ? `<div class="ready-bn"><i class="fa fa-gift"></i><div style="flex:1"><b>${rewardText(r)[0].toUpperCase() + rewardText(r).slice(1)} today.</b> The cashier sees it at checkout.</div></div>` : ''}
+      <div class="acts"><button class="btn" onclick="S.co='${['fatima','reem','shaikha'].includes(cl.id) ? cl.id : 'fatima'}';S.applied={};S.kept={};set('screen','checkout')"><i class="fa fa-shopping-cart"></i>Go to checkout</button><button class="btn" onclick="tst('fa-lock','Adjust needs loyalty.adjust and a reason')"><i class="fa fa-sliders"></i>Adjust</button></div>`
+  }
+  return `
+  <div class="tb"><div><h3>Appointments</h3><div class="sub">Mon 21 Dec · client drawer open</div></div><span class="sp"></span>${clientPicker(S.client)}</div>
+  <div class="s1">
+    <div class="calbg">
+      <div class="h"></div><div class="h">Aisha</div><div class="h">Maria</div><div class="h x3">Sara</div><div class="h x4">Noor</div>
+      <div class="c" style="border-left:0"></div>
+      <div class="c">${ev(30, 60, 'var(--fn)', ['10:30 Fatima Al-Kuwari','Haircut & finish'])}${ev(150, 90, 'var(--cf)', ['12:30 Hessa M.','Root colour'])}${ev(330, 60, 'var(--bk)', ['15:30 Reem Saleh','Blow dry'])}</div>
+      <div class="c">${ev(0, 60, 'var(--fn)', ['10:00 Mona K.','Gel manicure'])}${ev(240, 60, 'var(--bk)', ['14:00 Latifa N.','Pedicure'])}</div>
+      <div class="c x3">${ev(210, 90, 'var(--cf)', ['13:30 Noora J.','Keratin'])}</div>
+      <div class="c x4">${ev(60, 90, 'var(--fn)', ['11:00 Shaikha T.','Facial'])}</div>
+    </div>
+    <div class="scrim"></div>
+    <aside class="drw">
+      <div class="drw-hd">
+        <div class="who">${av(cl, 'lg')}<div style="flex:1;min-width:0"><h3>${cl.name}</h3><div class="ph"><i class="fa fa-phone"></i> ${cl.phone} · ${cl.type}</div></div><button class="ib"><i class="fa fa-times"></i></button></div>
+        <div class="chips"><span class="chip"><i class="fa fa-calendar"></i>Since ${cl.since}</span><span class="chip"><i class="fa fa-repeat"></i>${plural(cl.visits, 'visit')}</span>
+          ${anyReady ? `<span class="chip gold"><i class="fa fa-gift"></i>Reward ready</span>` : ''}${cl.expiring ? `<span class="chip warn"><i class="fa fa-clock-o"></i>Expiring</span>` : ''}</div>
+      </div>
+      <div class="drw-bd">
+        <div class="appt" style="--st:var(--bk)"><div><div class="tm">10:30 – 11:30</div><div class="sv">Haircut &amp; finish · Aisha</div></div><span class="stt">Booked</span></div>
+        <div><div class="sec-h"><h4><i class="fa fa-diamond"></i>Loyalty</h4><span class="muted" style="font-size:11px">${plural(rs.length, 'card')}</span></div>${loyalty}</div>
+        ${tl}
+        ${r ? `<div class="demo"><span><i class="fa fa-flask"></i> Demo only</span><button class="btn sm" onclick="finishVisit('${r.id}')"><i class="fa fa-check"></i>${slots(cl, r).ready ? 'Finish, using the reward' : 'Finish a visit'}</button></div>` : ''}
+      </div>
+    </aside>
+  </div>`
+}
+function finishVisit(rid){
+  const cl = CL(S.client); const r = RL(rid); const s = slots(cl, r)
+  if (s.ready){ cl.prog[r.id] = 0; cl.used[r.id] = (cl.used[r.id] || 0) + 1; tst('fa-gift', `${r.card}: reward used, card starts again`) }
+  else {
+    const add = isSpend(r) ? 150 : 1; cl.prog[r.id] = (cl.prog[r.id] || 0) + add; cl.visits++; cl.isNew = false; cl.last = '21 Dec'
+    S.popAt = isSpend(r) ? -1 : cl.prog[r.id] - 1; const s2 = slots(cl, r)
+    tst(s2.ready ? 'fa-gift' : 'fa-star', s2.ready ? `${r.card}: reward unlocked for the next visit!` : isSpend(r) ? `${r.card}: +QAR 150 (${qar(s2.n)} of ${qar(s2.paid)})` : `${r.card}: stamp ${s2.n} of ${s2.paid}`)
+    render(); S.popAt = -1; return
+  }
+  render()
+}
+
+/* ================================================================ screen 4 · checkout */
+const LINES = {
+  fatima:['Haircut & finish','Deep-conditioning treatment','Gel manicure'],
+  reem:['Gel manicure','Nail art','Blow dry'],
+  shaikha:['Highlights','Facial'],
+}
+function checkoutModel(cl){
+  const lines = LINES[cl.id].map((n, i) => { const s = SVC(n); return { i, name:n, cat:s[1], price:s[2], staff:STAFF[i % STAFF.length] } })
+  const rs = RULES.filter(r => G.on && eligible(cl, r))
+  const ready = rs.filter(r => slots(cl, r).ready)
+  let applied = ready.filter(r => S.applied[r.id] === true || (G.auto && S.applied[r.id] !== false && !S.kept[r.id]))
+  if (!G.stack && applied.length > 1){ const ex = applied.filter(r => S.applied[r.id] === true); applied = [ex.length ? ex[ex.length - 1] : applied[0]] }
+  const off = lines.map(() => 0), offBy = lines.map(() => []), billOff = []
+  applied.forEach(r => {
+    const el = lines.filter(l => inScope(r, l.name)); let target = [], value = 0
+    if (r.reward === 'one'){ const pk = S.pick[r.id]; const def = el.slice().sort((a, b) => b.price - a.price)[0]; const l = el.find(x => x.i === pk) || def; if (l){ target = [l]; value = l.price } }
+    else if (r.reward === 'service'){ const l = lines.find(x => x.name === r.freeSvc); if (l){ target = [l]; value = l.price } }
+    else if (r.reward === 'whole'){ target = el; value = el.reduce((a, l) => a + l.price, 0) }
+    else if (r.reward === 'pct'){ target = el; value = el.reduce((a, l) => a + l.price, 0) * r.pct / 100 }
+    else { value = Math.min(r.amount, el.reduce((a, l) => a + l.price, 0) || r.amount) }
+    if (r.capOn && r.reward !== 'amount') value = Math.min(value, r.cap)
+    if (target.length){
+      const base = target.reduce((a, l) => a + (l.price - off[l.i]), 0); const k = base ? Math.min(1, value / base) : 0
+      let given = 0
+      target.forEach(l => { const v = (l.price - off[l.i]) * k; off[l.i] += v; given += v; offBy[l.i].push(r) })
+      billOff.push({ r, value:given })
+    } else billOff.push({ r, value })
+  })
+  const earn = rs.filter(r => !applied.includes(r) && !slots(cl, r).ready).map(r => {
+    if (applied.length && !G.freeEarns) return { r, add:0, why:'reward visit' }
+    const el = lines.filter(l => inScope(r, l.name)); const sum = el.reduce((a, l) => a + l.price - off[l.i], 0)
+    if (!el.length) return { r, add:0, why:'no matching service' }
+    if (r.minOn && sum < r.min) return { r, add:0, why:`bill under ${qar(r.min)}` }
+    return { r, add:isSpend(r) ? sum : r.earn === 'service' ? el.length : 1 }
+  })
+  const sub = lines.reduce((a, l) => a + l.price, 0); const disc = billOff.reduce((a, b) => a + b.value, 0)
+  return { lines, rs, ready, applied, off, offBy, billOff, earn, sub, disc, total:Math.max(0, sub - disc) }
+}
+function applyRule(id){ if (!G.stack) Object.keys(S.applied).forEach(k => { if (k !== id) S.applied[k] = false }); S.applied[id] = true; S.kept[id] = false; render(); tst('fa-gift', `${RL(id).name} reward applied`) }
+function screenCheckout(){
+  const cl = CL(S.co); const m = checkoutModel(cl)
+  const banners = m.ready.map(r => {
+    const s = slots(cl, r); const isOn = m.applied.includes(r); const bo = m.billOff.find(b => b.r === r)
+    if (isOn) return `<div class="rwd used" style="--rc:${r.color}"><div class="ic"><i class="fa fa-check"></i></div><div><h4>${r.name}: ${qar(bo.value)} off</h4><p>${r.reward === 'one' ? 'Tap "Make free" on another line to move it. ' : ''}The card starts again when the sale is saved.</p></div>
+      <div class="go"><button class="btn ghost" onclick="S.applied['${r.id}']=false;render()"><i class="fa fa-undo"></i>Remove</button></div></div>`
+    if (S.kept[r.id]) return `<div class="rwd kept"><div class="ic"><i class="fa fa-bookmark"></i></div><div><h4>${r.name}: kept for next time</h4><p>The reward stays on ${cl.name.split(' ')[0]}'s card.</p></div><div class="go"><button class="btn ghost sm" onclick="S.kept['${r.id}']=false;render()">Undo</button></div></div>`
+    const blocked = !G.stack && m.applied.length
+    if (blocked) return `<div class="rwd blocked"><div class="ic"><i class="fa fa-gift"></i></div><div><h4>${r.name} is ready too: ${rewardText(r)}</h4><p>One reward per bill, so it stays on the card for next time.</p></div><div class="go"><button class="btn ghost sm" onclick="applyRule('${r.id}')"><i class="fa fa-exchange"></i>Use this one instead</button></div></div>`
+    return `<div class="rwd" style="--rc:${r.color}"><div class="ic"><i class="fa ${r.icon}"></i></div><div><h4>${r.name}: ${rewardText(r)}</h4><p>${ruleSentence(r, false)}${r.capOn && r.reward !== 'amount' ? `, up to ${qar(r.cap)}` : ''}.</p></div>
+      <div class="go"><button class="btn ghost" onclick="S.kept['${r.id}']=true;render();tst('fa-bookmark','Kept on the card for next time')">Keep for next time</button><button class="btn gold" onclick="applyRule('${r.id}')"><i class="fa fa-check"></i>Apply</button></div></div>`
+  }).join('')
+  const earnRows = m.earn.filter(e => memberOf(cl, e.r) || e.add > 0).map(e => {
+    const s = slots(cl, e.r); const after = slots(cl, e.r, (cl.prog[e.r.id] || 0) + e.add)
+    const txt = e.add ? (isSpend(e.r) ? `+${qar(e.add)} → ${qar(after.n)} of ${qar(after.paid)}` : `+${plural(e.add, 'stamp')} → ${after.n} of ${after.paid}`) : `No change (${e.why})`
+    return `<div class="r" style="--rc:${e.r.color}"><span class="dot"></span><b>${e.r.card}</b><span class="muted">${txt}</span><span class="sp"></span>${after.ready && e.add ? `<span class="chip gold"><i class="fa fa-gift"></i>Unlocks next visit</span>` : miniWidget(cl, e.r)}</div>`
+  }).join('')
+  const lineHtml = m.lines.map(l => {
+    const tags = m.rs.filter(r => inScope(r, l.name)).map(r => `<i style="--rc:${r.color}">${r.card}</i>`).join('')
+    const oneRules = m.applied.filter(r => r.reward === 'one' && inScope(r, l.name))
+    const pk = oneRules.map(r => `<button class="pick ${m.offBy[l.i].includes(r) ? 'on' : ''}" onclick="S.pick['${r.id}']=${l.i};render()"><i class="fa fa-gift"></i>${m.offBy[l.i].includes(r) ? 'Free' : 'Make free'}</button>`).join('')
+    const o = m.off[l.i]
+    return `<div class="ln ${o ? 'free' : ''}"><div class="t"><b>${l.name}</b><span>${l.staff} · ${l.cat}</span>${tags ? `<div class="tags">${tags}</div>` : ''}</div><div class="pk">${pk}</div>
+      <div class="pr">${o ? `<s>${qar(l.price)}</s><span class="fr">${o >= l.price - .01 ? 'Free' : qar(l.price - o)}</span>` : qar(l.price)}</div></div>`
+  }).join('')
+  const rec = []
+  m.rs.filter(r => memberOf(cl, r)).forEach(r => {
+    if (m.applied.includes(r)) rec.push(fillTpl(r.tplUsed, cl, r, 0))
+    else if (slots(cl, r).ready) rec.push(fillTpl(r.tplReady, cl, r))
+    else { const e = m.earn.find(x => x.r === r); const after = (cl.prog[r.id] || 0) + (e ? e.add : 0); const sa = slots(cl, r, after)
+      if (e && e.add) rec.push(sa.ready ? fillTpl(r.tplReady, cl, r, after) : fillTpl(r.tplProgress, cl, r, after)) }
+  })
+  const pickC = id => { const c = CL(id); const n = RULES.filter(r => G.on && eligible(c, r) && slots(c, r).ready).length; return `<button class="${S.co === id ? 'on' : ''}" onclick="S.co='${id}';S.applied={};S.kept={};S.pick={};render()">${av(c, 'sm')}${c.name.split(' ')[0]} <span class="muted" style="font-weight:500">· ${n ? plural(n, 'reward') : 'earning'}</span></button>` }
+  return `
+  <div class="tb"><div><h3>Checkout</h3><div class="sub">Appointment · 10:30 · draft sale</div></div><span class="sp"></span><div class="seg">${pickC('fatima')}${pickC('reem')}${pickC('shaikha')}</div></div>
+  <div class="s2">
+    <div class="main">
+      <div class="clrow">${av(cl)}<div style="flex:1;min-width:140px"><div class="nm">${cl.name}</div><div class="ph">${cl.phone} · ${cl.type} · ${plural(cl.visits, 'visit')}</div></div>
+        ${m.rs.filter(r => memberOf(cl, r)).map(r => `<span class="chip rc" style="--rc:${r.color}"><span class="dot"></span>${r.card}</span>`).join('')}</div>
+      ${banners}
+      ${earnRows ? `<div class="earns"><div class="eyebrow" style="margin-bottom:2px">This visit earns</div>${earnRows}</div>` : ''}
+      <div class="lines"><div class="hd"><span>Services</span><span class="muted">${plural(m.lines.length, 'item')}</span></div>${lineHtml}</div>
+    </div>
+    <div class="rail">
+      <div class="eyebrow">Summary</div>
+      <div class="sum"><div class="r"><span>Subtotal</span><span>${qar(m.sub)}</span></div>
+        ${m.billOff.map(b => `<div class="r rw"><span><i class="fa fa-gift"></i> ${b.r.name}</span><span>− ${qar(b.value)}</span></div>`).join('')}
+        <div class="r tot"><span>Total</span><b>${qar(m.total)}</b></div></div>
+      <div class="pays">${[['cash','fa-money','Cash'], ['card','fa-credit-card','Card'], ['split','fa-columns','Split']].map(([k, i, l]) => `<button class="${S.pay === k ? 'on' : ''}" onclick="S.pay='${k}';render()"><i class="fa ${i}"></i>${l}</button>`).join('')}</div>
+      <button class="btn pri blk" onclick="tst('fa-check','Sale saved (preview)')"><i class="fa fa-check"></i>${m.total ? 'Pay ' + qar(m.total) : 'Complete free visit'}</button>
+      <div><div class="eyebrow" style="margin-bottom:6px">On the receipt</div><div class="rcpt">${m.billOff.map(b => `${b.r.name.padEnd(22).slice(0, 22)} -${b.value.toFixed(2)}`).join('\n')}${m.billOff.length ? '\n' : ''}------------------------------\n${rec.length ? rec.join('\n') : 'No loyalty change on this visit'}\n${G.footer}</div></div>
+    </div>
+  </div>`
+}
+
+/* ================================================================ screen 5 · board */
+function screenBoard(){
+  let r = RL(S.boardRule); if (!r) r = RULES[0]
+  const pool = CLIENTS.filter(c => memberOf(c, r))
+  const close = c => { const s = slots(c, r); return !s.ready && (s.spend ? s.left <= r.target * .2 : s.left === 1) }
+  const F = { all:() => true, ready:c => slots(c, r).ready, close, exp:c => !!c.expiring, fresh:c => c.isNew || c.visits <= 2 }
+  const cnt = k => pool.filter(F[k]).length
+  const q = S.q.toLowerCase()
+  const rows = pool.filter(F[S.filter]).filter(c => !q || c.name.toLowerCase().includes(q) || c.phone.replace(' ', '').includes(q.replace(' ', ''))).sort((a, b) => slots(b, r).pct - slots(a, r).pct)
+  const status = c => { const s = slots(c, r); return s.ready ? `<span class="chip gold"><i class="fa fa-gift"></i>Reward ready</span>` : c.expiring ? `<span class="chip warn"><i class="fa fa-clock-o"></i>${c.expiring}</span>` : close(c) ? `<span class="chip"><i class="fa fa-bell"></i>Close</span>` : c.isNew ? `<span class="chip"><i class="fa fa-user-plus"></i>New</span>` : `<span class="muted">${s.spend ? qar(s.left) : s.left} to go</span>` }
+  const open = id => `S.client='${id}';S.cardRule='${r.id}';set('screen','client')`
+  return `
+  <div class="tb"><div><h3>Loyalty board</h3><div class="sub">${ruleSentence(r, false)}</div></div><span class="sp"></span>
+    <button class="btn"><i class="fa fa-columns"></i>Columns</button><button class="btn"><i class="fa fa-file-excel-o"></i>Export</button><button class="btn" onclick="S.rule='${r.id}';set('screen','editor')"><i class="fa fa-pencil"></i>Edit rule</button></div>
+  <div class="rpick">${RULES.map(x => `<button class="${x === r ? 'on' : ''}" style="--rc:${x.color}" onclick="S.boardRule='${x.id}';S.filter='all';render()"><span class="dot"></span>${x.name}${x.on ? '' : ' <span class="muted">(paused)</span>'}</button>`).join('')}</div>
+  <div class="kpis">
+    <div class="kpi g" style="--rc:${r.color}"><div class="l"><i class="fa fa-gift"></i>Rewards ready</div><div class="v">${r.stats.ready}</div><div class="s">${rewardText(r)} waiting</div></div>
+    <div class="kpi"><div class="l"><i class="fa fa-users"></i>Members</div><div class="v">${r.stats.members}</div><div class="s">${r.who === 'all' ? 'all clients' : r.types.join(', ')}</div></div>
+    <div class="kpi"><div class="l"><i class="fa fa-check"></i>Rewards used</div><div class="v">${r.stats.used}</div><div class="s">this year</div></div>
+    <div class="kpi"><div class="l"><i class="fa fa-money"></i>Value given</div><div class="v">${qar(r.stats.used * (r.reward === 'amount' ? r.amount : 142))}</div><div class="s">${r.reward === 'amount' ? 'fixed amount each' : 'avg QAR 142 per reward'}</div></div>
+  </div>
+  <div class="flt">${[['all', 'All', 'fa-th-list'], ['ready', 'Reward ready', 'fa-gift'], ['close', 'Close', 'fa-bell'], ['exp', 'Expiring', 'fa-clock-o'], ['fresh', 'New', 'fa-user-plus']].map(([k, l, i]) => `<button class="chip ${S.filter === k ? 'on' : ''}" onclick="set('filter','${k}')"><i class="fa ${i}"></i>${l} <b>${cnt(k)}</b></button>`).join('')}
+    <label class="srch"><i class="fa fa-search"></i><input id="b-q" placeholder="Client or phone" value="${S.q}" oninput="S.q=this.value;renderKeep()"></label></div>
+  <div class="tbl"><table><thead><tr><th>Client</th><th>${r.card}</th><th>Status</th><th class="hide-t">Type</th><th class="num hide-t">Rewards used</th><th class="hide-t">Last visit</th><th></th></tr></thead><tbody>
+    ${rows.map(c => `<tr onclick="${open(c.id)}"><td><div class="cl">${av(c)}<div><b>${c.name}</b><span>${c.phone} · ${c.card}</span></div></div></td><td>${miniWidget(c, r)}</td><td>${status(c)}</td><td class="hide-t">${c.type}</td><td class="num hide-t">${c.used[r.id] || 0}</td><td class="hide-t">${c.last}</td><td class="go"><i class="fa fa-angle-right"></i></td></tr>`).join('') || `<tr><td colspan="7" class="empty">No clients on this card${r.on ? ' match.' : ' (rule is paused).'}</td></tr>`}
+  </tbody></table></div>
+  <div class="cards">${rows.map(c => `<div class="cd" onclick="${open(c.id)}"><div class="top">${av(c)}<div><b>${c.name}</b><span>${c.phone} · ${c.type}</span></div></div>${miniWidget(c, r)}<div class="bt">${status(c)}<span>last ${c.last}</span></div></div>`).join('') || `<div class="empty">No clients on this card.</div>`}</div>`
+}
+
+/* ================================================================ render */
+function render(){
+  document.body.dataset.t = S.theme
+  document.getElementById('frame').className = S.width
+  bar()
+  const [tag, h, p] = HEADS[S.screen]
+  document.getElementById('vhead').innerHTML = `<span class="tag">${tag} · Look ${S.look.toUpperCase()}</span><h2>${h}</h2><p>${p}</p>`
+  document.getElementById('app').innerHTML = { rules:screenRules, editor:screenEditor, client:screenClient, checkout:screenCheckout, board:screenBoard }[S.screen]()
+  document.getElementById('notes').innerHTML = NOTES[S.screen].map(([b, t]) => `<div class="note"><b>${b}</b>${t}</div>`).join('')
+}
+function renderKeep(){
+  const a = document.activeElement; const id = a && a.id; const pos = a && a.selectionStart
+  render()
+  if (id){ const e = document.getElementById(id); if (e){ e.focus(); try { e.setSelectionRange(pos, pos) } catch (_) {} } }
+}
+render()
+</script>
+</body>
+</html>

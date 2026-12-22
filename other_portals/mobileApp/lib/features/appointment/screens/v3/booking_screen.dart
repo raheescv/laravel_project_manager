@@ -246,19 +246,15 @@ class _BookingScreenState extends State<BookingScreen> {
     return staff.length == 1 ? staff.first.id : null;
   }
 
-  /// Takes [s] off the booking, or adds it — asking who does it first when
-  /// several may. Dismissing the question adds nothing.
-  Future<void> _toggle(SalonService s) async {
-    final i = _lines.indexWhere((l) => l.service.id == s.id);
-    if (i >= 0) {
-      _remove(_lines[i]);
-      return;
-    }
+  /// Adds one more of [s] — a group's guests may each have it — asking who
+  /// does it first when several may. Dismissing the question adds nothing;
+  /// a line's × takes one off.
+  Future<void> _add(SalonService s) async {
     var employeeId = _defaultEmployee(s);
     final staff = _staffFor(s);
     if (employeeId == null && staff.length > 1) {
       employeeId = await pickServiceStaff(context, service: s, staff: staff, note: (m) => _staffNote(m.id, s));
-      if (employeeId == null || !mounted || _lines.any((l) => l.service.id == s.id)) return;
+      if (employeeId == null || !mounted) return;
     }
     setState(() {
       _lines.add(BookingLine(service: s, employeeId: employeeId));
@@ -790,17 +786,23 @@ class _BookingScreenState extends State<BookingScreen> {
     );
   }
 
-  Widget _tick(bool on) {
+  /// A tick once on the ticket, "×2" when there are several, a plus before.
+  Widget _tick(int count) {
     final p = context.astra;
+    final on = count > 0;
     return Container(
-      width: 26,
       height: 26,
+      constraints: const BoxConstraints(minWidth: 26),
+      padding: EdgeInsets.symmetric(horizontal: count > 1 ? 7 : 0),
+      alignment: Alignment.center,
       decoration: BoxDecoration(
-        shape: BoxShape.circle,
+        borderRadius: BorderRadius.circular(13),
         color: on ? p.primary : Colors.transparent,
         border: Border.all(color: on ? p.primary : p.hairline, width: 1.4),
       ),
-      child: Icon(on ? Icons.check_rounded : Icons.add_rounded, size: 15, color: on ? Colors.white : p.textMuted),
+      child: count > 1
+          ? Text('×$count', style: ui(size: 11.5, weight: FontWeight.w800, color: Colors.white))
+          : Icon(on ? Icons.check_rounded : Icons.add_rounded, size: 15, color: on ? Colors.white : p.textMuted),
     );
   }
 
@@ -823,19 +825,20 @@ class _BookingScreenState extends State<BookingScreen> {
     return [for (final members in byFamily.values) _ServiceCard(members)];
   }
 
-  /// A single service (plain, or a family's lone size) toggles on the ticket;
+  /// A single service (plain, or a family's lone size) goes on the ticket, once
+  /// more on every tap;
   /// several open the New Sale picker (minutes and price on each key) and add
   /// the one tapped.
   Future<void> _tapCard(_ServiceCard card) async {
     if (!card.family) {
-      await _toggle(card.first);
+      await _add(card.first);
       return;
     }
     final picked = await pickVariant(context, Product.family([for (final m in card.members) _asProduct(m)]));
     if (picked == null || !mounted) return;
     final service = card.members.where((m) => m.id == picked.id).firstOrNull;
-    if (service == null || _lines.any((l) => l.service.id == service.id)) return;
-    await _toggle(service);
+    if (service == null) return;
+    await _add(service);
   }
 
   /// The picker speaks [Product]; a service has no stock, code or photo.
@@ -861,7 +864,8 @@ class _BookingScreenState extends State<BookingScreen> {
         colorHex: s.colorHex,
       );
 
-  bool _cardOn(_ServiceCard card) => card.members.any((m) => _lines.any((l) => l.service.id == m.id));
+  /// How many of the card's services are on the ticket: a group may have one each.
+  int _cardCount(_ServiceCard card) => _lines.where((l) => card.members.any((m) => m.id == l.service.id)).length;
 
   /// "4 sizes" for a family, else the minutes.
   String _cardMeta(_ServiceCard card) => card.members.length > 1
@@ -878,7 +882,8 @@ class _BookingScreenState extends State<BookingScreen> {
 
   Widget _serviceRow(_ServiceCard card, Set<int> booked) {
     final p = context.astra;
-    final on = _cardOn(card);
+    final count = _cardCount(card);
+    final on = count > 0;
     final price = _cardPrice(card);
     final alreadyBooked = card.members.any((m) => booked.contains(m.id));
     return GestureDetector(
@@ -913,7 +918,7 @@ class _BookingScreenState extends State<BookingScreen> {
             Text(price, style: ui(size: 13, weight: FontWeight.w800, color: p.ink)),
             const SizedBox(width: 10),
           ],
-          card.family && !on ? _familyMark() : _tick(on),
+          card.family && !on ? _familyMark() : _tick(count),
         ]),
       ),
     );
@@ -934,7 +939,8 @@ class _BookingScreenState extends State<BookingScreen> {
   /// price share the foot, and a picked service is tinted with a tick.
   Widget _posTile(_ServiceCard card, Set<int> booked) {
     final p = context.astra;
-    final on = _cardOn(card);
+    final count = _cardCount(card);
+    final on = count > 0;
     final price = _cardPrice(card);
     final alreadyBooked = card.members.any((m) => booked.contains(m.id));
     return GestureDetector(
@@ -956,10 +962,14 @@ class _BookingScreenState extends State<BookingScreen> {
             if (on) ...[
               const SizedBox(width: 6),
               Container(
-                width: 18,
                 height: 18,
-                decoration: BoxDecoration(color: p.primary, shape: BoxShape.circle),
-                child: const Icon(Icons.check_rounded, size: 12, color: Colors.white),
+                constraints: const BoxConstraints(minWidth: 18),
+                padding: EdgeInsets.symmetric(horizontal: count > 1 ? 5 : 0),
+                alignment: Alignment.center,
+                decoration: BoxDecoration(color: p.primary, borderRadius: BorderRadius.circular(9)),
+                child: count > 1
+                    ? Text('×$count', style: ui(size: 10, weight: FontWeight.w800, color: Colors.white))
+                    : const Icon(Icons.check_rounded, size: 12, color: Colors.white),
               ),
             ] else if (card.family) ...[
               const SizedBox(width: 6),

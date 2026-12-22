@@ -4,6 +4,7 @@ use App\Livewire\Appointment\Page;
 use App\Livewire\Appointment\Table;
 use App\Models\Appointment;
 use App\Models\AppointmentItem;
+use App\Models\Configuration;
 use App\Models\Product;
 use App\Models\Sale;
 use App\Models\User;
@@ -365,20 +366,7 @@ it('narrows the appointment list to the employee\'s own bookings', function (): 
 });
 
 it('checks an appointment out into a draft sale carrying each service\'s unit', function (): void {
-    DB::table('inventories')->insert([
-        'tenant_id' => $this->world->tenant->id,
-        'branch_id' => $this->world->branch->id,
-        'product_id' => $this->cut->id,
-        'quantity' => 0,
-        'batch' => (string) Str::uuid(),
-        'cost' => 0,
-        'barcode_prefix' => '',
-        'barcode_number' => (string) random_int(10000000, 99999999),
-        'created_by' => $this->admin->id,
-        'updated_by' => $this->admin->id,
-        'created_at' => now(),
-        'updated_at' => now(),
-    ]);
+    stockService($this->cut);
     $appointment = SalonCalendar::appointment($this->world, "{$this->date} 10:00", "{$this->date} 10:45", [[$this->cut, $this->stylist]], 'confirmed');
 
     calendarAs($this->admin)
@@ -541,6 +529,43 @@ it('lets two employees serve a client at once, but not one employee do two servi
         ->assertJsonPath('data.start', "{$this->date} 10:00")
         ->assertJsonPath('data.end', "{$this->date} 11:15")
         ->assertJsonPath('data.items.1.minutes', 75);
+});
+
+it('books one service several times for a group, by the same stylist in turn, and bills them as the till does', function (string $rowMode, array $quantities): void {
+    Configuration::updateOrCreate(['key' => 'sale_item_row_mode'], ['value' => $rowMode]);
+    stockService($this->cut);
+    $haircut = ['service_id' => $this->cut->id, 'employee_id' => $this->stylist->id];
+
+    $id = bookAt([$haircut, $haircut, $haircut])
+        ->assertSuccessful()
+        ->assertJsonCount(3, 'data.items')
+        ->assertJsonPath('data.end', "{$this->date} 12:15")
+        ->json('data.id');
+    $appointment = Appointment::findOrFail($id);
+
+    expect($appointment->items()->orderBy('start_time')->get()->map(fn (AppointmentItem $item): string => $item->start_time->format('H:i').'-'.$item->end_time->format('H:i'))->all())
+        ->toBe(['10:00-10:45', '10:45-11:30', '11:30-12:15']);
+
+    calendarAs($this->admin)
+        ->postJson($this->world->url("/appointment/calendar/{$id}/services"), ['items' => [$haircut]])
+        ->assertSuccessful()
+        ->assertJsonCount(4, 'data.items');
+
+    calendarAs($this->admin)->postJson($this->world->url("/appointment/calendar/{$id}/checkout"))->assertSuccessful();
+    $sale = Sale::findOrFail($appointment->fresh()->sale_id);
+
+    expect($sale->items->map(fn ($item): float => (float) $item->quantity)->all())->toBe($quantities)
+        ->and($sale->items->pluck('product_id')->unique()->all())->toBe([$this->cut->id])
+        ->and((float) $sale->items->sum('total'))->toBe(320.0);
+})->with([
+    'merged rows: one line of four' => ['merge', [4.0]],
+    'separate rows: a line each' => ['separate', [1.0, 1.0, 1.0, 1.0]],
+]);
+
+it('still refuses one stylist doing the same service twice at one time', function (): void {
+    $haircut = ['service_id' => $this->cut->id, 'employee_id' => $this->stylist->id, 'start_time' => "{$this->date} 10:00"];
+
+    bookAt([$haircut, $haircut])->assertUnprocessable()->assertJsonPath('message', 'Amira Stylist cannot do two services at the same time.');
 });
 
 it('moves one service of a booking and leaves the other where it is', function (): void {
@@ -904,6 +929,34 @@ it('carries an edit of a checked-out appointment over to its sale: client, staff
         ->and((float) $sale->grand_total)->toBe(170.0)
         ->and((float) $sale->payments->sole()->amount)->toBe(170.0)
         ->and((float) $sale->balance)->toBe(0.0);
+});
+
+it('keeps a group\'s merged sale line in step when one of its services is taken off or moved to another stylist', function (): void {
+    foreach (['appointment.edit completed', 'appointment.delete'] as $permission) {
+        $this->admin->givePermissionTo(Permission::findOrCreate($permission, 'web'));
+    }
+    $appointment = checkedOut([[$this->cut, $this->stylist], [$this->cut, $this->stylist], [$this->cut, $this->stylist]]);
+    $sale = Sale::with('items')->find($appointment->sale_id);
+    $line = $sale->items->sole();
+    expect((float) $line->quantity)->toBe(3.0);
+    $ids = $appointment->items()->orderBy('id')->pluck('id');
+    $cut = fn (int $id, User $by): array => ['id' => $id, 'service_id' => $this->cut->id, 'employee_id' => $by->id];
+
+    editBooking($this->admin, $appointment, ['status' => 'completed', 'items' => [$cut($ids[0], $this->stylist), $cut($ids[1], $this->stylist)]])->assertSuccessful();
+    $sale = $sale->fresh(['items']);
+
+    expect($sale->items)->toHaveCount(1)
+        ->and($sale->items->sole()->id)->toBe($line->id)
+        ->and((float) $sale->items->sole()->quantity)->toBe(2.0)
+        ->and((float) $sale->grand_total)->toBe(160.0);
+
+    editBooking($this->admin, $appointment, ['status' => 'completed', 'items' => [$cut($ids[0], $this->stylist), $cut($ids[1], $this->colourist)]])->assertSuccessful();
+    $sale = $sale->fresh(['items']);
+
+    expect($sale->items->mapWithKeys(fn ($item): array => [$item->employee_id => (float) $item->quantity])->all())
+        ->toBe([$this->stylist->id => 1.0, $this->colourist->id => 1.0])
+        ->and($sale->items->find($line->id)->employee_id)->toBe($this->stylist->id)
+        ->and((float) $sale->grand_total)->toBe(160.0);
 });
 
 it('leaves the sale alone when only the time or notes of a finished appointment change', function (): void {

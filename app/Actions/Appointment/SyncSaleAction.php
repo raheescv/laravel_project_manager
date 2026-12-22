@@ -6,10 +6,12 @@ use App\Actions\Sale\Item\DeleteAction as SaleItemDeleteAction;
 use App\Actions\Sale\UpdateAction as SaleUpdateAction;
 use App\Models\Account;
 use App\Models\Appointment;
+use App\Models\AppointmentItem;
 use App\Models\Inventory;
 use App\Models\Sale;
 use App\Models\SaleItem;
 use App\Models\SalePayment;
+use App\Support\Sale\SaleItemRowMode;
 use Exception;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
@@ -95,6 +97,8 @@ class SyncSaleAction
 
     /**
      * Which sale line each of the appointment's former services was billed on.
+     * A line merged from several of them (the same service by the same
+     * employee, for a group) is claimed by as many as its quantity holds.
      *
      * @param  Collection<int, SaleItem>  $saleItems
      * @param  array<int, array{service_id: int, employee_id: int}>  $before
@@ -102,15 +106,15 @@ class SyncSaleAction
      */
     private function claimedLines(Collection $saleItems, array $before): array
     {
-        $free = $saleItems->keyBy('id');
+        $room = $saleItems->mapWithKeys(fn (SaleItem $item): array => [$item->id => max(1, (int) round((float) $item->quantity))])->all();
         $claimed = [];
         ksort($before);
         foreach ($before as $lineId => $line) {
-            $same = $free->where('product_id', $line['service_id']);
+            $same = $saleItems->where('product_id', $line['service_id'])->filter(fn (SaleItem $item): bool => $room[$item->id] > 0);
             $item = $same->firstWhere('employee_id', $line['employee_id']) ?? $same->first();
             if ($item) {
                 $claimed[$lineId] = $item;
-                $free->forget($item->id);
+                $room[$item->id]--;
             }
         }
 
@@ -120,26 +124,41 @@ class SyncSaleAction
     /**
      * Every line the sale keeps, as App\Actions\Sale\UpdateAction takes them,
      * and the ids of the lines whose service is gone from the appointment.
+     * Services merge into one line per service and employee, as checkout
+     * billed them, unless the sale keeps each on a line of its own; a merged
+     * line keeps whatever quantity the till added on top.
      *
      * @param  array<int, SaleItem>  $claimed
      * @return array{0: list<array<string, mixed>>, 1: list<int>}
      */
     private function lines(Appointment $appointment, Sale $sale, array $claimed): array
     {
-        $tillLines = $sale->items->keyBy('id')->except(array_map(fn (SaleItem $item): int => $item->id, $claimed))
-            ->map(fn (SaleItem $item): array => ['id' => $item->id, ...$item->only(self::LINE_FIELDS)]);
-        $lines = $tillLines->values()->all();
+        $claimedIds = array_unique(array_map(fn (SaleItem $item): int => $item->id, $claimed));
+        $claimers = array_count_values(array_map(fn (SaleItem $item): int => $item->id, $claimed));
+        $lines = $sale->items->keyBy('id')->except($claimedIds)
+            ->map(fn (SaleItem $item): array => ['id' => $item->id, ...$item->only(self::LINE_FIELDS)])
+            ->values()->all();
 
-        foreach ($appointment->items->sortBy(['start_time', 'id']) as $item) {
-            $billed = $claimed[$item->id] ?? null;
-            unset($claimed[$item->id]);
+        $merges = SaleItemRowMode::merges();
+        $groups = $appointment->items->sortBy(['start_time', 'id'])
+            ->groupBy(fn (AppointmentItem $item): string => $merges ? "{$item->service_id}-{$item->employee_id}" : "line-{$item->id}");
+        $used = [];
+        foreach ($groups as $group) {
+            $item = $group->first();
+            $own = $group->map(fn (AppointmentItem $line): ?SaleItem => $claimed[$line->id] ?? null)->filter()->reject(fn (SaleItem $billed): bool => isset($used[$billed->id]));
+            $billed = $own->first(fn (SaleItem $billed): bool => (int) $billed->product_id === (int) $item->service_id) ?? $own->first();
+            $quantity = $billed ? max(1, (float) $billed->quantity - $claimers[$billed->id] + $group->count()) : $group->count();
+            if ($billed) {
+                $used[$billed->id] = true;
+            }
             if ($billed && (int) $billed->product_id === (int) $item->service_id) {
-                $lines[] = ['id' => $billed->id, ...$billed->only(self::LINE_FIELDS), 'employee_id' => $item->employee_id];
+                $lines[] = ['id' => $billed->id, ...$billed->only(self::LINE_FIELDS), 'employee_id' => $item->employee_id, 'quantity' => $quantity];
 
                 continue;
             }
             $lines[] = [
-                ...($billed ? ['id' => $billed->id, ...$billed->only(['quantity', 'conversion_factor', 'tax'])] : ['quantity' => 1, 'conversion_factor' => 1, 'tax' => 0]),
+                ...($billed ? ['id' => $billed->id, ...$billed->only(['conversion_factor', 'tax'])] : ['conversion_factor' => 1, 'tax' => 0]),
+                'quantity' => $quantity,
                 'employee_id' => $item->employee_id,
                 'inventory_id' => $this->inventoryId($sale->branch_id, $item->service_id),
                 'product_id' => $item->service_id,
@@ -149,7 +168,7 @@ class SyncSaleAction
             ];
         }
 
-        return [$lines, array_values(array_map(fn (SaleItem $item): int => $item->id, $claimed))];
+        return [$lines, array_values(array_diff($claimedIds, array_keys($used)))];
     }
 
     /**
@@ -161,7 +180,7 @@ class SyncSaleAction
         $saved = $saleItems->keyBy('id');
         foreach ($lines as $line) {
             $item = isset($line['id']) ? $saved->get($line['id']) : null;
-            if (! $item || (int) $item->product_id !== (int) $line['product_id'] || (int) $item->employee_id !== (int) $line['employee_id']) {
+            if (! $item || (int) $item->product_id !== (int) $line['product_id'] || (int) $item->employee_id !== (int) $line['employee_id'] || (float) $item->quantity !== (float) $line['quantity']) {
                 return true;
             }
         }

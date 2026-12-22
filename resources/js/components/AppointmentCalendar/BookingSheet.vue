@@ -65,7 +65,8 @@
                                 <span v-else><i class="fa fa-clock-o"></i> {{ card.minutes }} min</span>
                                 <strong v-if="card.price !== null"><template v-if="card.priceFrom">from </template>{{ formatMoney(card.price) }}</strong>
                             </span>
-                            <span class="plus"><i class="fa" :class="card.chosen && card.variants.length === 1 ? 'fa-check' : card.variants.length > 1 ? 'fa-th-large' : 'fa-plus'"></i></span>
+                            <span v-if="card.count" class="plus n" :title="`${card.count} on this booking · tap to add another`">×{{ card.count }}</span>
+                            <span v-else class="plus"><i class="fa" :class="card.variants.length > 1 ? 'fa-th-large' : 'fa-plus'"></i></span>
                         </button>
                         <div v-if="!serviceCards.length" class="sax-empty slim">
                             <i class="fa fa-search"></i>
@@ -111,7 +112,7 @@
                         <span>Tap a service to add it.<template v-if="!viewer.staff"> Each one can go to a different staff member.</template></span>
                     </div>
                     <div v-else class="sax-lines">
-                        <div v-for="(line, index) in lines" :key="line.id ?? `new-${line.service_id}`" class="sax-ln" :class="{ bad: lineProblems[index] }">
+                        <div v-for="(line, index) in lines" :key="line.id ?? line.uid" class="sax-ln" :class="{ bad: lineProblems[index] }">
                             <div class="ln-h">
                                 <span class="si"><i class="fa fa-scissors"></i></span>
                                 <span class="x"><b>{{ line.name }}</b><small>{{ line.minutes }} min</small></span>
@@ -391,6 +392,7 @@ const serviceCards = computed(() => {
             priceFrom: prices.some((p) => p > price),
             layer: pluralLower(layer),
             chosen: card.variants.some((v) => chosen.value.has(v.id)),
+            count: card.variants.reduce((sum, v) => sum + (chosen.value.get(v.id) ?? 0), 0),
             booked: card.variants.some((v) => existingServiceIds.value.has(v.id)),
         }
     })
@@ -398,10 +400,10 @@ const serviceCards = computed(() => {
 
 const pickerFamily = ref(null)
 
-/** A card with a single service (plain, or a family's lone size) toggles it straight away; several ask which one. */
+/** A card with a single service (plain, or a family's lone size) adds it straight away; several ask which one. Every tap adds one more: a group of clients can each have the same service. */
 function tapCard(card) {
     if (card.variants.length === 1) {
-        toggleService(card.variants[0])
+        addService(card.variants[0])
         return
     }
     const first = card.variants[0]
@@ -414,14 +416,15 @@ function tapCard(card) {
     }
 }
 
-/** A size from the picker joins the lines once; remove it with the line's ×. */
+/** A size from the picker joins the lines, again if it is already there; remove one with the line's ×. */
 function pickVariant(variant) {
     pickerFamily.value = null
-    if (!variant || chosen.value.has(variant.id)) return
-    toggleService(services.value.find((service) => service.id === variant.id) ?? variant)
+    if (!variant) return
+    addService(services.value.find((service) => service.id === variant.id) ?? variant)
 }
 
-const chosen = computed(() => new Set(lines.value.map((line) => line.service_id)))
+/** How many times each service is on the booking. */
+const chosen = computed(() => lines.value.reduce((counts, line) => counts.set(line.service_id, (counts.get(line.service_id) ?? 0) + 1), new Map()))
 /** What the appointment already holds (add-services mode): shown beside the new lines and tagged on the service cards. */
 const existing = computed(() => (isWhole.value ? [] : (props.appointment.items ?? [])))
 const existingServiceIds = computed(() => new Set(existing.value.map((item) => item.service_id)))
@@ -466,9 +469,6 @@ const lineProblems = computed(() =>
     lines.value.map((line) => {
         if (!props.viewer.staff && !line.employee_id) {
             return staffFor(line).length ? 'Choose who does this service.' : 'No one here can take this service.'
-        }
-        if ([...existing.value, ...lines.value].some((other) => other !== line && other.service_id === line.service_id && other.employee_id === line.employee_id)) {
-            return 'This staff member already has this service in the appointment.'
         }
         if (line.from === null) return 'No times left that day. Pick another one.'
         const clash = clashFor(line)
@@ -583,7 +583,6 @@ const askingMembers = computed(() => {
             ...member,
             away: !!clash?.off,
             busy: !clash ? '' : wholeDay ? clash.who : clash.off ? `${clash.who} ${fromTo(clash.from, clash.to)}` : `Busy ${fromTo(clash.from, clash.to)}`,
-            taken: existing.value.some((item) => item.service_id === line.service_id && item.employee_id === member.id),
         }
     })
 })
@@ -612,15 +611,13 @@ function removeLine(index) {
     if (index === 0 && first?.auto && !removed.auto) Object.assign(first, { from: removed.from, auto: false })
 }
 
-function toggleService(service) {
-    const index = lines.value.findIndex((line) => line.service_id === service.id)
-    if (index !== -1) {
-        removeLine(index)
-        return
-    }
+let nextUid = 0
+
+/** Adds one line of the service, asking who does it when several may. */
+function addService(service) {
     const label = variantLabel(service)
     const name = label ? `${service.family_name || service.name} · ${label}` : service.name
-    const line = { service_id: service.id, name, minutes: service.minutes, price: service.price, category: service.category, employee_id: null, from: null, auto: true }
+    const line = { service_id: service.id, name, minutes: service.minutes, price: service.price, category: service.category, employee_id: null, from: null, auto: true, uid: `new-${++nextUid}` }
     const candidates = props.viewer.staff ? [props.viewer] : staffFor(line)
     if (candidates.length > 1) {
         asking.value = line

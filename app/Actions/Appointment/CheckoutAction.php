@@ -4,10 +4,17 @@ namespace App\Actions\Appointment;
 
 use App\Actions\Sale\CreateAction as SaleCreateAction;
 use App\Models\Appointment;
+use App\Models\AppointmentItem;
 use App\Models\Configuration;
 use App\Models\Inventory;
+use App\Support\Sale\SaleItemRowMode;
 use Illuminate\Support\Facades\Auth;
 
+/**
+ * Bills an appointment on a new draft sale. A service booked several times by
+ * one employee (a group's guests) is one line with its quantity, as the till
+ * merges it, unless Settings → Sale keeps each sale on a line of its own.
+ */
 class CheckoutAction
 {
     public function execute(int|string|null $id, $userId)
@@ -42,7 +49,12 @@ class CheckoutAction
             $saleData['comboOffers'] = [];
             $saleData['items'] = [];
             $saleData['payments'] = [];
-            foreach ($model->items as $value) {
+            $merges = SaleItemRowMode::merges();
+            $groups = $model->items->sortBy(['start_time', 'id'])
+                ->groupBy(fn (AppointmentItem $item): string => $merges ? "{$item->service_id}-{$item->employee_id}" : "line-{$item->id}");
+            foreach ($groups as $group) {
+                $value = $group->first();
+                $quantity = $group->count();
                 $inventory_id = Inventory::where('branch_id', $model->branch_id)
                     ->where('product_id', $value->service_id)
                     ->value('id');
@@ -54,11 +66,11 @@ class CheckoutAction
                     'unit_id' => $value->service->unit_id,
                     'conversion_factor' => 1,
                     'unit_price' => $value->service->mrp,
-                    'quantity' => 1,
-                    'net_amount' => $value->service->mrp * 1,
+                    'quantity' => $quantity,
+                    'net_amount' => $value->service->mrp * $quantity,
                     'discount' => 0,
                     'tax' => 0,
-                    'total' => $value->service->mrp * 1,
+                    'total' => $value->service->mrp * $quantity,
                 ];
                 $saleData['items'][] = $single;
             }

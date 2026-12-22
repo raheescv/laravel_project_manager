@@ -6,7 +6,6 @@ use App\Traits\BelongsToTenant;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
-use Illuminate\Validation\Rule;
 use OwenIt\Auditing\Auditable;
 use OwenIt\Auditing\Contracts\Auditable as AuditableContracts;
 
@@ -31,35 +30,22 @@ class AppointmentItem extends Model implements AuditableContracts
         'end_time' => 'datetime',
     ];
 
+    /**
+     * An appointment may hold the same service by the same employee more than
+     * once: a group's guests each having it. Their times keep them apart
+     * (CalendarService::clash()).
+     *
+     * @param  array<string, mixed>  $data
+     * @param  array<string, mixed>  $merge
+     * @return array<string, mixed>
+     */
     public static function rules($data, $id = null, $merge = [])
     {
-        $tenantId = self::getCurrentTenantId();
-
         return array_merge(
             [
                 'appointment_id' => ['required', 'exists:appointments,id'],
-                'service_id' => [
-                    'required',
-                    'exists:products,id',
-                    Rule::unique('appointment_items')
-                        ->where('tenant_id', $tenantId)
-                        ->where(function ($query) use ($data) {
-                            return $query->where('appointment_id', $data['appointment_id'])
-                                ->where('employee_id', $data['employee_id']);
-                        })
-                        ->ignore($id),
-                ],
-                'employee_id' => [
-                    'required',
-                    'exists:users,id',
-                    Rule::unique('appointment_items')
-                        ->where('tenant_id', $tenantId)
-                        ->where(function ($query) use ($data) {
-                            return $query->where('appointment_id', $data['appointment_id'])
-                                ->where('service_id', $data['service_id']);
-                        })
-                        ->ignore($id),
-                ],
+                'service_id' => ['required', 'exists:products,id'],
+                'employee_id' => ['required', 'exists:users,id'],
                 'start_time' => ['required', 'date'],
                 'end_time' => ['required', 'date', 'after_or_equal:start_time'],
                 'updated_by' => ['required', 'exists:users,id'],

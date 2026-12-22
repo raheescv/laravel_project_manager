@@ -265,7 +265,8 @@ class CalendarService
     /**
      * What Appointment\CreateAction needs for a new booking: each service with
      * who does it (a staff-scoped viewer does all of them) and when: at its own
-     * time, or right after the one before it, from start_time on.
+     * time, or right after the one before it, from start_time on. The same
+     * service may come more than once, one for each of a group's guests.
      *
      * @param  array{account_id: int|string, date: string, start_time: string, status: string, notes?: ?string, items: list<array{service_id: int|string, employee_id?: int|string|null, start_time?: ?string, minutes?: int|string|null}>}  $data
      * @return array<string, mixed>
@@ -274,10 +275,7 @@ class CalendarService
      */
     public function bookingPayload(array $data): array
     {
-        $items = collect($this->assignStaff($data['items']))
-            ->unique(fn (array $item): string => $item['service_id'].'-'.$item['employee_id'])
-            ->values()
-            ->all();
+        $items = $this->assignStaff($data['items']);
         $attributes = $this->bookingAttributes($data, $items);
         $this->guardClash($attributes['items']);
         $this->guardDuty($attributes['items'], $data['status']);
