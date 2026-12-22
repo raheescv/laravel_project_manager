@@ -89,7 +89,8 @@ class Page extends Component
                 $cost = rand(100, 900);
                 $mrp = rand(1000, 9000);
             }
-            $department = Department::first(['id', 'name']);
+            $candidateDepartments = Department::query()->limit(2)->get(['id', 'name']);
+            $department = $candidateDepartments->count() === 1 ? $candidateDepartments->first() : null;
             $unit = Unit::defaultBaseUnit();
             $this->products = [
                 'type' => $this->type,

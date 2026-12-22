@@ -13,6 +13,11 @@ class ComplaintController extends Controller
         return view('settings.complaint.index');
     }
 
+    public function import()
+    {
+        return view('settings.complaint.import');
+    }
+
     public function get(Request $request)
     {
         $list = (new Complaint())->getDropDownList($request->all());

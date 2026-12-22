@@ -18,6 +18,13 @@
                             </button>
                         @endcan
                     </div>
+                    @can('complaint.import')
+                        <div class="btn-group shadow-sm">
+                            <a class="btn btn-info btn-sm d-flex align-items-center text-white" href="{{ route('settings::complaint::import') }}" title="Advanced Import" data-bs-toggle="tooltip">
+                                <i class="fa fa-cloud-upload me-md-1 fs-5"></i><span class="d-none d-md-inline">Import</span>
+                            </a>
+                        </div>
+                    @endcan
                 </div>
 
                 <div class="col-md-6">

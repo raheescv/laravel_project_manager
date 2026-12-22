@@ -199,7 +199,7 @@ return [
     'utility' => ['create', 'view', 'edit', 'delete'],
     'document type' => ['create', 'view', 'edit', 'delete'],
     'complaint category' => ['create', 'view', 'edit', 'delete'],
-    'complaint' => ['create', 'view', 'edit', 'delete'],
+    'complaint' => ['create', 'view', 'edit', 'delete', 'import'],
     'tenant detail' => ['create', 'view', 'edit', 'delete'],
 
     // Property Lead Module

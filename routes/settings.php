@@ -111,6 +111,7 @@ Route::middleware('auth')->group(function (): void {
         });
         Route::name('complaint::')->prefix('complaint')->controller(ComplaintController::class)->group(function (): void {
             Route::get('', 'index')->name('index')->can('complaint.view');
+            Route::get('import', 'import')->name('import')->can('complaint.import');
             Route::get('list', 'get')->name('list');
         });
         Route::name('brand::')->prefix('brand')->controller(BrandController::class)->group(function (): void {
