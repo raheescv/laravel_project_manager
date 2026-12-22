@@ -217,6 +217,31 @@
     <script src="https://js.pusher.com/8.2.0/pusher.min.js"></script>
 
     <script>
+        (function() {
+            var firstInvalidControl = null;
+
+            document.addEventListener('invalid', function(event) {
+                if (firstInvalidControl) {
+                    return;
+                }
+                firstInvalidControl = event.target;
+
+                setTimeout(function() {
+                    var tomSelect = firstInvalidControl.tomselect;
+                    firstInvalidControl = null;
+                    if (!tomSelect || tomSelect.isDisabled || tomSelect.isLocked) {
+                        return;
+                    }
+                    tomSelect.wrapper.scrollIntoView({
+                        block: 'center',
+                        behavior: 'smooth'
+                    });
+                    tomSelect.focus();
+                    tomSelect.open();
+                }, 0);
+            }, true);
+        })();
+
         $(document).ready(function() {
             var eventHandler = function(name) {
                 return function() {

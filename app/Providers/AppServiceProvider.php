@@ -7,6 +7,7 @@ use App\Http\Middleware\AuthenticateParent;
 use App\Models\Guardian;
 use App\Notifications\DatabaseChannel;
 use App\Services\TenantService;
+use App\Support\Mail\TenantMailManager;
 use App\Support\TenantPresenceVerifier;
 use Dedoc\Scramble\Scramble;
 use Dedoc\Scramble\Support\Generator\OpenApi;
@@ -32,6 +33,9 @@ class AppServiceProvider extends ServiceProvider
 
         // exists/unique validation rules only see the current tenant's rows.
         $this->app->extend('validation.presence', fn ($verifier, $app) => new TenantPresenceVerifier($app['db']));
+
+        // Mail goes out through the current tenant's own SMTP server when it has one.
+        $this->app->extend('mail.manager', fn ($manager, $app) => new TenantMailManager($app));
 
         // Bind custom database channel to replace the default one
         $this->app->singleton(BaseDatabaseChannel::class, function () {

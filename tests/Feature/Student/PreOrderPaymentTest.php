@@ -400,16 +400,30 @@ it('lays the client summary out as the school\'s sheet', function (): void {
     $file = tempnam(sys_get_temp_dir(), 'preorder').'.xlsx';
     file_put_contents($file, Maatwebsite\Excel\Facades\Excel::raw(new App\Exports\PreOrderClientReportExport($report), Maatwebsite\Excel\Excel::XLSX));
     $sheet = PhpOffice\PhpSpreadsheet\IOFactory::load($file)->getActiveSheet();
+    $zip = new ZipArchive();
+    $zip->open($file);
+    $sheetXml = $zip->getFromName('xl/worksheets/sheet1.xml');
+    $zip->close();
     unlink($file);
 
-    expect($sheet->getTitle())->toBe('Client Pre-Order')
-        ->and($sheet->getCell('A1')->getValue())->toBe('Client Pre - Order Summary')
+    expect($sheetXml)->toContain('showGridLines="false"')
+        ->and($sheet->getTitle())->toBe('Client Pre-Order')
+        ->and($sheet->getCell('A1')->getValue())->toBe('Client Pre-Order Summary  |  22-09-2026')
         ->and($sheet->getMergeCells())->toHaveKey('A1:J1')
-        ->and(PhpOffice\PhpSpreadsheet\Shared\Date::excelToDateTimeObject($sheet->getCell('J3')->getValue())->format('Y-m-d'))->toBe('2026-09-22')
-        ->and($sheet->rangeToArray('A5:J5')[0])->toBe(['Service Date', 'Student First Name', 'Student Last Name', 'School Reg No', 'Grade', 'Class', 'Category', 'Product', 'Quantity', 'Value'])
-        ->and($sheet->rangeToArray('B6:J6', null, false)[0])->toEqual(['Sara', 'Ahmed', $this->student->studentDetail->admission_no, 'Grade 5', 'B', $this->world->product->mainCategory->name, $this->world->product->name, 3, 15])
-        ->and($sheet->getCell('A7')->getValue())->toBe('Total')
-        ->and($sheet->getCell('J7')->getValue())->toEqual(15);
+        ->and($sheet->getStyle('A1')->getAlignment()->getHorizontal())->toBe('center')
+        ->and($sheet->getStyle('A2')->getAlignment()->getHorizontal())->toBe('left')
+        ->and($sheet->getStyle('H2')->getAlignment()->getHorizontal())->toBe('left')
+        ->and($sheet->getStyle('D3')->getAlignment()->getHorizontal())->toBe('left')
+        ->and($sheet->getStyle('I2')->getAlignment()->getHorizontal())->toBe('right')
+        ->and($sheet->getStyle('J2')->getAlignment()->getHorizontal())->toBe('right')
+        ->and($sheet->rangeToArray('A2:J2')[0])->toBe(['Service Date', 'Student First Name', 'Student Last Name', 'School Reg No', 'Grade', 'Class', 'Category', 'Product', 'Quantity', 'Value'])
+        ->and($sheet->rangeToArray('B3:J3', null, false)[0])->toEqual(['Sara', 'Ahmed', $this->student->studentDetail->admission_no, 'Grade 5', 'B', $this->world->product->mainCategory->name, $this->world->product->name, 3, 15])
+        ->and($sheet->getCell('A4')->getValue())->toBe('Total')
+        ->and($sheet->getCell('J4')->getValue())->toEqual(15)
+        ->and($sheet->getFreezePane())->toBe('A3');
+
+    $branchReport = new App\Exports\PreOrderClientReportExport([...$report, 'branchName' => 'AIA-LUSAIL', 'to' => Carbon::parse('2026-09-30')]);
+    expect($branchReport->caption())->toBe('AIA-LUSAIL  |  22-09-2026 to 30-09-2026');
 });
 
 it('downloads the client summary as Excel for staff who can see the canteen menu', function (): void {

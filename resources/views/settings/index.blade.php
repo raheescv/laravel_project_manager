@@ -420,6 +420,7 @@
             'System' => [
                 ['target' => 'NavigationOrder', 'label' => 'Navigation Order', 'icon' => 'fa fa-bars', 'tone' => 'slate', 'desc' => 'Order of the items in the main menu.', 'show' => $canSettings],
                 ['target' => 'NotificationPreferences', 'label' => 'Notifications', 'icon' => 'demo-pli-bell', 'tone' => 'amber', 'desc' => 'Which alerts are sent and to whom.', 'show' => $canSettings],
+                ['target' => 'Smtp', 'label' => 'Email (SMTP)', 'icon' => 'fa fa-envelope', 'tone' => 'indigo', 'desc' => 'Send this workspace\'s emails through your own mail server.', 'show' => $canSettings],
                 ['target' => 'Telegram', 'label' => 'Telegram', 'icon' => 'demo-pli-speech-bubble-5', 'tone' => 'blue', 'desc' => 'Telegram bot notifications.', 'show' => $canSettings],
                 ['target' => 'Whatsapp', 'label' => 'Whatsapp', 'icon' => 'demo-pli-speech-bubble-4', 'tone' => 'green', 'desc' => 'WhatsApp messaging integration.', 'show' => $user->can('whatsapp.integration')],
             ],
@@ -680,6 +681,9 @@
                                 @can('configuration.settings')
                                     <div id="tabsNavigationOrder" class="tab-pane" role="tabpanel">
                                         @livewire('settings.navigation-order')
+                                    </div>
+                                    <div id="tabsSmtp" class="tab-pane" role="tabpanel">
+                                        @livewire('settings.smtp-configuration')
                                     </div>
                                     <div id="tabsTelegram" class="tab-pane" role="tabpanel">
                                         @livewire('settings.telegram')

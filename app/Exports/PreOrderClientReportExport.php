@@ -14,11 +14,12 @@ use PhpOffice\PhpSpreadsheet\Shared\Date as ExcelDate;
 use PhpOffice\PhpSpreadsheet\Style\Alignment;
 use PhpOffice\PhpSpreadsheet\Style\Border;
 use PhpOffice\PhpSpreadsheet\Style\Fill;
+use PhpOffice\PhpSpreadsheet\Worksheet\PageSetup;
 
 /**
- * The client pre-order summary as the school's sheet: the merged title on row 1,
- * the period at J3 (and the branch at A3), headings on row 5 in the dark orange
- * band, one row per item served, then the totals.
+ * The client pre-order summary in the school's brown: one centred title band on row 1 (the
+ * title, branch and period on one line), headings on row 2, one striped row per item
+ * served, then the totals band.
  *
  * @see \App\Actions\Student\PreOrder\ClientReportAction
  */
@@ -26,11 +27,21 @@ class PreOrderClientReportExport implements FromArray, WithCustomStartCell, With
 {
     use Exportable;
 
-    private const BAND = '974806';
+    private const TITLE_FILL = '6B3205';
 
-    private const BAND_TEXT = 'F2F2F2';
+    private const HEADING_FILL = '974806';
 
-    private const WIDTHS = ['A' => 15.9, 'B' => 21.7, 'C' => 22.5, 'D' => 17, 'E' => 18.5, 'F' => 16.5, 'G' => 18, 'H' => 28, 'I' => 10.8, 'J' => 15.9];
+    private const HEADING_TEXT = 'FFFFFF';
+
+    private const STRIPE_FILL = 'FBF3EC';
+
+    private const RULE = 'E2CDBB';
+
+    private const TEXT = '2B2118';
+
+    private const HEADING_ROW = 2;
+
+    private const WIDTHS = ['A' => 16, 'B' => 25, 'C' => 25, 'D' => 19, 'E' => 12, 'F' => 11, 'G' => 20, 'H' => 32, 'I' => 13, 'J' => 14];
 
     /**
      * @param  array{from: Carbon, to: Carbon, branchName: ?string, rows: list<array<string, mixed>>, quantity: float, total: float}  $report
@@ -44,7 +55,7 @@ class PreOrderClientReportExport implements FromArray, WithCustomStartCell, With
 
     public function startCell(): string
     {
-        return 'A5';
+        return 'A'.self::HEADING_ROW;
     }
 
     /**
@@ -75,6 +86,18 @@ class PreOrderClientReportExport implements FromArray, WithCustomStartCell, With
     }
 
     /**
+     * The branch (when filtered) and the period, as shown on the right of the title band.
+     */
+    public function caption(): string
+    {
+        $from = $this->report['from'];
+        $to = $this->report['to'];
+        $period = $from->isSameDay($to) ? $from->format('d-m-Y') : $from->format('d-m-Y').' to '.$to->format('d-m-Y');
+
+        return collect([$this->report['branchName'], $period])->filter()->implode('  |  ');
+    }
+
+    /**
      * @return array<class-string, callable>
      */
     public function registerEvents(): array
@@ -82,64 +105,72 @@ class PreOrderClientReportExport implements FromArray, WithCustomStartCell, With
         return [
             AfterSheet::class => function (AfterSheet $event): void {
                 $sheet = $event->sheet->getDelegate();
-                $from = $this->report['from'];
-                $to = $this->report['to'];
-                $lastRow = 5 + count($this->report['rows']);
+                $headingRow = self::HEADING_ROW;
+                $firstRow = $headingRow + 1;
+                $lastRow = $headingRow + count($this->report['rows']);
                 $totalRow = $lastRow + 1;
-                $band = [
-                    'font' => ['bold' => true, 'name' => 'Segoe UI', 'color' => ['rgb' => self::BAND_TEXT]],
-                    'fill' => ['fillType' => Fill::FILL_SOLID, 'startColor' => ['rgb' => self::BAND]],
-                    'alignment' => ['horizontal' => Alignment::HORIZONTAL_CENTER, 'vertical' => Alignment::VERTICAL_CENTER],
-                    'borders' => ['allBorders' => ['borderStyle' => Border::BORDER_THIN]],
-                ];
 
-                $sheet->getParent()->getDefaultStyle()->getFont()->setName('Segoe UI')->setSize(10);
+                $sheet->getParent()->getDefaultStyle()->getFont()->setName('Segoe UI')->setSize(10)->getColor()->setRGB(self::TEXT);
+                $sheet->setShowGridlines(false);
                 foreach (self::WIDTHS as $column => $width) {
                     $sheet->getColumnDimension($column)->setWidth($width);
                 }
 
                 $sheet->mergeCells('A1:J1');
-                $sheet->setCellValue('A1', 'Client Pre - Order Summary');
-                $sheet->getStyle('A1:J1')->applyFromArray($band)->getFont()->setSize(14);
-                $sheet->getRowDimension(1)->setRowHeight(23.5);
+                $sheet->setCellValue('A1', 'Client Pre-Order Summary  |  '.$this->caption());
+                $sheet->getStyle('A1:J1')->applyFromArray([
+                    'font' => ['bold' => true, 'size' => 14, 'color' => ['rgb' => self::HEADING_TEXT]],
+                    'fill' => ['fillType' => Fill::FILL_SOLID, 'startColor' => ['rgb' => self::TITLE_FILL]],
+                    'alignment' => ['horizontal' => Alignment::HORIZONTAL_CENTER, 'vertical' => Alignment::VERTICAL_CENTER],
+                ]);
+                $sheet->getRowDimension(1)->setRowHeight(34);
 
-                if ($this->report['branchName']) {
-                    $sheet->setCellValue('A3', $this->report['branchName']);
-                    $sheet->getStyle('A3')->getFont()->setBold(true)->setSize(11);
-                }
+                $sheet->getStyle("A{$headingRow}:J{$headingRow}")->applyFromArray([
+                    'font' => ['bold' => true, 'size' => 10, 'color' => ['rgb' => self::HEADING_TEXT]],
+                    'fill' => ['fillType' => Fill::FILL_SOLID, 'startColor' => ['rgb' => self::HEADING_FILL]],
+                    'alignment' => ['horizontal' => Alignment::HORIZONTAL_LEFT, 'indent' => 1, 'vertical' => Alignment::VERTICAL_CENTER],
+                ]);
+                $sheet->getStyle("I{$headingRow}:J{$headingRow}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_RIGHT)->setIndent(1);
+                $sheet->getRowDimension($headingRow)->setRowHeight(22);
 
-                if ($from->isSameDay($to)) {
-                    $sheet->setCellValue('J3', ExcelDate::dateTimeToExcel($from));
-                    $sheet->getStyle('J3')->getNumberFormat()->setFormatCode('dd-mm-yyyy');
-                } else {
-                    $sheet->setCellValue('J3', $from->format('d-m-Y').' to '.$to->format('d-m-Y'));
-                    $sheet->getStyle('J3')->getAlignment()->setHorizontal(Alignment::HORIZONTAL_RIGHT);
-                }
-                $sheet->getStyle('J3')->getFont()->setBold(true)->setSize(11);
-
-                $sheet->getStyle('A5:J5')->applyFromArray($band)->getFont()->setSize(11);
-                $sheet->getRowDimension(5)->setRowHeight(16.5);
-
-                if ($lastRow >= 6) {
-                    $sheet->getStyle("A6:J{$lastRow}")->applyFromArray([
-                        'borders' => ['allBorders' => ['borderStyle' => Border::BORDER_THIN]],
+                if ($lastRow >= $firstRow) {
+                    $sheet->getStyle("A{$firstRow}:J{$lastRow}")->applyFromArray([
+                        'alignment' => ['vertical' => Alignment::VERTICAL_CENTER],
+                        'borders' => ['horizontal' => ['borderStyle' => Border::BORDER_THIN, 'color' => ['rgb' => self::RULE]]],
                     ]);
-                    $sheet->getStyle("A6:A{$lastRow}")->getNumberFormat()->setFormatCode('dd-mm-yyyy');
-                    $sheet->getStyle("A6:F{$lastRow}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
-                    $sheet->getStyle("I6:I{$lastRow}")->getNumberFormat()->setFormatCode('#,##0.##');
-                    $sheet->getStyle("J6:J{$lastRow}")->getNumberFormat()->setFormatCode('#,##0.00');
+                    for ($row = $firstRow + 1; $row <= $lastRow; $row += 2) {
+                        $sheet->getStyle("A{$row}:J{$row}")->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB(self::STRIPE_FILL);
+                    }
+                    $sheet->getStyle("A{$firstRow}:A{$lastRow}")->getNumberFormat()->setFormatCode('dd-mm-yyyy');
+                    $sheet->getStyle("A{$firstRow}:H{$lastRow}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_LEFT)->setIndent(1);
+                    $sheet->getStyle("I{$firstRow}:J{$lastRow}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_RIGHT)->setIndent(1);
+                    $sheet->getStyle("I{$firstRow}:I{$lastRow}")->getNumberFormat()->setFormatCode('#,##0.##');
+                    $sheet->getStyle("J{$firstRow}:J{$lastRow}")->getNumberFormat()->setFormatCode('#,##0.00');
                 }
 
                 $sheet->mergeCells("A{$totalRow}:H{$totalRow}");
                 $sheet->setCellValue("A{$totalRow}", 'Total');
                 $sheet->setCellValue("I{$totalRow}", $this->report['quantity']);
                 $sheet->setCellValue("J{$totalRow}", $this->report['total']);
-                $sheet->getStyle("A{$totalRow}:J{$totalRow}")->applyFromArray($band);
-                $sheet->getStyle("A{$totalRow}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_RIGHT);
+                $sheet->getStyle("A{$totalRow}:J{$totalRow}")->applyFromArray([
+                    'font' => ['bold' => true, 'size' => 11, 'color' => ['rgb' => self::HEADING_TEXT]],
+                    'fill' => ['fillType' => Fill::FILL_SOLID, 'startColor' => ['rgb' => self::TITLE_FILL]],
+                    'alignment' => ['vertical' => Alignment::VERTICAL_CENTER],
+                ]);
+                $sheet->getStyle("A{$totalRow}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_RIGHT)->setIndent(1);
+                $sheet->getStyle("I{$totalRow}:J{$totalRow}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_RIGHT)->setIndent(1);
                 $sheet->getStyle("I{$totalRow}")->getNumberFormat()->setFormatCode('#,##0.##');
                 $sheet->getStyle("J{$totalRow}")->getNumberFormat()->setFormatCode('#,##0.00');
+                $sheet->getRowDimension($totalRow)->setRowHeight(22);
 
-                $sheet->freezePane('A6');
+                $sheet->freezePane('A'.$firstRow);
+                $sheet->getPageSetup()
+                    ->setOrientation(PageSetup::ORIENTATION_LANDSCAPE)
+                    ->setPaperSize(PageSetup::PAPERSIZE_A4)
+                    ->setFitToWidth(1)
+                    ->setFitToHeight(0)
+                    ->setRowsToRepeatAtTopByStartAndEnd(1, $headingRow);
+                $sheet->getPageMargins()->setLeft(0.4)->setRight(0.4)->setTop(0.5)->setBottom(0.5);
             },
         ];
     }

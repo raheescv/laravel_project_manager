@@ -333,5 +333,5 @@ Connecting via a non-tenant subdomain host that isn't an IP would still 404.
 <!-- rm -f "$(dirname "$(dirname "$(which flutter)")")/bin/cache/lockfile" -->
 
 
-PUBLISH_TO=root@demo.astraqatar.com:/var/www/html/demo.astraqatar.com PUBLISH_PORT=1980 other_portals/mobileApp/build_apk.sh env.json
-PUBLISH_TO=root@dbk.astraqatar.com:/var/www/apk-releases other_portals/mobileApp/publish_apk.sh dbk-1.5.0.apk
+PUBLISH_TO=root@orga.astraqatar.com:/var/www/html/orga.astraqatar.com PUBLISH_PORT=1980 other_portals/mobileApp/build_apk.sh env.json
+PUBLISH_TO=root@orga.astraqatar.com:/var/www/apk-releases other_portals/mobileApp/publish_apk.sh dbk-1.5.0.apk
