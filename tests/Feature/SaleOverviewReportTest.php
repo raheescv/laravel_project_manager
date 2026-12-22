@@ -4,6 +4,7 @@ use App\Livewire\Report\Sale\OverviewReport;
 use App\Models\Inventory;
 use App\Models\Purchase;
 use Carbon\Carbon;
+use Carbon\CarbonInterface;
 use Illuminate\Support\Facades\DB;
 use Livewire\Livewire;
 use Tests\Support\PosWorld;
@@ -111,10 +112,11 @@ it('shows the last purchased quantity on or before the from date for each produc
         ->set('filter_to_date', '2026-03-31')
         ->call('fetchReport')
         ->assertSeeHtml('data-testid="last-purchase-qty-'.$world->product->id.'"')
-        ->assertSee(Carbon::parse('2026-03-01')->diffForHumans(now()->startOfDay()))
+        ->assertSee(Carbon::parse('2026-03-01')->diffForHumans(today(), CarbonInterface::DIFF_RELATIVE_TO_NOW))
         ->assertViewHas('products', function ($products) use ($world): bool {
             $row = $products->getCollection()->firstWhere('id', $world->product->id);
 
-            return (float) $row->last_purchase_quantity === 5.0 && $row->last_purchase_date === '2026-03-01';
+            return (float) $row->last_purchase_quantity === 5.0 && $row->last_purchase_date === '2026-03-01'
+                && str_ends_with($row->last_purchase_ago, ' ago');
         });
 });

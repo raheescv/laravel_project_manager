@@ -16,6 +16,7 @@ use App\Models\TailoringOrderItemTailor;
 use App\Models\TailoringPayment;
 use App\Support\OpeningStock;
 use Carbon\Carbon;
+use Carbon\CarbonInterface;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Livewire\Component;
@@ -282,6 +283,18 @@ class OverviewReport extends Component
             ->where('purchase_rank', 1)
             ->get()
             ->keyBy('product_id');
+    }
+
+    /** "Today", "3 days ago", "1 month ago" — counted in whole days so the time of day never shows. */
+    private function daysAgoLabel(?string $date): ?string
+    {
+        if (! $date) {
+            return null;
+        }
+
+        $day = Carbon::parse($date)->startOfDay();
+
+        return $day->isToday() ? 'Today' : $day->diffForHumans(today(), CarbonInterface::DIFF_RELATIVE_TO_NOW);
     }
 
     private function getSalePaymentsQuery()
@@ -597,6 +610,7 @@ class OverviewReport extends Component
         $products->through(function ($item) use ($lastPurchases) {
             $item->last_purchase_quantity = $lastPurchases->get($item->id)?->quantity;
             $item->last_purchase_date = $lastPurchases->get($item->id)?->date;
+            $item->last_purchase_ago = $this->daysAgoLabel($item->last_purchase_date);
 
             return $item;
         });

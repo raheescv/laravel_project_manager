@@ -558,7 +558,7 @@
                                             @if ($item->last_purchase_quantity !== null)
                                                 {{ number_format((float) $item->last_purchase_quantity) }}
                                                 <div class="small text-muted" title="{{ systemDate($item->last_purchase_date) }}">
-                                                    {{ \Carbon\Carbon::parse($item->last_purchase_date)->startOfDay()->diffForHumans(now()->startOfDay()) }}</div>
+                                                    {{ $item->last_purchase_ago }}</div>
                                             @else
                                                 <span class="text-muted">-</span>
                                             @endif
