@@ -3,6 +3,7 @@
 namespace App\Livewire\Settings;
 
 use App\Actions\Student\EnsureAccountsAction;
+use App\Actions\Student\PreOrder\SendReportAction;
 use App\Models\Branch;
 use App\Models\Category;
 use App\Models\Configuration;
@@ -58,7 +59,8 @@ class StudentConfiguration extends Component
     /** '1' = the cut-off falls the evening before the meal; a string for the radio pair. */
     public $pre_order_cutoff_day_before = '0';
 
-    public $pre_order_summary_emails = '';
+    /** When the daily pre-order report is emailed ("HH:MM"); empty = when the day's orders close. */
+    public $pre_order_report_time = '';
 
     public $pre_order_category_ids = [];
 
@@ -101,7 +103,7 @@ class StudentConfiguration extends Component
         $this->school_days = array_map('strval', $settings->schoolDays);
         $this->pre_order_cutoff = $settings->preOrderCutoff;
         $this->pre_order_cutoff_day_before = $settings->preOrderCutoffDayBefore ? '1' : '0';
-        $this->pre_order_summary_emails = implode("\n", $settings->preOrderSummaryEmails);
+        $this->pre_order_report_time = (string) $settings->preOrderReportTime;
         $this->pre_order_category_ids = array_map('strval', $settings->preOrderCategoryIds);
         $this->pre_order_branch_id = (string) ($settings->preOrderBranchId ?? '');
         $this->pre_order_user_id = (string) ($settings->preOrderUserId ?? '');
@@ -145,15 +147,7 @@ class StudentConfiguration extends Component
             'school_days.*' => ['integer', 'between:1,7'],
             'pre_order_cutoff' => ['required', 'date_format:H:i'],
             'pre_order_cutoff_day_before' => ['required', 'in:0,1'],
-            'pre_order_summary_emails' => ['nullable', 'string', 'max:1000', function (string $attribute, mixed $value, \Closure $fail): void {
-                foreach (preg_split('/[\s,;]+/', (string) $value, -1, PREG_SPLIT_NO_EMPTY) as $email) {
-                    if (filter_var($email, FILTER_VALIDATE_EMAIL) === false) {
-                        $fail("\"{$email}\" is not an email address.");
-
-                        return;
-                    }
-                }
-            }],
+            'pre_order_report_time' => ['nullable', 'date_format:H:i'],
             'pre_order_category_ids' => ['array', $this->pre_orders_enabled ? 'min:1' : 'min:0'],
             'pre_order_category_ids.*' => ['integer'],
             'pre_order_branch_id' => ['nullable', 'integer', Rule::exists('branches', 'id')->where('tenant_id', auth()->user()?->tenant_id)],
@@ -180,6 +174,7 @@ class StudentConfiguration extends Component
             'school_days.required' => 'Pick the days the canteen is open.',
             'school_days.min' => 'Pick the days the canteen is open.',
             'pre_order_cutoff.date_format' => 'Enter a time like 07:30.',
+            'pre_order_report_time.date_format' => 'Enter a time like 18:30.',
             'pre_order_terms.max' => 'The terms are too long. Please keep them under 30,000 characters.',
             'pre_order_category_ids.min' => 'Pick at least one category for the pre-order menu, or switch pre-orders off.',
         ]);
@@ -204,7 +199,7 @@ class StudentConfiguration extends Component
                 'school_days' => $this->school_days,
                 'pre_order_cutoff' => $this->pre_order_cutoff,
                 'pre_order_cutoff_day_before' => $this->pre_order_cutoff_day_before === '1',
-                'pre_order_summary_emails' => (string) $this->pre_order_summary_emails,
+                'pre_order_report_time' => (string) $this->pre_order_report_time,
                 'pre_order_category_ids' => $this->pre_order_category_ids,
                 'pre_order_branch_id' => $this->pre_order_branch_id,
                 'pre_order_user_id' => $this->pre_order_user_id,
@@ -268,6 +263,7 @@ class StudentConfiguration extends Component
             'registrationBranches' => StudentSettings::registrationBranches(),
             'branches' => Branch::query()->orderBy('name')->get(['id', 'name']),
             'users' => User::query()->where('is_active', 1)->orderBy('name')->get(['id', 'name']),
+            'reportRecipients' => SendReportAction::recipients()->pluck('name')->all(),
             // "Drinks" or "Food › Sandwiches", so a sub category is recognisable.
             'categories' => Category::with('parent:id,name')->orderBy('name')->get(['id', 'name', 'parent_id'])
                 ->mapWithKeys(fn (Category $category) => [$category->id => $category->parent ? $category->parent->name.' › '.$category->name : $category->name])

@@ -2,10 +2,16 @@
 
 use App\Livewire\Settings\SmtpConfiguration;
 use App\Models\Configuration;
+use App\Models\EmailLog;
+use App\Models\EmailTemplate;
 use App\Models\Tenant;
+use App\Services\Mail\SmtpTestMailData;
 use App\Services\TenantService;
 use App\Support\Mail\SmtpSettings;
 use App\Support\Mail\TenantMailManager;
+use Illuminate\Mail\Events\MessageSending;
+use Illuminate\Support\Facades\Event;
+use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
 use Spatie\Permission\Models\Permission;
 use Symfony\Component\Mailer\Transport\Smtp\EsmtpTransport;
@@ -138,4 +144,81 @@ it('reports a test email that cannot be delivered', function (): void {
         ->call('sendTest')
         ->assertHasNoErrors()
         ->assertDispatched('error');
+});
+
+function captureSmtpTest(): Closure
+{
+    $captured = new ArrayObject();
+    Event::listen(MessageSending::class, function (MessageSending $event) use ($captured): bool {
+        $captured['message'] = $event->message;
+
+        return false;
+    });
+
+    return fn () => $captured['message'] ?? null;
+}
+
+function sendSmtpTest(): Testable
+{
+    return Livewire::test(SmtpConfiguration::class)
+        ->set('host', 'smtp.shop.test')
+        ->set('from_address', 'info@shop.com')
+        ->set('from_name', 'Shop')
+        ->set('test_to', 'me@shop.com')
+        ->call('sendTest');
+}
+
+it('sends the test from the Common email template, creating it the first time', function (): void {
+    $message = captureSmtpTest();
+
+    sendSmtpTest()->assertHasNoErrors()->assertDispatched('success');
+
+    $template = EmailTemplate::where('module', SmtpTestMailData::MODULE)->where('type', SmtpTestMailData::TYPE)->first();
+
+    expect($template)->not->toBeNull()
+        ->and($template->is_active)->toBeTrue()
+        ->and(EmailTemplate::modules())->toHaveKey('common')
+        ->and($message())->not->toBeNull()
+        ->and($message()->getSubject())->toStartWith('Test email from')
+        ->and($message()->getFrom()[0]->getAddress())->toBe('info@shop.com')
+        ->and($message()->getTo()[0]->getAddress())->toBe('me@shop.com')
+        ->and($message()->getHtmlBody())->toContain('smtp.shop.test')
+        ->toContain('Settings → Email (SMTP)')
+        ->and(EmailLog::where('module', 'common')->where('type', 'smtp_test')->where('to_email', 'me@shop.com')->exists())->toBeTrue();
+});
+
+it('sends the tenant\'s own wording once they edit the test template', function (): void {
+    EmailTemplate::create([
+        'module' => SmtpTestMailData::MODULE,
+        'type' => SmtpTestMailData::TYPE,
+        'name' => 'Our SMTP check',
+        'subject' => 'Mail check via {{ mail_server }}',
+        'body' => '<p>All good from {{ from_address }}.</p>',
+        'language' => 'en',
+        'is_active' => true,
+    ]);
+    $message = captureSmtpTest();
+
+    sendSmtpTest()->assertDispatched('success');
+
+    expect($message()->getSubject())->toBe('Mail check via smtp.shop.test')
+        ->and($message()->getHtmlBody())->toContain('All good from info@shop.com.')
+        ->and(EmailTemplate::where('module', SmtpTestMailData::MODULE)->count())->toBe(1);
+});
+
+it('says so when the test template is switched off', function (): void {
+    EmailTemplate::create([
+        'module' => SmtpTestMailData::MODULE,
+        'type' => SmtpTestMailData::TYPE,
+        'name' => 'Our SMTP check',
+        'subject' => 'Mail check',
+        'body' => '<p>Hi</p>',
+        'language' => 'en',
+        'is_active' => false,
+    ]);
+    $message = captureSmtpTest();
+
+    sendSmtpTest()->assertDispatched('error');
+
+    expect($message())->toBeNull();
 });

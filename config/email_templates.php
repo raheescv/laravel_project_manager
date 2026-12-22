@@ -1,7 +1,9 @@
 <?php
 
+use App\Services\Mail\SmtpTestMailData;
 use App\Services\PropertyAppointment\AppointmentMailData;
 use App\Services\Student\ParentMailData;
+use App\Services\Student\PreOrderReportMailData;
 
 /*
 |--------------------------------------------------------------------------
@@ -53,6 +55,30 @@ $appointmentScheduled = array_merge($appointmentBase, [
 
 return [
 
+    'common' => [
+        'label' => 'Common',
+        // Emails every workspace sends, whatever modules it runs.
+        'icon' => 'fa-envelope',
+        'footer_note' => 'You received this because a test email was sent from Settings → Email (SMTP).',
+        'sample' => SmtpTestMailData::class,
+        // Created the first time a test is sent (see Settings\SmtpConfiguration);
+        // the tenant owns the wording from then on.
+        'types' => [
+            'smtp_test' => [
+                'label' => 'SMTP Test Email',
+                'description' => 'Sent from Settings → Email (SMTP) to check the mail server before or after switching it on.',
+                'default' => [
+                    'subject' => 'Test email from {{ company_name }}',
+                    'body' => '<p>Hello,</p>'.
+                    '<p>This is a test email from {{ company_name }}, sent by {{ sent_by }}.</p>'.
+                    '<p>If you can read this, emails are going out through <strong>{{ mail_server }}</strong> from {{ from_address }}.</p>'.
+                    '<p>Kind regards,<br>{{ company_name }}</p>',
+                ],
+                'variables' => array_merge($common, ['mail_server', 'from_address', 'sent_to', 'sent_by']),
+            ],
+        ],
+    ],
+
     'student_portal' => [
         'label' => 'Parent Portal',
         // Listed only for tenants running the School module (App\Support\ModuleAccess).
@@ -95,8 +121,35 @@ return [
         ],
     ],
 
+    'student_pre_order' => [
+        'label' => 'Canteen Pre-Orders',
+        'requires_module' => 'school',
+        'icon' => 'fa-cutlery',
+        'footer_note' => 'You received this because the pre-order report email is switched on in your employee profile.',
+        'sample' => PreOrderReportMailData::class,
+        // Created the first time the report goes out (see SendReportAction), like the
+        // parent portal starters; the tenant owns the wording from then on.
+        'types' => [
+            'pre_order_report' => [
+                'label' => 'Daily Pre-Order Report',
+                'description' => 'Sent every school day to employees with "Pre-order report email" switched on: one email per branch they are assigned to, with that branch\'s Excel report attached.',
+                'default' => [
+                    'subject' => 'Pre-orders for {{ branch_name }} · {{ report_date }}',
+                    'body' => '<p>Hello {{ employee_name }},</p>'.
+                    '<p>Here are the paid pre-orders for <strong>{{ report_date }}</strong> at {{ branch_name }}: {{ students }} students, {{ items }} items, {{ currency }} {{ total }}.</p>'.
+                    '{{ to_prepare_table }}'.
+                    '<p>The full list, student by student, is in the attached Excel report.</p>'.
+                    '<p>Kind regards,<br>{{ company_name }}</p>',
+                ],
+                'variables' => array_merge($common, ['employee_name', 'report_date', 'branch_name', 'students', 'items', 'total', 'currency', 'cutoff', 'to_prepare_table']),
+            ],
+        ],
+    ],
+
     'property_appointment' => [
         'label' => 'Property Appointment',
+        // Listed only for tenants running Property Management (App\Support\ModuleAccess).
+        'requires_module' => 'property_management',
         'icon' => 'fa-calendar-check-o',
         'footer_note' => 'You received this because you enquired about a property with us.',
         // Supplies realistic values for the Settings live preview (->sample()).

@@ -43,7 +43,7 @@ class EmailTemplate extends Component
         $this->module = (string) array_key_first(TemplateModel::modules());
         $this->type = (string) array_key_first(TemplateModel::typesFor($this->module));
 
-        $first = TemplateModel::orderBy('module')->orderBy('type')->first();
+        $first = TemplateModel::whereIn('module', array_keys(TemplateModel::modules()))->orderBy('module')->orderBy('type')->first();
         if ($first) {
             $this->select($first->id);
         }
@@ -91,7 +91,10 @@ class EmailTemplate extends Component
         $this->dispatch('rich-text:refresh', model: 'body');
     }
 
-    /** Create starter templates for every event this module has none for. */
+    /**
+     * Create starter templates for every event that has none: in the module the
+     * rail is filtered to, or in every module the tenant runs when unfiltered.
+     */
     public function createDefaults(): void
     {
         abort_unless(auth()->user()?->can('email template.create'), 403);
@@ -99,7 +102,7 @@ class EmailTemplate extends Component
         try {
             DB::beginTransaction();
             $response = (new CreateDefaultsAction())->execute(
-                $this->filterModule ?: $this->module,
+                $this->filterModule ?: null,
                 auth()->id()
             );
             if (! $response['success']) {
@@ -220,12 +223,16 @@ class EmailTemplate extends Component
 
     public function render()
     {
+        $modules = TemplateModel::modules();
+
         return view('livewire.settings.email-template', [
+            // Templates of a module the tenant no longer runs stay stored, but are not listed.
             'templates' => TemplateModel::query()
+                ->whereIn('module', array_keys($modules))
                 ->when($this->filterModule, fn ($query, $value) => $query->where('module', $value))
                 ->orderBy('module')->orderBy('type')->orderBy('name')
                 ->get(),
-            'modules' => TemplateModel::modules(),
+            'modules' => $modules,
             'types' => TemplateModel::typesFor($this->module),
             'variables' => TemplateModel::variablesFor($this->module, $this->type),
             'hasDefault' => (bool) TemplateModel::defaultFor($this->module, $this->type),

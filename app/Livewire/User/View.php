@@ -2,6 +2,7 @@
 
 namespace App\Livewire\User;
 
+use App\Actions\Student\PreOrder\SendReportAction;
 use App\Actions\User\BranchAction;
 use App\Models\Branch;
 use App\Models\Role;
@@ -79,6 +80,22 @@ class View extends Component
     {
         abort_unless(auth()->user()?->can('user.edit'), 403);
         $this->user->update(['is_browser_notification_enabled' => ! $this->user->is_browser_notification_enabled]);
+    }
+
+    /**
+     * Put this employee on (or take them off) the daily canteen pre-order report email.
+     * It goes to their email address, so it cannot be switched on without one.
+     */
+    public function togglePreOrderReportEmail(): void
+    {
+        abort_unless(auth()->user()?->can('user.edit') || auth()->user()?->can('employee.edit'), 403);
+        abort_unless(SendReportAction::manageable(), 403);
+        if (! $this->user->pre_order_report_email && blank($this->user->email)) {
+            $this->dispatch('error', ['message' => 'Add an email address to this profile first: the report is sent by email.']);
+
+            return;
+        }
+        $this->user->update(['pre_order_report_email' => ! $this->user->pre_order_report_email]);
     }
 
     public function activeUser()

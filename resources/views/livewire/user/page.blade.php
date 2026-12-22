@@ -332,6 +332,19 @@
                             </span>
                         </label>
                     @endif
+
+                    @if (\App\Actions\Student\PreOrder\SendReportAction::manageable())
+                        <label class="usx-switch-row">
+                            <span class="usx-switch-copy">
+                                <span class="usx-switch-title"><i class="fa fa-cutlery"></i>Pre-order report email</span>
+                                <span class="usx-switch-sub">Every school day, email this user the canteen pre-orders: one email per assigned branch, with the Excel report attached.</span>
+                            </span>
+                            <span class="usx-switch">
+                                <input type="checkbox" id="pre_order_report_email" wire:model="users.pre_order_report_email">
+                                <span class="usx-switch-track"></span>
+                            </span>
+                        </label>
+                    @endif
                 </div>
             </div>
         </div>

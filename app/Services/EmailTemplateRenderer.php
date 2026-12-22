@@ -67,7 +67,7 @@ class EmailTemplateRenderer
      * customer input. These are injected raw; everything else is escaped.
      * Public so the Settings live preview applies the same escaping rule.
      */
-    public const RAW_HTML = ['appointment_button', 'set_password_button'];
+    public const RAW_HTML = ['appointment_button', 'set_password_button', 'to_prepare_table'];
 
     /**
      * Sanitise, merge, then inline the Editorial typography.

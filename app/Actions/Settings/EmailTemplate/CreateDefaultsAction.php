@@ -5,8 +5,8 @@ namespace App\Actions\Settings\EmailTemplate;
 use App\Models\EmailTemplate;
 
 /**
- * Creates starter templates for a module from the wording in
- * config/email_templates.php.
+ * Creates starter templates for a module — or, with no module, for every
+ * module the tenant is offered — from the wording in config/email_templates.php.
  *
  * It only ever ADDS what is missing. An event that already has a template is
  * skipped entirely, so running this again can never overwrite wording a tenant
@@ -15,18 +15,24 @@ use App\Models\EmailTemplate;
  */
 class CreateDefaultsAction
 {
-    public function execute($module, $userId = null)
+    public function execute(?string $module, $userId = null)
     {
         try {
-            $types = EmailTemplate::typesFor($module);
-            if (! $types) {
+            $modules = $module ? [$module] : array_keys(EmailTemplate::modules());
+            $events = [];
+            foreach ($modules as $moduleKey) {
+                foreach (EmailTemplate::typesFor($moduleKey) as $type => $meta) {
+                    $events[] = [$moduleKey, $type, $meta];
+                }
+            }
+            if (! $events) {
                 throw new \Exception('That module has no email events to create templates for.', 1);
             }
 
             $created = 0;
             $skipped = 0;
 
-            foreach ($types as $type => $meta) {
+            foreach ($events as [$module, $type, $meta]) {
                 if (blank($meta['default']['subject'] ?? null)) {
                     continue;
                 }

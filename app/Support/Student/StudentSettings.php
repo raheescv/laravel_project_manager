@@ -75,8 +75,11 @@ final class StudentSettings
         public readonly bool $registrationPasswordOnForm = false,
         /** The cut-off falls on the day before the meal (18:00 the evening before), not on the day. */
         public readonly bool $preOrderCutoffDayBefore = false,
-        /** Who gets the list of the next day's pre-orders once its cut-off passes. */
-        public readonly array $preOrderSummaryEmails = [],
+        /**
+         * The clock time ("18:30") the daily pre-order report is emailed to the employees who
+         * switched it on in their profile. Null = the moment the day's orders close.
+         */
+        public readonly ?string $preOrderReportTime = null,
         /** The branch a paid pre-order's sale is booked at (the canteen's stock); empty = the first branch. */
         public readonly ?int $preOrderBranchId = null,
         /** The user recorded on pre-order sales; empty = the tenant's System user. */
@@ -121,7 +124,7 @@ final class StudentSettings
             registrationParentQidRequired: (bool) ($config['registration_parent_qid_required'] ?? true),
             registrationPasswordOnForm: (bool) ($config['registration_password_on_form'] ?? false),
             preOrderCutoffDayBefore: (bool) ($config['pre_order_cutoff_day_before'] ?? false),
-            preOrderSummaryEmails: self::emailsFrom($config['pre_order_summary_emails'] ?? []),
+            preOrderReportTime: self::timeFrom($config['pre_order_report_time'] ?? null),
             preOrderBranchId: ((int) ($config['pre_order_branch_id'] ?? 0)) ?: null,
             preOrderUserId: ((int) ($config['pre_order_user_id'] ?? 0)) ?: null,
             preOrderTerms: RichText::isBlank((string) ($config['pre_order_terms'] ?? '')) ? '' : RichText::sanitize((string) $config['pre_order_terms']),
@@ -143,20 +146,12 @@ final class StudentSettings
         return array_values(array_unique(array_filter(array_map(fn ($item) => trim((string) $item), $items), fn (string $item) => $item !== '')));
     }
 
-    /**
-     * Addresses from a saved list or the settings box (one per line, or commas).
-     *
-     * @param  array<int, string>|string  $value
-     * @return array<int, string>
-     */
-    private static function emailsFrom(array|string $value): array
+    /** A valid "HH:MM", or null. */
+    private static function timeFrom(mixed $value): ?string
     {
-        $items = is_array($value) ? $value : preg_split('/[\s,;]+/', $value);
+        $time = trim((string) $value);
 
-        return array_values(array_unique(array_filter(
-            array_map(fn ($item) => Str::lower(trim((string) $item)), $items),
-            fn (string $item) => filter_var($item, FILTER_VALIDATE_EMAIL) !== false,
-        )));
+        return preg_match('/^([01]\d|2[0-3]):[0-5]\d$/', $time) ? $time : null;
     }
 
     public function toArray(): array
@@ -179,7 +174,7 @@ final class StudentSettings
             'pre_order_category_ids' => $this->preOrderCategoryIds,
             'pre_order_cutoff' => $this->preOrderCutoff,
             'pre_order_cutoff_day_before' => $this->preOrderCutoffDayBefore,
-            'pre_order_summary_emails' => $this->preOrderSummaryEmails,
+            'pre_order_report_time' => $this->preOrderReportTime,
             'pre_order_branch_id' => $this->preOrderBranchId,
             'pre_order_user_id' => $this->preOrderUserId,
             'pre_order_terms' => $this->preOrderTerms,
@@ -258,6 +253,17 @@ final class StudentSettings
         $day = $date->copy()->startOfDay();
 
         return ($this->preOrderCutoffDayBefore ? $day->subDay() : $day)->setTime($hour, $minute);
+    }
+
+    /**
+     * When the daily pre-order report goes out on [$day]: the report time, or the cut-off
+     * time when none is set.
+     */
+    public function preOrderReportSendAt(Carbon $day): Carbon
+    {
+        [$hour, $minute] = array_map('intval', explode(':', $this->preOrderReportTime ?? $this->preOrderCutoff));
+
+        return $day->copy()->startOfDay()->setTime($hour, $minute);
     }
 
     /** "07:30" or "18:00 the day before", for the screens that show the rule. */

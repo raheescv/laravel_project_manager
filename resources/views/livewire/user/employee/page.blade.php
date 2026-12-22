@@ -1112,6 +1112,20 @@
                 </div>
             </div>
 
+            @if ($preOrderReport)
+                <!-- Pre-order report email: School module, set by staff with the canteen pre-order permission -->
+                <label class="empx-switch-row empx-login-row">
+                    <span class="empx-switch-copy">
+                        <span class="empx-switch-title"><i class="fa fa-envelope-o"></i> Pre-order report email</span>
+                        <span class="empx-switch-sub">Every school day, email this employee the canteen pre-orders: one email per assigned branch, with the Excel report attached.</span>
+                    </span>
+                    <span class="empx-switch">
+                        <input type="checkbox" wire:model="users.pre_order_report_email">
+                        <span class="empx-switch-track"></span>
+                    </span>
+                </label>
+            @endif
+
             <!-- Login access -->
             <div x-data>
                 <label class="empx-switch-row empx-login-row">

@@ -20,7 +20,7 @@ use Illuminate\Support\Carbon;
  * soft-delete scopes apply. Read-only, so it returns values directly.
  * Page: Report\Student\PreOrderReport; Excel: PreOrderClientReportExport; PDF: print/student/pre-order-report.
  *
- * @phpstan-type Filters array{from: string, to: string, branch_id?: ?int, grade?: ?string, section?: ?string, search?: ?string, sort_field?: ?string, sort_direction?: ?string}
+ * @phpstan-type Filters array{from: string, to: string, branch_id?: ?int, branch_ids?: list<int>, grade?: ?string, section?: ?string, search?: ?string, sort_field?: ?string, sort_direction?: ?string}
  */
 class ClientReportAction
 {
@@ -54,7 +54,7 @@ class ClientReportAction
         return [
             'from' => Carbon::parse($filters['from'])->startOfDay(),
             'to' => Carbon::parse($filters['to'])->startOfDay(),
-            'branchName' => empty($filters['branch_id']) ? null : Branch::query()->whereKey($filters['branch_id'])->value('name'),
+            'branchName' => self::branchName($filters),
             'rows' => $rows,
             ...self::totals($filters),
         ];
@@ -147,6 +147,21 @@ class ClientReportAction
     }
 
     /**
+     * The branch (or branches, by name) the filters narrow the report to; null for all.
+     *
+     * @param  Filters  $filters
+     */
+    private static function branchName(array $filters): ?string
+    {
+        $branchIds = array_filter([...($filters['branch_ids'] ?? []), $filters['branch_id'] ?? null]);
+        if ($branchIds === []) {
+            return null;
+        }
+
+        return Branch::query()->whereKey($branchIds)->orderBy('name')->pluck('name')->implode(', ') ?: null;
+    }
+
+    /**
      * Students are saved with one name, so the first word is the first name and the
      * rest the last name ("Sara Ahmed Saleh" → "Sara", "Ahmed Saleh").
      *
@@ -180,6 +195,7 @@ class ClientReportAction
             ->whereDate('student_pre_order_collections.date', '>=', $filters['from'])
             ->whereDate('student_pre_order_collections.date', '<=', $filters['to'])
             ->when($filters['branch_id'] ?? null, fn (Builder $query, $branchId) => $query->where('sales.branch_id', (int) $branchId))
+            ->when($filters['branch_ids'] ?? null, fn (Builder $query, array $branchIds) => $query->whereIn('sales.branch_id', array_map('intval', $branchIds)))
             ->when(($filters['grade'] ?? '') !== '', fn (Builder $query) => $query->where('student_details.grade', $filters['grade']))
             ->when(($filters['section'] ?? '') !== '', fn (Builder $query) => $query->where('student_details.section', $filters['section']))
             ->when($search !== '', fn (Builder $query) => $query->where(function (Builder $inner) use ($search): void {

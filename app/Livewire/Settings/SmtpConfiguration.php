@@ -2,10 +2,15 @@
 
 namespace App\Livewire\Settings;
 
+use App\Actions\Settings\EmailTemplate\CreateDefaultsAction;
+use App\Mail\AppointmentMail;
 use App\Models\Configuration;
+use App\Models\EmailLog;
+use App\Models\EmailTemplate;
+use App\Services\EmailTemplateRenderer;
+use App\Services\Mail\SmtpTestMailData;
 use App\Support\Mail\SmtpSettings;
 use App\Support\Mail\TenantMailManager;
-use Illuminate\Mail\Message;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Livewire\Component;
@@ -157,22 +162,55 @@ class SmtpConfiguration extends Component
             fromName: trim($this->from_name) ?: null,
         );
 
+        if (! EmailTemplate::where('module', SmtpTestMailData::MODULE)->where('type', SmtpTestMailData::TYPE)->exists()) {
+            (new CreateDefaultsAction())->execute(SmtpTestMailData::MODULE, auth()->id());
+        }
+
+        $to = trim($this->test_to);
+
+        try {
+            $rendered = app(EmailTemplateRenderer::class)->render(
+                SmtpTestMailData::MODULE,
+                SmtpTestMailData::TYPE,
+                app(SmtpTestMailData::class)->forSettings($settings, $to),
+            );
+        } catch (Throwable $exception) {
+            $this->dispatch('error', ['message' => 'The "SMTP Test Email" template is switched off. Switch it on in Settings → Email Templates.']);
+
+            return;
+        }
+
+        $log = EmailLog::create([
+            'module' => SmtpTestMailData::MODULE,
+            'type' => SmtpTestMailData::TYPE,
+            'email_template_id' => $rendered['template']->id,
+            'to_email' => $to,
+            'reply_to' => $rendered['reply_to'],
+            'subject' => $rendered['subject'],
+            'body' => $rendered['body'],
+            'status' => 'queued',
+            'created_by' => auth()->id(),
+        ]);
+
         try {
             $manager = app('mail.manager');
             $mailer = $manager instanceof TenantMailManager ? $manager->buildFromSettings($settings) : $manager->build(['name' => 'smtp-test', ...$settings->mailerConfig()]);
-            $mailer->raw(
-                'This is a test email from '.config('app.name').".\n\nIf you can read this, emails are going out through ".$settings->host.'.',
-                fn (Message $message) => $message->to(trim($this->test_to))
-                    ->from((string) $settings->fromAddress, $settings->mailerConfig()['from']['name'])
-                    ->subject('Test email from '.config('app.name')),
-            );
+            $mailer->to($to)->send(new AppointmentMail(
+                subjectLine: $rendered['subject'],
+                bodyHtml: $rendered['body'],
+                replyToAddress: $rendered['reply_to'],
+                companyName: tenant_cache('company_name', '') ?? '',
+                logId: $log->id,
+                footerNote: $rendered['footer_note'],
+            ));
         } catch (Throwable $exception) {
+            $log->update(['status' => 'failed', 'error' => $exception->getMessage()]);
             $this->dispatch('error', ['message' => 'Could not send the test email: '.$exception->getMessage()]);
 
             return;
         }
 
-        $this->dispatch('success', ['message' => 'Test email sent to '.trim($this->test_to).'.']);
+        $this->dispatch('success', ['message' => 'Test email sent to '.$to.'.']);
     }
 
     public function render()

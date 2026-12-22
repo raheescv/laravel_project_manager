@@ -399,7 +399,8 @@ it('lays the client summary out as the school\'s sheet', function (): void {
     $report = (new App\Actions\Student\PreOrder\ClientReportAction())->execute(['from' => '2026-09-22', 'to' => '2026-09-22']);
     $file = tempnam(sys_get_temp_dir(), 'preorder').'.xlsx';
     file_put_contents($file, Maatwebsite\Excel\Facades\Excel::raw(new App\Exports\PreOrderClientReportExport($report), Maatwebsite\Excel\Excel::XLSX));
-    $sheet = PhpOffice\PhpSpreadsheet\IOFactory::load($file)->getActiveSheet();
+    $workbook = PhpOffice\PhpSpreadsheet\IOFactory::load($file);
+    $sheet = $workbook->getSheetByName('Client Pre-Order');
     $zip = new ZipArchive();
     $zip->open($file);
     $sheetXml = $zip->getFromName('xl/worksheets/sheet1.xml');
@@ -422,8 +423,29 @@ it('lays the client summary out as the school\'s sheet', function (): void {
         ->and($sheet->getCell('J4')->getValue())->toEqual(15)
         ->and($sheet->getFreezePane())->toBe('A3');
 
-    $branchReport = new App\Exports\PreOrderClientReportExport([...$report, 'branchName' => 'AIA-LUSAIL', 'to' => Carbon::parse('2026-09-30')]);
-    expect($branchReport->caption())->toBe('AIA-LUSAIL  |  22-09-2026 to 30-09-2026');
+    expect($workbook->getSheetNames())->toBe(['Client Pre-Order', 'To Prepare'])
+        ->and(App\Exports\PreOrderReportSheet::caption([...$report, 'branchName' => 'AIA-LUSAIL', 'to' => Carbon::parse('2026-09-30')]))->toBe('AIA-LUSAIL  |  22-09-2026 to 30-09-2026');
+});
+
+it('adds the period\'s item totals to the client summary as a To Prepare sheet', function (): void {
+    StudentWorld::topUp($this->world, $this->student, 50);
+    payDay($this, '2026-09-22', 3)->assertOk();
+    payDay($this, '2026-09-24', 2)->assertOk();
+
+    $report = (new App\Actions\Student\PreOrder\ClientReportAction())->execute(['from' => '2026-09-22', 'to' => '2026-09-24']);
+    $file = tempnam(sys_get_temp_dir(), 'preorder').'.xlsx';
+    file_put_contents($file, Maatwebsite\Excel\Facades\Excel::raw(new App\Exports\PreOrderClientReportExport($report), Maatwebsite\Excel\Excel::XLSX));
+    $sheet = PhpOffice\PhpSpreadsheet\IOFactory::load($file)->getSheetByName('To Prepare');
+    unlink($file);
+
+    expect($report['rows'])->toHaveCount(2)
+        ->and($sheet->getCell('A1')->getValue())->toBe('To Prepare  |  22-09-2026 to 24-09-2026')
+        ->and($sheet->getMergeCells())->toHaveKeys(['A1:C1', 'A4:B4'])
+        ->and($sheet->rangeToArray('A2:C2')[0])->toBe(['Category', 'Item', 'Quantity'])
+        ->and($sheet->rangeToArray('A3:C3', null, false)[0])->toEqual([$this->world->product->mainCategory->name, $this->world->product->name, 5])
+        ->and($sheet->getStyle('C2')->getAlignment()->getHorizontal())->toBe('right')
+        ->and($sheet->getCell('A4')->getValue())->toBe('Total')
+        ->and($sheet->getCell('C4')->getValue())->toEqual(5);
 });
 
 it('downloads the client summary as Excel for staff who can see the canteen menu', function (): void {

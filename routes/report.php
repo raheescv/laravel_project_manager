@@ -13,6 +13,7 @@ Route::middleware('auth')->group(function (): void {
             Route::get('jobs', 'jobs')->name('jobs')->can('log.inventory')->middleware(RequireSuperAdmin::class);
             Route::get('failed-jobs', 'failedJobs')->name('failed_jobs')->can('log.inventory')->middleware(RequireSuperAdmin::class);
             Route::get('emails', 'emails')->name('emails')->can('log.email');
+            Route::get('emails/{emailLog}/attachments/{index}', 'emailAttachment')->name('email_attachment')->can('log.email')->whereNumber(['emailLog', 'index']);
         });
 
     Route::name('report::')->prefix('report')

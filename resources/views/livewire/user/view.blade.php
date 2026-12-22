@@ -7,8 +7,9 @@
 --}}
 @php
     $isEmployee = $user->type == 'employee';
+    $preOrderReport = \App\Actions\Student\PreOrder\SendReportAction::manageable();
     $notificationsOn =
-        (int) $user->is_whatsapp_enabled + (int) $user->is_browser_notification_enabled + (int) $user->is_telegram_enabled;
+        (int) $user->is_whatsapp_enabled + (int) $user->is_browser_notification_enabled + (int) $user->is_telegram_enabled + (int) ($preOrderReport && $user->pre_order_report_email);
 
     $tabs = collect([
         ['key' => 'profile', 'icon' => 'fa-user', 'label' => 'Profile', 'count' => null, 'show' => true],
@@ -1152,6 +1153,19 @@
                                             <label class="form-check-label" for="browserNotifSwitch"></label>
                                         </div>
                                     </div>
+                                    @if ($preOrderReport)
+                                        <div class="uvx-tgl {{ $user->pre_order_report_email ? 'on' : '' }}">
+                                            <span class="ic"><i class="fa fa-cutlery"></i></span>
+                                            <div class="tx">
+                                                <b>Pre-order report email</b>
+                                                <span>{{ $user->pre_order_report_email ? 'Daily canteen pre-orders, with the Excel report, to '.$user->email : 'Currently off' }}</span>
+                                            </div>
+                                            <div class="form-check form-switch">
+                                                {{ html()->checkbox('pre_order_report_email')->value('')->checked($user->pre_order_report_email)->class('form-check-input')->attribute('wire:click', 'togglePreOrderReportEmail')->id('preOrderReportSwitch') }}
+                                                <label class="form-check-label" for="preOrderReportSwitch"></label>
+                                            </div>
+                                        </div>
+                                    @endif
                                 </div>
                             </section>
 

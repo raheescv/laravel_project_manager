@@ -508,6 +508,10 @@
                     opacity: .5;
                 }
 
+                .cnx-card.is-wide {
+                    grid-column: 1 / -1;
+                }
+
                 .cnx-card {
                     padding: .95rem 1rem 1rem;
                     border: 1px solid var(--scx-line-soft);
@@ -672,10 +676,17 @@
                         <div class="text-danger small">{{ $message }}</div>
                     @enderror
 
-                    <label class="form-label mt-3" for="sc_pre_order_summary_emails">Email the orders to</label>
-                    <textarea id="sc_pre_order_summary_emails" class="form-control" rows="2" wire:model="pre_order_summary_emails" placeholder="kitchen@school.qa"></textarea>
-                    <div class="form-text">One address per line. When a day's orders close, these addresses get the list of what to prepare. Leave empty to send nothing.</div>
-                    @error('pre_order_summary_emails')
+                    <label class="form-label mt-3" for="sc_pre_order_report_time">Email the daily report at</label>
+                    <input type="time" id="sc_pre_order_report_time" class="form-control" wire:model.live="pre_order_report_time">
+                    <div class="form-text">
+                        Each school day at {{ $pre_order_report_time ?: 'the cut-off time' }}, employees with <b>Pre-order report email</b> switched on in their profile get one email per assigned branch with that branch's orders and Excel report. Leave empty to send it the moment orders close.
+                        @if ($reportRecipients)
+                            Sent to: {{ implode(', ', $reportRecipients) }}.
+                        @else
+                            <span class="text-warning">No employee has it switched on yet.</span>
+                        @endif
+                    </div>
+                    @error('pre_order_report_time')
                         <div class="text-danger small">{{ $message }}</div>
                     @enderror
                 </div>
@@ -728,7 +739,7 @@
                     </div>
                 </div>
 
-                <div class="cnx-card">
+                <div class="cnx-card is-wide">
                     <div class="cnx-card-head">
                         <span class="scx-ic" style="--tone:#5b6b8c"><i class="fa fa-file-text-o"></i></span>
                         Terms for parents
@@ -745,7 +756,7 @@
         @php
             $cardErrors = $errors->hasAny(['overdraft_limit', 'topup_min', 'topup_max']);
             $portalErrors = $errors->hasAny(['portal_url', 'portal_logo_file', 'registration_photo_file', 'registration_classes', 'registration_divisions']);
-            $canteenErrors = $errors->hasAny(['school_days', 'school_days.*', 'pre_order_cutoff', 'pre_order_cutoff_day_before', 'pre_order_summary_emails', 'pre_order_category_ids', 'pre_order_category_ids.*', 'pre_order_branch_id', 'pre_order_user_id', 'pre_order_terms']);
+            $canteenErrors = $errors->hasAny(['school_days', 'school_days.*', 'pre_order_cutoff', 'pre_order_cutoff_day_before', 'pre_order_report_time', 'pre_order_category_ids', 'pre_order_category_ids.*', 'pre_order_branch_id', 'pre_order_user_id', 'pre_order_terms']);
         @endphp
         <div class="scx-foot" x-show="pane === 'card' || pane === 'portal' || pane === 'canteen'">
             @if ($cardErrors)

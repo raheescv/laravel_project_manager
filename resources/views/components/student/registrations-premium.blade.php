@@ -329,8 +329,10 @@
 
         .rgx-actions {
             display: flex;
+            flex-wrap: wrap;
             justify-content: flex-end;
             gap: 6px;
+            min-width: 0;
             padding-right: 16px;
         }
 
@@ -631,7 +633,7 @@
 
         .rgx-guardians .rgx-row-head,
         .rgx-guardians .rgx-row {
-            grid-template-columns: minmax(180px, 1fr) minmax(190px, 1fr) minmax(0, 1.1fr) 190px 170px;
+            grid-template-columns: minmax(180px, 1fr) minmax(190px, 1fr) minmax(0, 1.1fr) 190px 264px;
             padding-left: 16px;
         }
 
@@ -687,6 +689,7 @@
             display: inline-flex;
             align-items: center;
             gap: 5px;
+            max-width: 100%;
             padding: 2px 8px;
             border-radius: 7px;
             font-size: 11px;

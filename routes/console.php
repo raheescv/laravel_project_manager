@@ -54,9 +54,11 @@ Schedule::command('sale-day-sessions:open-daily')->everyMinute()->withoutOverlap
 Schedule::command('qpay:inquire-pending')->everyFiveMinutes()->withoutOverlapping();
 
 // Canteen pre-orders: the minute a school day's cut-off passes, what is still unpaid
-// is paid from the cards and the day's list is emailed. Gated per tenant inside the
-// command (pre-orders open), so no ->when().
+// is paid from the cards; at the report time in Settings the day's report goes to the
+// employees who asked for it. Both gated per tenant inside the command (pre-orders
+// open), so no ->when().
 Schedule::command('student:pre-order-close')->everyMinute()->withoutOverlapping();
+Schedule::command('student:pre-order-report')->everyMinute()->withoutOverlapping();
 
 Schedule::command('send:daily-sale-summary')->dailyAt('00:10');
 Schedule::command('assets:post-depreciation')->dailyAt('00:15')->withoutOverlapping();

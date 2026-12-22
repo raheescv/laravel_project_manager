@@ -2,6 +2,7 @@
 
 namespace App\Livewire\User\Employee;
 
+use App\Actions\Student\PreOrder\SendReportAction;
 use App\Actions\User\BranchAction;
 use App\Actions\User\CreateAction;
 use App\Actions\User\UpdateAction;
@@ -94,6 +95,7 @@ class Page extends Component
                 'pin' => '',
                 'designation_id' => '',
                 'order_no' => '',
+                'pre_order_report_email' => false,
             ];
             $this->isAdmin = false;
             $this->allowLogin = false;
@@ -120,7 +122,8 @@ class Page extends Component
         $rules = [
             'users.name' => ['required'],
             'users.designation_id' => ['required'],
-            'users.email' => [$this->allowLogin ? 'required' : 'nullable', 'unique:users,email,'.$this->table_id],
+            'users.email' => [$this->allowLogin || ! empty($this->users['pre_order_report_email']) ? 'required' : 'nullable', 'unique:users,email,'.$this->table_id],
+            'users.pre_order_report_email' => ['boolean'],
             'users.username' => User::usernameRules($this->table_id),
             'users.max_discount_per_sale' => ['nullable', 'numeric', 'min:0', 'max:100'],
             'users.order_no' => ['nullable', 'integer'],
@@ -150,7 +153,7 @@ class Page extends Component
     protected $messages = [
         'users.name.required' => 'The name field is required',
         'users.designation_id.required' => 'The designation field is required',
-        'users.email.required' => 'The email field is required when login access is on',
+        'users.email.required' => 'The email field is required when login access or the pre-order report email is on',
         'users.name.unique' => 'The name is already Registered',
         'users.email.unique' => 'The email is already Registered',
         'users.username.unique' => 'The username is already taken',
@@ -170,6 +173,7 @@ class Page extends Component
         if (blank($this->users['email'] ?? null)) {
             $this->users['email'] = null;
         }
+        $this->keepPreOrderReportUnlessManageable();
         $this->validate();
         DB::beginTransaction();
         try {
@@ -291,10 +295,24 @@ class Page extends Component
         return (bool) (auth()->user()?->is_admin || auth()->user()?->is_super_admin);
     }
 
+    /**
+     * Without the pre-order permission the switch is not shown, so the stored
+     * value is kept as it is rather than taken from the form.
+     */
+    private function keepPreOrderReportUnlessManageable(): void
+    {
+        if (! SendReportAction::manageable()) {
+            $this->users['pre_order_report_email'] = (bool) ($this->table_id ? User::find($this->table_id)?->pre_order_report_email : false);
+        }
+    }
+
     public function render()
     {
         $roles = Role::forCurrentTenant()->orderBy('name')->get();
 
-        return view('livewire.user.employee.page', ['roles' => $roles]);
+        return view('livewire.user.employee.page', [
+            'roles' => $roles,
+            'preOrderReport' => SendReportAction::manageable(),
+        ]);
     }
 }
