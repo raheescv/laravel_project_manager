@@ -42,6 +42,11 @@
     </div>
     <div class="card">
         <div class="card-body">
+            <div class="d-flex justify-content-end mb-2">
+                <button type="button" class="btn btn-sm btn-outline-success text-nowrap" title="Download as Excel" wire:click="export" wire:loading.attr="disabled" wire:target="export">
+                    <i class="fa fa-file-excel-o me-1"></i> Excel
+                </button>
+            </div>
             <div class="table-responsive">
                 <table class="table table-hover table-sm">
                     <thead>

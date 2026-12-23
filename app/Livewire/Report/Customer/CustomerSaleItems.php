@@ -2,9 +2,13 @@
 
 namespace App\Livewire\Report\Customer;
 
+use App\Exports\CustomerReportExport;
 use App\Models\SaleItem;
+use Illuminate\Database\Eloquent\Builder;
 use Livewire\Component;
 use Livewire\WithPagination;
+use Maatwebsite\Excel\Facades\Excel;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 class CustomerSaleItems extends Component
 {
@@ -52,9 +56,9 @@ class CustomerSaleItems extends Component
         $this->resetPage();
     }
 
-    public function render()
+    protected function itemsQuery(): Builder
     {
-        $query = SaleItem::query()
+        return SaleItem::query()
             ->join('sales', 'sale_items.sale_id', '=', 'sales.id')
             ->join('products', 'sale_items.product_id', '=', 'products.id')
             ->join('users', 'sale_items.employee_id', '=', 'users.id')
@@ -79,6 +83,39 @@ class CustomerSaleItems extends Component
             ->when($this->to_date ?? '', fn ($q, $value) => $q->whereDate('sales.date', '<=', date('Y-m-d', strtotime($value))))
             ->where('sales.status', 'completed')
             ->orderBy('sales.date', 'desc');
+    }
+
+    public function export(): BinaryFileResponse
+    {
+        abort_unless(auth()->user()->can('report.customer'), 403);
+
+        $items = $this->itemsQuery()->get();
+
+        $rows = $items->map(fn ($item): array => [
+            systemDate($item->date),
+            $item->invoice_no,
+            $item->customer,
+            $item->mobile,
+            $item->employee,
+            $item->product,
+            (float) $item->base_unit_quantity,
+            (float) $item->total,
+        ])->all();
+
+        $totals = ['Total', '', '', '', '', '', (float) $items->sum('base_unit_quantity'), (float) $items->sum('total')];
+
+        return Excel::download(new CustomerReportExport(
+            'Sale Items',
+            ['Date', 'Invoice', 'Customer', 'Mobile', 'Employee', 'Item', 'Quantity', 'Amount'],
+            $rows,
+            $totals,
+            [6 => CustomerReportExport::QUANTITY, 7 => CustomerReportExport::MONEY],
+        ), 'Customer_Sale_Items_'.now()->timestamp.'.xlsx');
+    }
+
+    public function render()
+    {
+        $query = $this->itemsQuery();
 
         // Calculate totals
         $this->totalAmount = $query->sum('sale_items.total');

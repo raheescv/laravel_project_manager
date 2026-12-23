@@ -36,6 +36,7 @@
                 </div>
             </div>
             <div class="d-flex gap-2">
+                <a href="{{ route('inventory::employee-holdings') }}" class="ivx-btn ivx-btn-gho"><i class="fa fa-users"></i> Employee Holdings</a>
                 <a href="{{ route('inventory::index') }}" class="ivx-btn ivx-btn-gho"><i class="fa fa-times"></i> Cancel</a>
                 <button type="button" class="ivx-btn ivx-btn-pri" wire:click="transfer" wire:loading.attr="disabled" wire:target="transfer"
                     @disabled(!$employee_id || !count($items) || strlen(trim($reason)) < 3)>

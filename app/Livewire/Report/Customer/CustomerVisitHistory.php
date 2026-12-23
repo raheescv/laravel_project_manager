@@ -2,11 +2,15 @@
 
 namespace App\Livewire\Report\Customer;
 
+use App\Exports\CustomerReportExport;
 use App\Models\Sale;
 use App\Models\TailoringOrder;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 use Livewire\Component;
 use Livewire\WithPagination;
+use Maatwebsite\Excel\Facades\Excel;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 class CustomerVisitHistory extends Component
 {
@@ -51,7 +55,7 @@ class CustomerVisitHistory extends Component
         $this->resetPage();
     }
 
-    public function render()
+    protected function visitsQuery(): Builder
     {
         $salesActivity = Sale::query()
             ->when($this->branch_id, fn ($q, $value) => $q->where('sales.branch_id', $value))
@@ -84,7 +88,7 @@ class CustomerVisitHistory extends Component
 
         $activity = $salesActivity->unionAll($tailoringActivity);
 
-        $query = DB::query()
+        return DB::query()
             ->fromSub($activity, 'activity')
             ->join('accounts', 'accounts.id', '=', 'activity.account_id')
             ->select('accounts.id', 'accounts.name', 'accounts.mobile', 'accounts.nationality')
@@ -98,18 +102,53 @@ class CustomerVisitHistory extends Component
             ->when($this->nationality, fn ($q, $value) => $q->where('accounts.nationality', $value))
             ->groupBy('accounts.id', 'accounts.name', 'accounts.mobile', 'accounts.nationality')
             ->orderByRaw('visits DESC');
+    }
+
+    protected function isNewCustomer(?string $firstVisitDate): bool
+    {
+        return ! empty($firstVisitDate) && $firstVisitDate >= $this->from_date && $firstVisitDate <= $this->to_date;
+    }
+
+    public function export(): BinaryFileResponse
+    {
+        abort_unless(auth()->user()->can('report.customer'), 403);
+
+        $visits = $this->visitsQuery()->get();
+
+        $rows = $visits->map(fn ($visit): array => [
+            $visit->name,
+            $visit->mobile,
+            $visit->nationality,
+            $visit->first_visit_date ? systemDate($visit->first_visit_date) : '',
+            (float) $visit->sale_total,
+            (float) $visit->tailoring_total,
+            (float) $visit->total,
+            (int) $visit->sale_visits,
+            (int) $visit->tailoring_visits,
+            (int) $visit->visits,
+            $this->isNewCustomer($visit->first_visit_date) ? 'New' : 'Existing',
+        ])->all();
+
+        $totals = ['Total', '', '', '', (float) $visits->sum('sale_total'), (float) $visits->sum('tailoring_total'), (float) $visits->sum('total'), (int) $visits->sum('sale_visits'), (int) $visits->sum('tailoring_visits'), (int) $visits->sum('visits'), ''];
+
+        return Excel::download(new CustomerReportExport(
+            'Visit Summary',
+            ['Customer', 'Mobile', 'Nationality', 'First Visit Date', 'Sales Total', 'Tailoring Total', 'Total', 'Sales Visits', 'Tailoring Visits', 'No Of Visits', 'Status'],
+            $rows,
+            $totals,
+            [4 => CustomerReportExport::MONEY, 5 => CustomerReportExport::MONEY, 6 => CustomerReportExport::MONEY],
+        ), 'Customer_Visit_Summary_'.now()->timestamp.'.xlsx');
+    }
+
+    public function render()
+    {
+        $query = $this->visitsQuery();
 
         // Calculate statistics
         $statistics = clone $query;
         $statistics = collect($statistics->get());
         $this->totalCustomers = $statistics->count();
-        $this->newCustomers = $statistics->filter(function ($row) {
-            if (! $row->first_visit_date) {
-                return false;
-            }
-
-            return $row->first_visit_date >= $this->from_date && $row->first_visit_date <= $this->to_date;
-        })->count();
+        $this->newCustomers = $statistics->filter(fn ($row) => $this->isNewCustomer($row->first_visit_date))->count();
         $this->existingCustomers = $this->totalCustomers - $this->newCustomers;
 
         $visits = $query->paginate($this->perPage);

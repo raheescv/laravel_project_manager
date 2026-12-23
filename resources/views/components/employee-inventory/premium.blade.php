@@ -25,12 +25,15 @@
                 --ivx-tint2: color-mix(in srgb, var(--ivx-acc), transparent 84%);
 
                 /* ── Neutrals ─────────────────────────────────────────────── */
-                --ivx-sf: var(--bs-body-bg);
-                --ivx-sf2: color-mix(in srgb, var(--bs-body-color), transparent 96%);
-                --ivx-sf3: color-mix(in srgb, var(--bs-body-color), transparent 92%);
-                --ivx-ink: var(--bs-body-color);
-                --ivx-ink2: color-mix(in srgb, var(--bs-body-color), transparent 22%);
-                --ivx-mut: color-mix(in srgb, var(--bs-body-color), transparent 46%);
+                /* Cards sit on the theme's component surface (white / dark slate)
+                   with its component ink — the body tokens are the grey page
+                   canvas and grey body text, which washed the cards out. */
+                --ivx-sf: var(--bs-component-bg, var(--bs-body-bg));
+                --ivx-sf2: color-mix(in srgb, var(--bs-body-color), transparent 94%);
+                --ivx-sf3: color-mix(in srgb, var(--bs-body-color), transparent 89%);
+                --ivx-ink: var(--bs-component-color, var(--bs-body-color));
+                --ivx-ink2: color-mix(in srgb, var(--ivx-ink), transparent 12%);
+                --ivx-mut: var(--bs-body-color);
                 --ivx-ln: color-mix(in srgb, var(--bs-body-color), transparent 88%);
                 --ivx-lns: color-mix(in srgb, var(--bs-body-color), transparent 93%);
 
@@ -501,6 +504,53 @@
             .ivx .ivx-empty h4 { margin: 0 0 5px; font-size: 14px; font-weight: 800; }
             .ivx .ivx-empty p { margin: 0; font-size: 12px; color: var(--ivx-mut); }
 
+            /* ── Holdings ledger: one compact table, one line per row ─────── */
+            .ivx .ivx-bar { display: flex; align-items: center; gap: 12px; padding: 10px 14px; flex-wrap: wrap; }
+            .ivx .ivx-bar .ivx-title { font-size: 15px; font-weight: 700; letter-spacing: 0; line-height: 1.2; }
+            .ivx .ivx-bar .ivx-sub { font-size: 12px; color: var(--ivx-mut); }
+            .ivx .ivx-bar .ivx-pick-field { flex: 1 1 320px; min-width: 220px; padding-block: 0; height: 36px; }
+            .ivx .ivx-bar .ivx-pick-field input { font-size: 13px; }
+            .ivx .ivx-bar .form-select { width: auto; height: 36px; font-size: 13px; }
+            .ivx .ivx-stats { display: flex; gap: 18px; }
+            .ivx .ivx-stats .ivx-k { font-size: 10px; font-weight: 600; letter-spacing: .5px; }
+            .ivx .ivx-stats .v { font-size: 15px; font-weight: 700; color: var(--ivx-ink); line-height: 1.2; font-variant-numeric: tabular-nums; }
+
+            .ivx .ivx-led { width: 100%; border-collapse: collapse; font-size: 13px; color: var(--ivx-ink); }
+            .ivx .ivx-led th {
+                font-size: 11px;
+                font-weight: 600;
+                color: var(--ivx-mut);
+                text-align: start;
+                padding: 8px 12px;
+                background: var(--ivx-sf2);
+                border-bottom: 1px solid var(--ivx-ln);
+                white-space: nowrap;
+            }
+            .ivx .ivx-led td { padding: 7px 12px; border-bottom: 1px solid var(--ivx-lns); vertical-align: middle; white-space: nowrap; }
+            .ivx .ivx-led .e { text-align: end; }
+            .ivx .ivx-led .num { font-variant-numeric: tabular-nums; }
+            .ivx .ivx-led .muted { color: var(--ivx-mut); }
+            .ivx .ivx-led .mono { font-family: var(--bs-font-monospace); font-size: 12px; color: var(--ivx-mut); }
+            .ivx .ivx-led .pname { font-weight: 500; white-space: normal; min-width: 220px; }
+            .ivx .ivx-led tbody tr.item:hover td { background: var(--ivx-tint); }
+
+            .ivx .ivx-led tr.grp td {
+                background: var(--ivx-sf2);
+                border-top: 1px solid var(--ivx-ln);
+                border-bottom: 1px solid var(--ivx-ln);
+                padding: 8px 12px;
+            }
+            .ivx .ivx-led tbody:first-of-type tr.grp td { border-top: 0; }
+            .ivx .ivx-led tr.grp .nm { font-size: 13.5px; font-weight: 600; color: var(--ivx-ink); }
+            .ivx .ivx-led tr.grp .meta { font-size: 12px; color: var(--ivx-mut); }
+            .ivx .ivx-led tr.grp .fig { font-size: 12px; color: var(--ivx-mut); font-variant-numeric: tabular-nums; }
+            .ivx .ivx-led tr.grp .fig b { color: var(--ivx-ink); font-weight: 600; }
+            .ivx .ivx-led .ivx-av-sm { width: 26px; height: 26px; border-radius: 8px; }
+
+            .ivx .ivx-led .ivx-btn,
+            .ivx .ivx-bar .ivx-btn { padding: 5px 10px; font-size: 12px; font-weight: 600; border-radius: 8px; }
+            .ivx .ivx-bar .ivx-btn-pri { padding: 8px 14px; font-size: 12.5px; }
+
             /* ── Phone: the tables fold into cards ────────────────────────── */
             @media (max-width: 767.98px) {
                 .ivx { --ivx-fz: 12.5px; }
@@ -509,6 +559,12 @@
                 .ivx .ivx-flow .node+.node { border-inline-start: 0; border-top: 1px solid var(--ivx-lns); }
                 .ivx .ivx-flow .arrow { width: 100%; height: 26px; }
                 .ivx .ivx-flow .arrow i { transform: rotate(90deg); display: block; }
+
+                .ivx .ivx-led thead { display: none; }
+                .ivx .ivx-led td { white-space: normal; }
+                .ivx .ivx-led .pname { min-width: 0; }
+                .ivx .ivx-led tr.grp .fig { margin-inline-start: 0 !important; flex-basis: 100%; }
+                .ivx .ivx-led tr.item td.hide-sm { display: none; }
 
                 .ivx .ivx-tbl,
                 .ivx .ivx-tbl tbody,

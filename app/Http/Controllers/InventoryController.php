@@ -25,6 +25,11 @@ class InventoryController extends Controller
         return view('inventory.employee-transfer');
     }
 
+    public function employeeHoldings()
+    {
+        return view('inventory.employee-holdings');
+    }
+
     public function view($product_id)
     {
         $product = Product::find($product_id);

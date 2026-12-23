@@ -2,9 +2,13 @@
 
 namespace App\Livewire\Report\Customer;
 
+use App\Exports\CustomerReportExport;
 use App\Models\TailoringOrder;
+use Illuminate\Database\Eloquent\Builder;
 use Livewire\Component;
 use Livewire\WithPagination;
+use Maatwebsite\Excel\Facades\Excel;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 class CustomerTailoring extends Component
 {
@@ -54,9 +58,9 @@ class CustomerTailoring extends Component
         $this->resetPage();
     }
 
-    public function render()
+    protected function ordersQuery(): Builder
     {
-        $query = TailoringOrder::query()
+        return TailoringOrder::query()
             ->with('account:id,name,mobile,nationality')
             ->when($this->branch_id, fn ($q, $value) => $q->where('branch_id', $value))
             ->when($this->customer_id, fn ($q, $value) => $q->where('account_id', $value))
@@ -65,6 +69,45 @@ class CustomerTailoring extends Component
             })
             ->when($this->from_date ?? '', fn ($q, $value) => $q->whereDate('order_date', '>=', date('Y-m-d', strtotime($value))))
             ->when($this->to_date ?? '', fn ($q, $value) => $q->whereDate('order_date', '<=', date('Y-m-d', strtotime($value))));
+    }
+
+    public function export(): BinaryFileResponse
+    {
+        abort_unless(auth()->user()->can('report.customer') && auth()->user()->can('tailoring order.view'), 403);
+
+        $orders = $this->ordersQuery()
+            ->withCount('items')
+            ->orderByDesc('order_date')
+            ->orderByDesc('id')
+            ->get();
+
+        $rows = $orders->map(fn ($order): array => [
+            systemDate($order->order_date),
+            $order->order_no,
+            $order->account?->name ?? $order->customer_name,
+            $order->account?->mobile ?? $order->customer_mobile,
+            (int) $order->items_count,
+            (float) $order->other_discount,
+            (float) $order->grand_total,
+            (float) $order->paid,
+            (float) $order->balance,
+            $order->balance == 0 ? 'Paid' : 'Unpaid',
+        ])->all();
+
+        $totals = ['Total', $orders->count().' Orders', '', '', (int) $orders->sum('items_count'), (float) $orders->sum('other_discount'), (float) $orders->sum('grand_total'), (float) $orders->sum('paid'), (float) $orders->sum('balance'), ''];
+
+        return Excel::download(new CustomerReportExport(
+            'Tailoring',
+            ['Date', 'Order', 'Customer', 'Mobile', 'Items', 'Discount', 'Amount', 'Paid', 'Balance', 'Status'],
+            $rows,
+            $totals,
+            [5 => CustomerReportExport::MONEY, 6 => CustomerReportExport::MONEY, 7 => CustomerReportExport::MONEY, 8 => CustomerReportExport::MONEY],
+        ), 'Customer_Tailoring_'.now()->timestamp.'.xlsx');
+    }
+
+    public function render()
+    {
+        $query = $this->ordersQuery();
 
         $totals = (clone $query)
             ->withCount('items')

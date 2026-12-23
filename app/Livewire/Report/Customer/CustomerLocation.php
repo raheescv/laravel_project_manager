@@ -2,9 +2,13 @@
 
 namespace App\Livewire\Report\Customer;
 
+use App\Exports\CustomerReportExport;
 use App\Models\Sale;
+use Illuminate\Database\Eloquent\Builder;
 use Livewire\Component;
 use Livewire\WithPagination;
+use Maatwebsite\Excel\Facades\Excel;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 class CustomerLocation extends Component
 {
@@ -45,9 +49,9 @@ class CustomerLocation extends Component
         $this->resetPage();
     }
 
-    public function render()
+    protected function nationalityQuery(): Builder
     {
-        $query = Sale::query()
+        return Sale::query()
             ->join('accounts', 'sales.account_id', '=', 'accounts.id')
             ->when($this->branch_id, fn ($q, $value) => $q->where('sales.branch_id', $value))
             ->when($this->customer_id, fn ($q, $value) => $q->where('account_id', $value))
@@ -61,6 +65,33 @@ class CustomerLocation extends Component
             ->selectRaw('accounts.nationality, COUNT(DISTINCT accounts.id) as customer_count')
             ->groupBy('accounts.nationality')
             ->orderByRaw('customer_count DESC');
+    }
+
+    public function export(): BinaryFileResponse
+    {
+        abort_unless(auth()->user()->can('report.customer'), 403);
+
+        $nationalities = $this->nationalityQuery()->get();
+        $totalCustomers = (int) $nationalities->sum('customer_count');
+
+        $rows = $nationalities->map(fn ($item): array => [
+            $item->nationality,
+            (int) $item->customer_count,
+            $totalCustomers > 0 ? round($item->customer_count / $totalCustomers * 100, 2) : 0,
+        ])->all();
+
+        return Excel::download(new CustomerReportExport(
+            'Nationality Wise',
+            ['Nationality', 'Customer Count', 'Percentage (%)'],
+            $rows,
+            ['Total', $totalCustomers, $totalCustomers > 0 ? 100 : 0],
+            [2 => CustomerReportExport::MONEY],
+        ), 'Customer_Nationality_Wise_'.now()->timestamp.'.xlsx');
+    }
+
+    public function render()
+    {
+        $query = $this->nationalityQuery();
 
         $total = clone $query;
         $this->dataPoints = [];

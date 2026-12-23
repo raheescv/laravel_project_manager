@@ -51,6 +51,10 @@ class Page extends Component
         abort_unless(Auth::user()->can('inventory.transfer'), 403);
 
         $this->branch_id = session('branch_id');
+
+        if (request()->filled('employee_id')) {
+            $this->selectEmployee(request()->integer('employee_id'));
+        }
     }
 
     protected function rules(): array

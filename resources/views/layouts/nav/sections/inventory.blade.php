@@ -12,6 +12,7 @@
                 'inventory/stock-adjustment',
                 'inventory/barcode-update',
                 'inventory/employee-transfer',
+                'inventory/employee-holdings',
                 'inventory/product/*',
                 'inventory/search',
                 'inventory/transfer',
@@ -46,8 +47,8 @@
             @endcan
             @can('inventory.transfer')
                 <li class="nav-item">
-                    <a href="{{ route('inventory::employee-transfer') }}"
-                        class="nav-link {{ request()->is(['inventory/employee-transfer']) ? 'active' : '' }}">Employee Transfer</a>
+                    <a href="{{ route('inventory::employee-holdings') }}"
+                        class="nav-link {{ request()->is(['inventory/employee-holdings','inventory/employee-transfer']) ? 'active' : '' }}">Employee Holdings</a>
                 </li>
             @endcan
             @can('inventory.barcode cart')

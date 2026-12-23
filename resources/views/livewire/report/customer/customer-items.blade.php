@@ -5,12 +5,17 @@
                 <div class="card-header">
                     <div class="d-flex justify-content-between align-items-center mb-2">
                         <h5 class="card-title mb-0">Products Wise</h5>
-                        <select wire:model.live="productPerPage" class="form-select form-select-sm" style="width: 100px">
-                            <option value="10">10</option>
-                            <option value="25">25</option>
-                            <option value="50">50</option>
-                            <option value="100">100</option>
-                        </select>
+                        <div class="d-flex align-items-center gap-2">
+                            <select wire:model.live="productPerPage" class="form-select form-select-sm" style="width: 100px">
+                                <option value="10">10</option>
+                                <option value="25">25</option>
+                                <option value="50">50</option>
+                                <option value="100">100</option>
+                            </select>
+                            <button type="button" class="btn btn-sm btn-outline-success text-nowrap" title="Download as Excel" wire:click="exportProducts" wire:loading.attr="disabled" wire:target="exportProducts">
+                                <i class="fa fa-file-excel-o me-1"></i> Excel
+                            </button>
+                        </div>
                     </div>
                     <div class="card-tools" wire:ignore>
                         <div class="input-group">
@@ -73,12 +78,17 @@
                 <div class="card-header">
                     <div class="d-flex justify-content-between align-items-center mb-2">
                         <h5 class="card-title mb-0">Employee Wise</h5>
-                        <select wire:model.live="employeePerPage" class="form-select form-select-sm" style="width: 100px">
-                            <option value="10">10</option>
-                            <option value="25">25</option>
-                            <option value="50">50</option>
-                            <option value="100">100</option>
-                        </select>
+                        <div class="d-flex align-items-center gap-2">
+                            <select wire:model.live="employeePerPage" class="form-select form-select-sm" style="width: 100px">
+                                <option value="10">10</option>
+                                <option value="25">25</option>
+                                <option value="50">50</option>
+                                <option value="100">100</option>
+                            </select>
+                            <button type="button" class="btn btn-sm btn-outline-success text-nowrap" title="Download as Excel" wire:click="exportEmployees" wire:loading.attr="disabled" wire:target="exportEmployees">
+                                <i class="fa fa-file-excel-o me-1"></i> Excel
+                            </button>
+                        </div>
                     </div>
                     <div class="card-tools" wire:ignore>
                         <div class="input-group">

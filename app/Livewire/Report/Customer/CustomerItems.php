@@ -2,9 +2,12 @@
 
 namespace App\Livewire\Report\Customer;
 
+use App\Exports\CustomerReportExport;
 use App\Models\SaleItem;
 use Livewire\Component;
 use Livewire\WithPagination;
+use Maatwebsite\Excel\Facades\Excel;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 class CustomerItems extends Component
 {
@@ -95,6 +98,46 @@ class CustomerItems extends Component
                 SaleItem::raw('SUM(sale_items.total) as total_amount'),
             ])
             ->when($this->employee_id, fn ($q, $value) => $q->where('sale_items.employee_id', $value));
+    }
+
+    public function exportProducts(): BinaryFileResponse
+    {
+        abort_unless(auth()->user()->can('report.customer'), 403);
+
+        $products = $this->getProducts()
+            ->groupBy('sales.account_id', 'sale_items.product_id')
+            ->orderBy('total_quantity', 'desc')
+            ->get();
+
+        return $this->downloadSummary('Products Wise', 'Product', $products->map(fn ($item): array => [$item->customer, $item->product, (float) $item->total_quantity, (float) $item->total_amount])->all());
+    }
+
+    public function exportEmployees(): BinaryFileResponse
+    {
+        abort_unless(auth()->user()->can('report.customer'), 403);
+
+        $employees = $this->getEmployees()
+            ->groupBy('sales.account_id', 'sale_items.employee_id')
+            ->orderBy('total_quantity', 'desc')
+            ->get();
+
+        return $this->downloadSummary('Employee Wise', 'Employee', $employees->map(fn ($item): array => [$item->customer, $item->employee, (float) $item->total_quantity, (float) $item->total_amount])->all());
+    }
+
+    /**
+     * @param  list<array{0: string, 1: string, 2: float, 3: float}>  $rows
+     */
+    protected function downloadSummary(string $sheetTitle, string $groupHeading, array $rows): BinaryFileResponse
+    {
+        $totals = ['Total', '', array_sum(array_column($rows, 2)), array_sum(array_column($rows, 3))];
+
+        return Excel::download(new CustomerReportExport(
+            $sheetTitle,
+            ['Customer', $groupHeading, 'Quantity', 'Amount'],
+            $rows,
+            $totals,
+            [2 => CustomerReportExport::QUANTITY, 3 => CustomerReportExport::MONEY],
+        ), 'Customer_Items_'.str_replace(' ', '_', $sheetTitle).'_'.now()->timestamp.'.xlsx');
     }
 
     public function render()
