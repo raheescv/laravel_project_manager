@@ -1126,6 +1126,20 @@
                 </label>
             @endif
 
+            @if ($newCardReport)
+                <!-- New card report email: School module, set by staff who issue student cards -->
+                <label class="empx-switch-row empx-login-row">
+                    <span class="empx-switch-copy">
+                        <span class="empx-switch-title"><i class="fa fa-credit-card"></i> New card report email</span>
+                        <span class="empx-switch-sub">Every day, email this employee yesterday's new students who need a card: one email per assigned branch, with the Excel list attached.</span>
+                    </span>
+                    <span class="empx-switch">
+                        <input type="checkbox" wire:model="users.new_card_report_email">
+                        <span class="empx-switch-track"></span>
+                    </span>
+                </label>
+            @endif
+
             <!-- Login access -->
             <div x-data>
                 <label class="empx-switch-row empx-login-row">

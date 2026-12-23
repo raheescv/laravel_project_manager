@@ -345,6 +345,19 @@
                             </span>
                         </label>
                     @endif
+
+                    @if (\App\Actions\Student\Card\SendNewCardReportAction::manageable())
+                        <label class="usx-switch-row">
+                            <span class="usx-switch-copy">
+                                <span class="usx-switch-title"><i class="fa fa-credit-card"></i>New card report email</span>
+                                <span class="usx-switch-sub">Every day, email this user yesterday's new students who need a card: one email per assigned branch, with the Excel list attached.</span>
+                            </span>
+                            <span class="usx-switch">
+                                <input type="checkbox" id="new_card_report_email" wire:model="users.new_card_report_email">
+                                <span class="usx-switch-track"></span>
+                            </span>
+                        </label>
+                    @endif
                 </div>
             </div>
         </div>

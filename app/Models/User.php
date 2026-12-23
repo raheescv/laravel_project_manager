@@ -57,6 +57,7 @@ class User extends Authenticatable implements AuditableContracts
         'is_active',
         'is_whatsapp_enabled',
         'pre_order_report_email',
+        'new_card_report_email',
         'second_reference_no',
         'telegram_chat_id',
         'is_telegram_enabled',
@@ -249,6 +250,7 @@ class User extends Authenticatable implements AuditableContracts
             'last_login_at' => 'datetime',
             'password' => 'hashed',
             'pre_order_report_email' => 'boolean',
+            'new_card_report_email' => 'boolean',
         ];
     }
 

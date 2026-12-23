@@ -685,6 +685,13 @@
                         @else
                             <span class="text-warning">No employee has it switched on yet.</span>
                         @endif
+                        <br>
+                        The <b>New card report email</b> (yesterday's registrations that still need a card) goes out every day at the same time.
+                        @if ($cardReportRecipients)
+                            Sent to: {{ implode(', ', $cardReportRecipients) }}.
+                        @else
+                            <span class="text-warning">No one has it switched on yet.</span>
+                        @endif
                     </div>
                     @error('pre_order_report_time')
                         <div class="text-danger small">{{ $message }}</div>

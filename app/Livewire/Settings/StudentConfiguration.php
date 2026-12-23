@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Settings;
 
+use App\Actions\Student\Card\SendNewCardReportAction;
 use App\Actions\Student\EnsureAccountsAction;
 use App\Actions\Student\PreOrder\SendReportAction;
 use App\Models\Branch;
@@ -264,6 +265,7 @@ class StudentConfiguration extends Component
             'branches' => Branch::query()->orderBy('name')->get(['id', 'name']),
             'users' => User::query()->where('is_active', 1)->orderBy('name')->get(['id', 'name']),
             'reportRecipients' => SendReportAction::recipients()->pluck('name')->all(),
+            'cardReportRecipients' => SendNewCardReportAction::recipients()->pluck('name')->all(),
             // "Drinks" or "Food › Sandwiches", so a sub category is recognisable.
             'categories' => Category::with('parent:id,name')->orderBy('name')->get(['id', 'name', 'parent_id'])
                 ->mapWithKeys(fn (Category $category) => [$category->id => $category->parent ? $category->parent->name.' › '.$category->name : $category->name])

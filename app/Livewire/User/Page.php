@@ -2,6 +2,7 @@
 
 namespace App\Livewire\User;
 
+use App\Actions\Student\Card\SendNewCardReportAction;
 use App\Actions\Student\PreOrder\SendReportAction;
 use App\Actions\User\CreateAction;
 use App\Actions\User\UpdateAction;
@@ -78,6 +79,7 @@ class Page extends Component
                 'password' => $password,
                 'designation_id' => null,
                 'pre_order_report_email' => false,
+                'new_card_report_email' => false,
             ];
             $this->selectedRoles = [];
             $this->isAdmin = false;
@@ -102,6 +104,7 @@ class Page extends Component
             'users.username' => User::usernameRules($this->table_id),
             'users.mobile' => ['required'],
             'users.pre_order_report_email' => ['boolean'],
+            'users.new_card_report_email' => ['boolean'],
             'users.designation_id' => ['nullable', Rule::exists(Designation::class, 'id')->where('tenant_id', app(TenantService::class)->getCurrentTenantId())],
             'photo' => ['nullable', 'image', 'mimes:jpeg,jpg,png,webp', 'max:5120'],
         ];
@@ -134,8 +137,12 @@ class Page extends Component
     {
         abort_unless(auth()->user()?->can($this->table_id ? 'user.edit' : 'user.create'), 403);
         $this->users['designation_id'] = filled($this->users['designation_id'] ?? null) ? (int) $this->users['designation_id'] : null;
+        $stored = $this->table_id ? User::find($this->table_id) : null;
         if (! SendReportAction::manageable()) {
-            $this->users['pre_order_report_email'] = (bool) ($this->table_id ? User::find($this->table_id)?->pre_order_report_email : false);
+            $this->users['pre_order_report_email'] = (bool) $stored?->pre_order_report_email;
+        }
+        if (! SendNewCardReportAction::manageable()) {
+            $this->users['new_card_report_email'] = (bool) $stored?->new_card_report_email;
         }
         $this->validate();
         try {

@@ -2,6 +2,7 @@
 
 use App\Services\Mail\SmtpTestMailData;
 use App\Services\PropertyAppointment\AppointmentMailData;
+use App\Services\Student\NewCardReportMailData;
 use App\Services\Student\ParentMailData;
 use App\Services\Student\PreOrderReportMailData;
 
@@ -142,6 +143,31 @@ return [
                     '<p>Kind regards,<br>{{ company_name }}</p>',
                 ],
                 'variables' => array_merge($common, ['employee_name', 'report_date', 'branch_name', 'students', 'items', 'total', 'currency', 'cutoff', 'to_prepare_table']),
+            ],
+        ],
+    ],
+
+    'student_card' => [
+        'label' => 'Student Cards',
+        'requires_module' => 'school',
+        'icon' => 'fa-credit-card',
+        'footer_note' => 'You received this because the new card report email is switched on in your profile.',
+        'sample' => NewCardReportMailData::class,
+        // Created the first time the report goes out (see SendNewCardReportAction); the
+        // tenant owns the wording from then on.
+        'types' => [
+            'new_card_report' => [
+                'label' => 'New Card - To be Issued',
+                'description' => 'Sent every day at the daily report time to everyone with "New card report email" switched on: one email per branch they are assigned to, listing yesterday\'s registrations that have no card yet, with the Excel list attached.',
+                'default' => [
+                    'subject' => 'New cards to issue for {{ branch_name }} · {{ report_date }}',
+                    'body' => '<p>Hello {{ employee_name }},</p>'.
+                    '<p>{{ students }} students registered at {{ branch_name }} on <strong>{{ report_date }}</strong> and need a card.</p>'.
+                    '{{ students_table }}'.
+                    '<p>The full list, with the parents\' contact details, is in the attached Excel file.</p>'.
+                    '<p>Kind regards,<br>{{ company_name }}</p>',
+                ],
+                'variables' => array_merge($common, ['employee_name', 'report_date', 'branch_name', 'students', 'students_table']),
             ],
         ],
     ],

@@ -60,6 +60,10 @@ Schedule::command('qpay:inquire-pending')->everyFiveMinutes()->withoutOverlappin
 Schedule::command('student:pre-order-close')->everyMinute()->withoutOverlapping();
 Schedule::command('student:pre-order-report')->everyMinute()->withoutOverlapping();
 
+// Student cards: at the same daily report time, yesterday's registrations without a card
+// ("New Card - To be Issued") go to whoever asked for them. Gated per tenant inside.
+Schedule::command('student:new-card-report')->everyMinute()->withoutOverlapping();
+
 Schedule::command('send:daily-sale-summary')->dailyAt('00:10');
 Schedule::command('assets:post-depreciation')->dailyAt('00:15')->withoutOverlapping();
 

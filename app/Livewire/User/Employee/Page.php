@@ -2,6 +2,7 @@
 
 namespace App\Livewire\User\Employee;
 
+use App\Actions\Student\Card\SendNewCardReportAction;
 use App\Actions\Student\PreOrder\SendReportAction;
 use App\Actions\User\BranchAction;
 use App\Actions\User\CreateAction;
@@ -96,6 +97,7 @@ class Page extends Component
                 'designation_id' => '',
                 'order_no' => '',
                 'pre_order_report_email' => false,
+                'new_card_report_email' => false,
             ];
             $this->isAdmin = false;
             $this->allowLogin = false;
@@ -122,8 +124,9 @@ class Page extends Component
         $rules = [
             'users.name' => ['required'],
             'users.designation_id' => ['required'],
-            'users.email' => [$this->allowLogin || ! empty($this->users['pre_order_report_email']) ? 'required' : 'nullable', 'unique:users,email,'.$this->table_id],
+            'users.email' => [$this->allowLogin || ! empty($this->users['pre_order_report_email']) || ! empty($this->users['new_card_report_email']) ? 'required' : 'nullable', 'unique:users,email,'.$this->table_id],
             'users.pre_order_report_email' => ['boolean'],
+            'users.new_card_report_email' => ['boolean'],
             'users.username' => User::usernameRules($this->table_id),
             'users.max_discount_per_sale' => ['nullable', 'numeric', 'min:0', 'max:100'],
             'users.order_no' => ['nullable', 'integer'],
@@ -153,7 +156,7 @@ class Page extends Component
     protected $messages = [
         'users.name.required' => 'The name field is required',
         'users.designation_id.required' => 'The designation field is required',
-        'users.email.required' => 'The email field is required when login access or the pre-order report email is on',
+        'users.email.required' => 'The email field is required when login access or a report email is on',
         'users.name.unique' => 'The name is already Registered',
         'users.email.unique' => 'The email is already Registered',
         'users.username.unique' => 'The username is already taken',
@@ -173,7 +176,7 @@ class Page extends Component
         if (blank($this->users['email'] ?? null)) {
             $this->users['email'] = null;
         }
-        $this->keepPreOrderReportUnlessManageable();
+        $this->keepReportSwitchesUnlessManageable();
         $this->validate();
         DB::beginTransaction();
         try {
@@ -296,13 +299,17 @@ class Page extends Component
     }
 
     /**
-     * Without the pre-order permission the switch is not shown, so the stored
-     * value is kept as it is rather than taken from the form.
+     * A report switch is shown only to staff with its permission; for anyone else the
+     * stored value is kept as it is rather than taken from the form.
      */
-    private function keepPreOrderReportUnlessManageable(): void
+    private function keepReportSwitchesUnlessManageable(): void
     {
+        $stored = $this->table_id ? User::find($this->table_id) : null;
         if (! SendReportAction::manageable()) {
-            $this->users['pre_order_report_email'] = (bool) ($this->table_id ? User::find($this->table_id)?->pre_order_report_email : false);
+            $this->users['pre_order_report_email'] = (bool) $stored?->pre_order_report_email;
+        }
+        if (! SendNewCardReportAction::manageable()) {
+            $this->users['new_card_report_email'] = (bool) $stored?->new_card_report_email;
         }
     }
 
@@ -313,6 +320,7 @@ class Page extends Component
         return view('livewire.user.employee.page', [
             'roles' => $roles,
             'preOrderReport' => SendReportAction::manageable(),
+            'newCardReport' => SendNewCardReportAction::manageable(),
         ]);
     }
 }

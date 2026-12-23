@@ -2,6 +2,7 @@
 
 namespace App\Livewire\User;
 
+use App\Actions\Student\Card\SendNewCardReportAction;
 use App\Actions\Student\PreOrder\SendReportAction;
 use App\Actions\User\BranchAction;
 use App\Models\Branch;
@@ -96,6 +97,22 @@ class View extends Component
             return;
         }
         $this->user->update(['pre_order_report_email' => ! $this->user->pre_order_report_email]);
+    }
+
+    /**
+     * Put this employee or user on (or take them off) the daily "New Card - To be Issued"
+     * email. It goes to their email address, so it cannot be switched on without one.
+     */
+    public function toggleNewCardReportEmail(): void
+    {
+        abort_unless(auth()->user()?->can('user.edit') || auth()->user()?->can('employee.edit'), 403);
+        abort_unless(SendNewCardReportAction::manageable(), 403);
+        if (! $this->user->new_card_report_email && blank($this->user->email)) {
+            $this->dispatch('error', ['message' => 'Add an email address to this profile first: the report is sent by email.']);
+
+            return;
+        }
+        $this->user->update(['new_card_report_email' => ! $this->user->new_card_report_email]);
     }
 
     public function activeUser()
