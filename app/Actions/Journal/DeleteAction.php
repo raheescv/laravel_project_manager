@@ -10,14 +10,23 @@ use App\Models\Journal;
 use App\Models\PurchasePayment;
 use App\Models\SalePayment;
 use App\Models\SaleReturnPayment;
+use App\Models\Scopes\AssignedBranchScope;
 use Exception;
 
 class DeleteAction
 {
-    public function execute($id, $userId)
+    /**
+     * $allBranches also finds journals of branches the user is not assigned to.
+     */
+    public function execute($id, $userId, bool $allBranches = false)
     {
         try {
-            $model = Journal::find($id);
+            $model = Journal::query()
+                ->when($allBranches, fn ($query) => $query->withoutGlobalScope(AssignedBranchScope::class))
+                ->find($id);
+            if (! $model) {
+                throw new Exception("Journal not found with the specified ID: $id.", 1);
+            }
             switch ($model->model) {
                 case 'Sale':
                     if ($model->source == 'sale' && $model->sale) {
@@ -39,9 +48,6 @@ class DeleteAction
                         throw new Exception("You can't delete the purchase return Journal without deleting the Purchase Return", 1);
                     }
                     break;
-            }
-            if (! $model) {
-                throw new Exception("Journal not found with the specified ID: $id.", 1);
             }
 
             $this->subModelDelete($model);

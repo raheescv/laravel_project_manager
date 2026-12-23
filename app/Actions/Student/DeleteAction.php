@@ -50,14 +50,15 @@ class DeleteAction
                 throw new Exception('This student already has card transactions, so the record cannot be deleted. Mark the student inactive instead.', 1);
             }
 
+            // The sales go first: a sale journal is refused while its sale still exists.
+            $this->deleteOpenSales($account, $userId);
+
             foreach ($journalIds as $journalId) {
-                $response = (new JournalDeleteAction())->execute($journalId, $userId);
+                $response = (new JournalDeleteAction())->execute($journalId, $userId, allBranches: true);
                 if (! $response['success']) {
                     throw new Exception($response['message'], 1);
                 }
             }
-
-            $this->deleteOpenSales($account, $userId);
 
             $account->guardians()->detach();
             $account->studentDetail()->delete();
