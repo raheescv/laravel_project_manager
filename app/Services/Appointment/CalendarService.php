@@ -319,8 +319,10 @@ class CalendarService
      * What Appointment\UpdateAction needs to rewrite a booked appointment.
      * A service sent without its line id takes over the line of the same
      * service that was left out, so removing and re-adding one only changes it.
+     * With overtime, a moved service only has to start while its employee is on
+     * duty: it may run on past their hours or into their break (extra hours).
      *
-     * @param  array{account_id: int|string, date: string, start_time: string, status: string, notes?: ?string, items: list<array{id?: int|string|null, service_id: int|string, employee_id: int|string, start_time?: ?string, minutes?: int|string|null}>}  $data
+     * @param  array{account_id: int|string, date: string, start_time: string, status: string, notes?: ?string, overtime?: bool, items: list<array{id?: int|string|null, service_id: int|string, employee_id: int|string, start_time?: ?string, minutes?: int|string|null}>}  $data
      * @return array<string, mixed>
      *
      * @throws RuntimeException when one of the staff is busy then
@@ -351,7 +353,7 @@ class CalendarService
         if (! in_array($data['status'], self::RELEASED_STATUSES, true)) {
             $this->guardClash($attributes['items'], $appointment->id);
         }
-        $this->guardDuty(array_values(array_filter($attributes['items'], fn (array $item): bool => self::moved($item, $lines->get($item['id'] ?? 0)))), $data['status']);
+        $this->guardDuty(array_values(array_filter($attributes['items'], fn (array $item): bool => self::moved($item, $lines->get($item['id'] ?? 0)))), $data['status'], (bool) ($data['overtime'] ?? false));
 
         return [
             ...$attributes,
@@ -426,15 +428,19 @@ class CalendarService
      * Refuses services planned when their employee is not on duty: the salon is
      * closed, they are off, outside their hours or on a break (Employee → Duty
      * Roster). A finished or released appointment is only being put right.
+     * Overtime checks only when each service starts: it may run on after that.
      *
      * @param  list<array<string, mixed>>  $items
      *
      * @throws RuntimeException
      */
-    private function guardDuty(array $items, string $status): void
+    private function guardDuty(array $items, string $status, bool $overtime = false): void
     {
         if ($status === 'completed' || in_array($status, self::RELEASED_STATUSES, true)) {
             return;
+        }
+        if ($overtime) {
+            $items = array_map(fn (array $item): array => [...$item, 'end_time' => Carbon::parse($item['start_time'])->addMinute()->format('Y-m-d H:i:s')], $items);
         }
         $refusal = DutyHours::refusal($items);
         if ($refusal) {

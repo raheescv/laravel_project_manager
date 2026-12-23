@@ -589,6 +589,7 @@
 .sax-ev:hover .sax-grip::after, .sax-ev.resizing .sax-grip::after { opacity: .6; }
 .sax-ev.resizing { cursor: ns-resize; transform: none; }
 .sax-ev.refused { border-color: var(--now); box-shadow: 0 0 0 1px var(--now); }
+.sax-ev.overtime { border-color: #d97706; box-shadow: 0 0 0 1px #d97706; }
 @media (hover: none) {
     .sax-grip { height: 14px; }
     .sax-grip::after { opacity: .4; }
@@ -617,6 +618,7 @@
     pointer-events: none;
 }
 .sax-drop-tag.no { background: var(--now); }
+.sax-drop-tag.extra { background: #d97706; }
 
 /* states ----------------------------------------------------------------- */
 .sax-empty {

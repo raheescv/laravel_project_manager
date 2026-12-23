@@ -109,6 +109,7 @@
                     :now-minutes="nowMinutes"
                     :movable="!!can.edit"
                     :why-not-to="whyNotTo"
+                    :extra-of="extraHoursOf"
                     :salon-day="availability.hours[date]"
                     :duty="availability.duty"
                     :roster="rosterLinks"
@@ -294,14 +295,16 @@ const columns = computed(() => {
 /**
  * Visible hours: the salon's hours on the shown day (or the days of the week it
  * opens), stretched to fit anything booked earlier or later. A closed day shows
- * the week's usual hours, shaded.
+ * the week's usual hours, shaded. The day view keeps an hour after closing, so
+ * a booking can be stretched into extra hours.
  */
 const hours = computed(() => {
     const days = view.value === 'week' ? weekDays.value : [date.value]
     const open = days.map((day) => salonHours(availability.value.hours[day])).filter(Boolean)
     const windows = open.length ? open : days.map((day) => openingHours(pageConfig.workingHours, day))
+    const afterClosing = view.value === 'week' || !can.edit ? 0 : 60
     let start = Math.floor(Math.min(...windows.map((w) => w.open)) / 60)
-    let end = Math.min(24, Math.ceil(Math.max(...windows.map((w) => w.close)) / 60))
+    let end = Math.min(24, Math.ceil((Math.max(...windows.map((w) => w.close)) + afterClosing) / 60))
     const scope = view.value === 'week' ? visibleAppointments.value : dayAppointments.value
     scope.forEach((a) => {
         const from = minutesOf(a.start)
@@ -387,9 +390,13 @@ async function setStatus({ id, status }) {
 /** Why an employee is not on duty from–to on a day (closed, off, off duty, on a break), or ''. */
 const offDutyOn = (staffId, day, from, to) => offDutyReason(availability.value.hours[day], availability.value.duty[staffId]?.[day], from, to)
 
-/** Why dragged services cannot go to an employee and start minute, as the server would refuse it; '' when they can. */
-function whyNotTo({ appointment, items, staffId: currentId, from: currentFrom, to }, staffId, from) {
-    const offDuty = offDutyOn(staffId, date.value, from, from + to - currentFrom)
+/**
+ * Why dragged services cannot go to an employee and start minute, as the server
+ * would refuse it; '' when they can. With overtime (a bottom edge pulled) only
+ * the start must be on duty: the booking may run on into extra hours.
+ */
+function whyNotTo({ appointment, items, staffId: currentId, from: currentFrom, to }, staffId, from, { overtime = false } = {}) {
+    const offDuty = offDutyOn(staffId, date.value, from, overtime ? from + 1 : from + to - currentFrom)
     if (offDuty) return offDuty
     const others = appointment.items.filter((item) => !items.some((moved) => moved.id === item.id))
     if (staffId !== currentId) {
@@ -413,8 +420,9 @@ function whyNotTo({ appointment, items, staffId: currentId, from: currentFrom, t
  *
  * @param change  (line) => the line after the drag, for each of the card's services; a line has
  *                from and minutes, from counted from the start of the day the booking was on
+ * @param extra   more for the update, e.g. { overtime: true } to run on into extra hours
  */
-async function saveDragged(block, change, saved, failed) {
+async function saveDragged(block, change, saved, failed, extra = {}) {
     const { appointment } = block
     const day = appointmentDate(appointment)
     const wasAt = new Map(block.items.map((item) => [item.id, item]))
@@ -446,6 +454,7 @@ async function saveDragged(block, change, saved, failed) {
             status: fresh.status,
             notes: fresh.notes,
             items: lines.map((line) => servicePayload(day, line)),
+            ...extra,
         })
         replaceAppointment(response.data)
         toast.success(saved)
@@ -492,14 +501,18 @@ function moveToDay({ block, day, from }) {
     )
 }
 
-/** A card's bottom edge was dragged: its last service now ends at that minute. */
-function resizeBooking({ block, to }) {
+/** Why a card stretched to `to` runs past its employee's hours or into their break ("Off duty", "Break"), or ''. */
+const extraHoursOf = ({ staffId, from, to }) => offDutyOn(staffId, date.value, from, to)
+
+/** A card's bottom edge was dragged: its last service now ends at that minute, in extra hours with overtime. */
+function resizeBooking({ block, to, overtime }) {
     const last = lastOf(block.items, appointmentDate(block.appointment))
     saveDragged(
         block,
         (line) => (line.id === last.id ? { ...line, minutes: line.minutes + to - block.to } : line),
-        `${block.customer} now ends at ${clock(to)}.`,
-        'Could not change when the booking ends.'
+        `${block.customer} now ends at ${clock(to)}${overtime ? ' (extra hours)' : ''}.`,
+        'Could not change when the booking ends.',
+        { overtime }
     )
 }
 

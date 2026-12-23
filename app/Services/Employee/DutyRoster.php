@@ -44,7 +44,7 @@ class DutyRoster
     }
 
     /**
-     * The week (Sunday to Saturday) holding the given day.
+     * Seven days starting on the given day (the page opens on today).
      *
      * @return array{
      *     week: string,
@@ -55,7 +55,7 @@ class DutyRoster
      */
     public function week(CarbonInterface $day): array
     {
-        $from = $day->copy()->startOfDay()->subDays($day->dayOfWeek);
+        $from = $day->copy()->startOfDay();
         $to = $from->copy()->addDays(6);
         $days = DutyHours::days($from, $to);
 

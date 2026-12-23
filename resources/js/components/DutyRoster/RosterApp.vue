@@ -52,7 +52,7 @@
                 </div>
                 <div class="kpi" style="--i: 1; --kc: #16a34a">
                     <span class="ki"><i class="fa fa-users"></i></span>
-                    <template v-if="isThisWeek">
+                    <template v-if="hasToday">
                         <div class="l">On duty now</div>
                         <div class="n">{{ onNow }}<small>/ {{ people.length }}</small></div>
                         <div class="s">at {{ clock(nowMinute) }} · {{ workingToday }} working today</div>
@@ -331,7 +331,7 @@
 <script setup>
 import { computed, defineComponent, h, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useToast } from 'vue-toastification'
-import { addDays, clock, fromTo, initials, parseDate, staffColour, weekStart } from '../AppointmentCalendar/calendar.js'
+import { addDays, clock, fromTo, initials, parseDate, staffColour } from '../AppointmentCalendar/calendar.js'
 import { errorMessage, pageConfig, rosterApi } from './api.js'
 import DutyEditor from './DutyEditor.vue'
 import RosterCell from './RosterCell.vue'
@@ -366,8 +366,8 @@ const data = ref(null)
 const failed = ref('')
 const busy = ref(false)
 const saving = ref(false)
-/** The week to open: ?week=YYYY-MM-DD (the salon calendar links here), else this one. */
-const weekStartIso = ref(weekStart(pageConfig.week || today))
+/** Seven days from ?week=YYYY-MM-DD (the salon calendar links here), else from today. */
+const weekStartIso = ref(pageConfig.week || today)
 const draft = ref({})
 const saved = ref({})
 const anim = ref(true)
@@ -425,7 +425,7 @@ function goWeek(step) {
     if (changes.value && !window.confirm('You have changes that are not saved. Leave this week and lose them?')) return
     stopSelecting()
     editor.value = null
-    load(step === 0 ? weekStart(today) : addDays(weekStartIso.value, step * 7))
+    load(step === 0 ? today : addDays(weekStartIso.value, step * 7))
 }
 
 /* ── the week ────────────────────────────────────────────────────────── */
@@ -442,14 +442,15 @@ const states = computed(() => {
 const stateOf = (person, day) => states.value[`${person.id}|${day.date}`] ?? resolve(person, day)
 const isDirty = (person, day) => signature(stateOf(person, day)) !== signature(resolve(savedPeople.value[person.id], day))
 
-const isThisWeek = computed(() => days.value.some((d) => d.date === today))
+const isThisWeek = computed(() => days.value[0]?.date === today)
+const hasToday = computed(() => days.value.some((d) => d.date === today))
 const rangeLabel = computed(() => {
     if (!days.value.length) return '…'
     const a = parseDate(days.value[0].date)
     const z = parseDate(days.value[6].date)
     return `${a.getDate()} ${MONTHS[a.getMonth()]} – ${z.getDate()} ${MONTHS[z.getMonth()]} ${z.getFullYear()}`
 })
-const weekNote = computed(() => (busy.value ? 'Loading…' : isThisWeek.value ? 'This week' : weekStartIso.value < weekStart(today) ? 'Past week' : 'Upcoming week'))
+const weekNote = computed(() => (busy.value ? 'Loading…' : isThisWeek.value ? 'Next 7 days' : hasToday.value ? 'Includes today' : weekStartIso.value < today ? 'Past days' : 'Upcoming days'))
 const dayNumber = (day) => parseDate(day.date).getDate()
 const monthName = (day) => MONTHS[parseDate(day.date).getMonth()]
 const longDay = (day) => parseDate(day.date).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'short' })

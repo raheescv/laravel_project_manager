@@ -20,14 +20,17 @@ const HOLD_TIME = 10
  * @param scroller   ref of the scrolling element; its columns carry data-column
  * @param hours      () => { start, end }, the hours the grid shows
  * @param keyOf      (data-column value) => the column's key, as the blocks carry it
- * @param whyNotTo   (block, column, from) => why the booking cannot go there, or ''
+ * @param whyNotTo   (block, column, from, { overtime }) => why the booking cannot go there, or '';
+ *                   a bottom edge asks with overtime, so running past someone's hours is no reason
+ * @param extraOf    (block) => why a new end runs into time off (extra hours), or ''
  * @param onDrop     (block, column, from) => void, only for a real and allowed move
- * @param onResize   (block, to) => void, only for a real and allowed new end
+ * @param onResize   (block, to, extra) => void, only for a real and allowed new end
  */
-export function useBookingDrag({ scroller, hours, keyOf = Number, whyNotTo, onDrop, onResize = () => {} }) {
+export function useBookingDrag({ scroller, hours, keyOf = Number, whyNotTo, extraOf = () => '', onDrop, onResize = () => {} }) {
     /**
-     * While a card is dragged: { mode, block, x, y, over, from, to, changed, reason }.
-     * mode is 'move' or 'resize'; x and y in px; from and to in minutes.
+     * While a card is dragged: { mode, block, x, y, over, from, to, changed, reason, extra }.
+     * mode is 'move' or 'resize'; x and y in px; from and to in minutes; extra
+     * is set when a new end runs on into extra hours.
      */
     const drag = ref(null)
     let press = null
@@ -50,7 +53,9 @@ export function useBookingDrag({ scroller, hours, keyOf = Number, whyNotTo, onDr
         if (press.mode === 'resize') {
             const to = endAt(block, press.y - press.startY + scroller.value.scrollTop - press.startTop)
             const changed = to !== block.to
-            drag.value = { mode: 'resize', block, x: 0, y: 0, over: block.column, from: block.from, to, changed, reason: changed ? whyNotTo({ ...block, to }, block.column, block.from) : '' }
+            const reason = changed ? whyNotTo({ ...block, to }, block.column, block.from, { overtime: true }) : ''
+            const extra = changed && !reason && to > block.to ? extraOf({ ...block, to }) : ''
+            drag.value = { mode: 'resize', block, x: 0, y: 0, over: block.column, from: block.from, to, changed, reason, extra }
             return
         }
         const over = columnAt(press.x, press.y)
@@ -129,7 +134,7 @@ export function useBookingDrag({ scroller, hours, keyOf = Number, whyNotTo, onDr
         const dropped = drag.value
         stop()
         if (!dropped?.changed || dropped.reason) return
-        if (dropped.mode === 'resize') onResize(dropped.block, dropped.to)
+        if (dropped.mode === 'resize') onResize(dropped.block, dropped.to, dropped.extra)
         else onDrop(dropped.block, dropped.over, dropped.from)
     }
 

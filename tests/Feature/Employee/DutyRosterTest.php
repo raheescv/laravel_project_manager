@@ -57,8 +57,8 @@ it('shows the roster page to those allowed and refuses the rest', function (): v
     rosterAs($this->aisha)->get($this->world->url('/users/employee/duty-roster'))->assertForbidden();
 });
 
-it('sends a week of salon hours, holidays and the branch staff on salon hours by default', function (): void {
-    Holiday::create(['tenant_id' => $this->world->tenant->id, 'name' => 'Founders Day', 'date' => '2027-01-05']);
+it('sends seven days from the given day with salon hours, holidays and the branch staff on salon hours by default', function (): void {
+    Holiday::create(['tenant_id' => $this->world->tenant->id, 'name' => 'Founders Day', 'date' => '2027-01-11']);
     $hair = Category::create(['tenant_id' => $this->world->tenant->id, 'name' => 'Hair']);
     CategoryEmployee::create(['tenant_id' => $this->world->tenant->id, 'category_id' => $hair->id, 'employee_id' => $this->aisha->id]);
 
@@ -67,10 +67,11 @@ it('sends a week of salon hours, holidays and the branch staff on salon hours by
         ->assertSuccessful()
         ->json('data');
 
-    expect($data['week'])->toBe('2027-01-03')
-        ->and(collect($data['days'])->pluck('date')->all())->toBe(['2027-01-03', '2027-01-04', '2027-01-05', '2027-01-06', '2027-01-07', '2027-01-08', '2027-01-09'])
-        ->and($data['days'][2])->toMatchArray(['open' => null, 'close' => null, 'holiday' => 'Founders Day'])
-        ->and($data['days'][5])->toMatchArray(['open' => '14:00', 'close' => '23:00'])
+    expect($data['week'])->toBe('2027-01-06')
+        ->and(collect($data['days'])->pluck('date')->all())->toBe(['2027-01-06', '2027-01-07', '2027-01-08', '2027-01-09', '2027-01-10', '2027-01-11', '2027-01-12'])
+        ->and(collect($data['days'])->pluck('weekday')->all())->toBe([3, 4, 5, 6, 0, 1, 2])
+        ->and($data['days'][2])->toMatchArray(['open' => '14:00', 'close' => '23:00'])
+        ->and($data['days'][5])->toMatchArray(['open' => null, 'close' => null, 'holiday' => 'Founders Day'])
         ->and($data['categories'])->toBe([['id' => $hair->id, 'name' => 'Hair']]);
 
     $aisha = collect($data['staff'])->firstWhere('id', $this->aisha->id);

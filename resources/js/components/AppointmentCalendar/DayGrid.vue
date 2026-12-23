@@ -66,14 +66,14 @@
                     </div>
                     <template v-if="dropsOn(column.id)">
                         <div v-if="drag.mode === 'move'" class="sax-drop" :class="{ no: drag.reason }" :style="{ top: topOf(drag.from), height: drag.block.style.height }"></div>
-                        <span class="sax-drop-tag" :class="{ no: drag.reason }" :style="{ top: topOf(drag.from) }">{{ drag.reason || dropLabel(column) }}</span>
+                        <span class="sax-drop-tag" :class="{ no: drag.reason, extra: drag.extra }" :style="{ top: topOf(drag.from) }">{{ drag.reason || dropLabel(column) }}</span>
                     </template>
                     <button
                         v-for="block in blocks[column.id] ?? []"
                         :key="block.key"
                         type="button"
                         class="sax-ev"
-                        :class="[block.status, isDragged(block) ? draggedSize : block.size, { elapsing: !!fillOf(block), movable: block.movable, dragging: isDragged(block), resizing: isResized(block), refused: isResized(block) && drag.reason, noted: block.notes }]"
+                        :class="[block.status, isDragged(block) ? draggedSize : block.size, { elapsing: !!fillOf(block), movable: block.movable, dragging: isDragged(block), resizing: isResized(block), refused: isResized(block) && drag.reason, overtime: isResized(block) && drag.extra, noted: block.notes }]"
                         :style="cardStyle(block)"
                         :title="blockTitle(block, 'Drag to another employee or time, or its bottom edge to change when it ends')"
                         @pointerdown="start($event, block)"
@@ -116,6 +116,8 @@ const props = defineProps({
     movable: { type: Boolean, default: false },
     /** (block, staffId, from) => why the booking cannot go to that employee and start minute, or ''. */
     whyNotTo: { type: Function, default: () => '' },
+    /** (block) => why a card stretched to block.to runs into time off (extra hours), or ''. */
+    extraOf: { type: Function, default: () => '' },
     /** The salon's day ({ open, close, holiday }), undefined until it is known. */
     salonDay: { type: Object, default: undefined },
     /** Each employee's day by date: { [staffId]: { [date]: { kind, label, from, to, rest, once } } }. */
@@ -130,8 +132,9 @@ const { drag, start, wasDragged } = useBookingDrag({
     scroller,
     hours: () => props.hours,
     whyNotTo: (...move) => props.whyNotTo(...move),
+    extraOf: (block) => props.extraOf(block),
     onDrop: (block, staffId, from) => emit('move', { block, staffId, from }),
-    onResize: (block, to) => emit('resize', { block, to }),
+    onResize: (block, to, extra) => emit('resize', { block, to, overtime: !!extra }),
 })
 const isDragged = (block) => drag.value?.block.key === block.key
 const isResized = (block) => isDragged(block) && drag.value.mode === 'resize'
@@ -157,7 +160,7 @@ const draggedSize = computed(() => (drag.value ? sizeOf(Math.max(drag.value.to -
 function dropLabel(column) {
     const { block, from, to, mode } = drag.value
     const name = column.name.split(' ')[0]
-    if (mode === 'resize') return `Until ${clock(to)}`
+    if (mode === 'resize') return drag.value.extra ? `Until ${clock(to)} · extra hours` : `Until ${clock(to)}`
     if (from === block.from) return `Move to ${name}`
     return column.id === block.staffId ? fromTo(from, to) : `${name} · ${fromTo(from, to)}`
 }

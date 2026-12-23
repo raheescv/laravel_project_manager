@@ -118,6 +118,31 @@ it('keeps a booked service where it is after the roster changes, but will not mo
     $edit('13:00')->assertUnprocessable()->assertJsonPath('message', 'Aisha Stylist is off on Sun 3 Jan.');
 });
 
+it('lets a booking run on into a break or past their hours as extra hours, but not start then', function (): void {
+    $appointment = SalonCalendar::appointment($this->world, '2027-01-04 14:00', '2027-01-04 14:45', [[$this->cut, $this->aisha]]);
+    $line = $appointment->items()->sole();
+
+    $stretch = fn (string $start, int $minutes, bool $overtime) => availabilityAs($this->admin)->putJson($this->world->url("/appointment/calendar/{$appointment->id}"), [
+        'account_id' => $this->customer,
+        'date' => '2027-01-04',
+        'start_time' => $start,
+        'status' => 'pending',
+        'overtime' => $overtime,
+        'items' => [['id' => $line->id, 'service_id' => $this->cut->id, 'employee_id' => $this->aisha->id, 'start_time' => "2027-01-04 {$start}", 'minutes' => $minutes]],
+    ]);
+
+    $stretch('14:00', 75, false)->assertUnprocessable()->assertJsonPath('message', 'Aisha Stylist is on a break 15:00 – 15:30 on Mon 4 Jan.');
+
+    $stretch('14:00', 75, true)->assertSuccessful();
+    expect($line->fresh()->end_time->format('H:i'))->toBe('15:15');
+
+    $stretch('19:30', 90, true)->assertSuccessful();
+    expect($line->fresh()->end_time->format('H:i'))->toBe('21:00');
+
+    $stretch('15:10', 45, true)->assertUnprocessable()->assertJsonPath('message', 'Aisha Stylist is on a break 15:00 – 15:30 on Mon 4 Jan.');
+    $stretch('20:15', 45, true)->assertUnprocessable()->assertJsonPath('message', 'Aisha Stylist works 12:00 – 20:00 on Mon 4 Jan.');
+});
+
 it('refuses off-duty bookings from the mobile app too, and sends it the same availability', function (): void {
     Sanctum::actingAs($this->admin);
     $api = fn (string $path, string $query = ''): string => $this->world->url('/api/v1/appointments'.$path.'?branch_id='.$this->world->branch->id.$query);
