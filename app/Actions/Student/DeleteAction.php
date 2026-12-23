@@ -17,8 +17,10 @@ use Exception;
  * "student.delete with transactions" ability) every journal that touches the
  * student's account is deleted whole, both legs, so the ledger stays balanced.
  *
- * Card purchases are sales, not loose journals: a student with sales is always
- * refused, because a sale journal can only go when the sale itself is deleted.
+ * Card purchases are sales, not loose journals: a student with completed sales
+ * is always refused, because a sale journal can only go when the sale itself is
+ * deleted. Draft and cancelled sales hold no stock or journals, so they never
+ * block the delete and are removed along with the student.
  */
 class DeleteAction
 {
@@ -33,7 +35,7 @@ class DeleteAction
             $invoiceNumbers = Sale::withoutGlobalScopes()
                 ->where('tenant_id', $account->tenant_id)
                 ->where('account_id', $account->id)
-                ->where('status','=','completed')
+                ->where('status', 'completed')
                 ->whereNull('deleted_at')
                 ->orderBy('id')
                 ->pluck('invoice_no');
@@ -55,6 +57,8 @@ class DeleteAction
                 }
             }
 
+            $this->deleteOpenSales($account, $userId);
+
             $account->guardians()->detach();
             $account->studentDetail()->delete();
 
@@ -71,5 +75,30 @@ class DeleteAction
         }
 
         return $return;
+    }
+
+    /**
+     * Soft-delete the student's draft and cancelled sales, with their items and
+     * payments, across every branch.
+     */
+    private function deleteOpenSales(Account $account, int $userId): void
+    {
+        $sales = Sale::withoutGlobalScopes()
+            ->where('tenant_id', $account->tenant_id)
+            ->where('account_id', $account->id)
+            ->where('status', '!=', 'completed')
+            ->whereNull('deleted_at')
+            ->get();
+
+        foreach ($sales as $sale) {
+            $sale->items()->update(['deleted_by' => $userId]);
+            $sale->items()->delete();
+
+            $sale->payments()->update(['deleted_by' => $userId]);
+            $sale->payments()->delete();
+
+            $sale->update(['deleted_by' => $userId]);
+            $sale->delete();
+        }
     }
 }

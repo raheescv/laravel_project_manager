@@ -218,3 +218,21 @@ it('still refuses a student with card purchases even when deleting transactions'
         ->and($response['message'])->toContain('1 card purchase(s): '.$sale['data']->invoice_no)
         ->and(JournalEntry::where('account_id', $this->student->id)->exists())->toBeTrue();
 });
+
+it('deletes a student whose only purchases are cancelled, taking those sales with them', function (): void {
+    StudentWorld::topUp($this->world, $this->student, 100);
+    $sale = (new SaleCreateAction())->execute(StudentWorld::salePayload($this->world, $this->student->id, 50, 50), $this->world->user->id);
+    expect($sale['success'])->toBeTrue($sale['message']);
+    $cancelled = (new SaleUpdateAction())->execute(['status' => 'cancelled'], $sale['data']->id, $this->world->user->id);
+    expect($cancelled['success'])->toBeTrue($cancelled['message']);
+
+    $response = (new StudentDeleteAction())->execute($this->student->id, $this->world->user->id, deleteTransactions: true);
+
+    $deletedSale = Sale::withoutGlobalScopes()->withTrashed()->find($sale['data']->id);
+    expect($response['success'])->toBeTrue($response['message'])
+        ->and(Account::find($this->student->id))->toBeNull()
+        ->and($deletedSale->trashed())->toBeTrue()
+        ->and($deletedSale->deleted_by)->toBe($this->world->user->id)
+        ->and($deletedSale->items()->exists())->toBeFalse()
+        ->and($deletedSale->payments()->exists())->toBeFalse();
+});
