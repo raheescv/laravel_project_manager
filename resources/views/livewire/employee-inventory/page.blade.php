@@ -58,7 +58,7 @@
                 @if ($employee)
                     <img src="{{ $employee['photo'] }}" alt="" class="ivx-av ivx-av-sm">
                 @else
-                    <span class="ivx-av ivx-av-sm ivx-av-quiet"><i class="fa fa-user-o"></i></span>
+                    <span class="ivx-av ivx-av-sm ivx-av-quiet"><i class="fa fa-user"></i></span>
                 @endif
                 <div style="min-width: 0;">
                     <div class="ivx-k">To</div>
@@ -312,7 +312,7 @@
                     </div>
                 @elseif ($holdings->isEmpty())
                     <div class="ivx-empty" style="padding: 26px 18px;">
-                        <div class="big"><i class="fa fa-user-o"></i></div>
+                        <div class="big"><i class="fa fa-user"></i></div>
                         <h4>Nothing on their name yet</h4>
                         <p>This will be their first assignment from the branch.</p>
                     </div>
