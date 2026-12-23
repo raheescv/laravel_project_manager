@@ -72,16 +72,18 @@
                                 Nationality Wise
                             </a>
                         </li>
-                        <li class="nav-item">
-                            <a class="nav-link" data-bs-toggle="tab" href="#customer-tailoring">
-                                Tailoring
-                            </a>
-                        </li>
-                        <li class="nav-item">
-                            <a class="nav-link" data-bs-toggle="tab" href="#customer-tailoring-items">
-                                Tailoring Items
-                            </a>
-                        </li>
+                        @can('tailoring order.view')
+                            <li class="nav-item">
+                                <a class="nav-link" data-bs-toggle="tab" href="#customer-tailoring">
+                                    Tailoring
+                                </a>
+                            </li>
+                            <li class="nav-item">
+                                <a class="nav-link" data-bs-toggle="tab" href="#customer-tailoring-items">
+                                    Tailoring Items
+                                </a>
+                            </li>
+                        @endcan
                     </ul>
                 </div>
                 <div class="card-body">
@@ -101,12 +103,14 @@
                         <div class="tab-pane fade" id="customer-location">
                             @livewire('report.customer.customer-location')
                         </div>
-                        <div class="tab-pane fade" id="customer-tailoring">
-                            @livewire('report.customer.customer-tailoring')
-                        </div>
-                        <div class="tab-pane fade" id="customer-tailoring-items">
-                            @livewire('report.customer.customer-tailoring-items')
-                        </div>
+                        @can('tailoring order.view')
+                            <div class="tab-pane fade" id="customer-tailoring">
+                                @livewire('report.customer.customer-tailoring')
+                            </div>
+                            <div class="tab-pane fade" id="customer-tailoring-items">
+                                @livewire('report.customer.customer-tailoring-items')
+                            </div>
+                        @endcan
                     </div>
                 </div>
             </div>
