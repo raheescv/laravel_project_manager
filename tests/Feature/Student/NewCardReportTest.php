@@ -111,12 +111,21 @@ it('emails yesterday\'s list at the daily report time, one email per assigned br
     cardReportRecipient($this, 'lusail@school.qa', [$this->lusail->id]);
 
     $this->travelTo(Carbon::parse('2026-09-21 18:59:00'));
-    $this->artisan('student:new-card-report')->assertSuccessful();
+    $this->artisan('student:new-card-report')
+        ->expectsOutputToContain('not time yet: the report goes out at 19:00.')
+        ->assertSuccessful();
     Mail::assertNothingSent();
 
     $this->travelTo(Carbon::parse('2026-09-21 19:00:20'));
-    $this->artisan('student:new-card-report')->assertSuccessful();
-    $this->artisan('student:new-card-report')->assertSuccessful();
+    $this->artisan('student:new-card-report')
+        ->expectsOutputToContain('New cards to issue: 1 student(s)')
+        ->expectsOutputToContain('Omar')
+        ->expectsOutputToContain('✔ New card report for Sun 20 Sep sent to')
+        ->expectsOutputToContain('lusail@school.qa')
+        ->assertSuccessful();
+    $this->artisan('student:new-card-report')
+        ->expectsOutputToContain('the list for 2026-09-20 was already sent')
+        ->assertSuccessful();
 
     Mail::assertSentCount(3);
     Mail::assertSent(AppointmentMail::class, fn (AppointmentMail $mail) => $mail->hasTo('office@school.qa')
@@ -135,7 +144,10 @@ it('emails yesterday\'s list at the daily report time, one email per assigned br
 it('sends on a day off too, and nothing when no one switched it on', function (): void {
     Mail::fake();
     $this->travelTo(Carbon::parse('2026-09-26 19:00:20'));
-    $this->artisan('student:new-card-report')->assertSuccessful();
+    $this->artisan('student:new-card-report')
+        ->expectsOutputToContain('New cards to issue: 0 student(s)')
+        ->expectsOutputToContain('No recipients')
+        ->assertSuccessful();
     Mail::assertNothingSent();
 
     cardReportRecipient($this, 'office@school.qa', [$this->world->branch->id]);

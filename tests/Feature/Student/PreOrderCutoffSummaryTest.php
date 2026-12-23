@@ -104,18 +104,30 @@ it('emails the day\'s report with the Excel attached to employees who switched i
     $this->world->user->update(['pre_order_report_email' => true, 'email' => 'kitchen@school.qa', 'is_active' => 1]);
     orderDay($this, '2026-09-21')->assertOk();
 
-    $this->artisan('student:pre-order-report')->assertSuccessful();
+    $this->artisan('student:pre-order-report')
+        ->expectsOutputToContain('not time yet: the report goes out at 18:00.')
+        ->assertSuccessful();
     Mail::assertNothingSent();
 
     $this->travelTo(Carbon::parse('2026-09-20 18:00:30'));
-    $this->artisan('student:pre-order-report')->assertSuccessful();
+    $this->artisan('student:pre-order-report')
+        ->expectsOutputToContain('orders for 2026-09-21 are not closed yet')
+        ->assertSuccessful();
     Mail::assertNothingSent();
 
     $this->artisan('student:pre-order-close')->assertSuccessful();
     Mail::assertNothingSent();
 
-    $this->artisan('student:pre-order-report')->assertSuccessful();
-    $this->artisan('student:pre-order-report')->assertSuccessful();
+    $this->artisan('student:pre-order-report')
+        ->expectsOutputToContain('Reporting Monday, 21 September 2026')
+        ->expectsOutputToContain('Paid pre-orders: 1 order(s), 1 student(s), 2 item(s)')
+        ->expectsOutputToContain($this->world->product->name)
+        ->expectsOutputToContain('✔ Pre-order report for Mon 21 Sep sent to kitchen@school.qa')
+        ->expectsOutputToContain('kitchen@school.qa')
+        ->assertSuccessful();
+    $this->artisan('student:pre-order-report')
+        ->expectsOutputToContain('the report for 2026-09-21 was already sent')
+        ->assertSuccessful();
 
     $fileName = 'pre-orders-'.Str::slug($this->world->branch->name).'-2026-09-21.xlsx';
     Mail::assertSentCount(1);
@@ -207,7 +219,11 @@ it('sends nothing when no employee has switched the report on', function (): voi
 
     $this->travelTo(Carbon::parse('2026-09-20 18:05:00'));
     $this->artisan('student:pre-order-close')->assertSuccessful();
-    $this->artisan('student:pre-order-report')->assertSuccessful();
+    $this->artisan('student:pre-order-report')
+        ->expectsOutputToContain('Paid pre-orders: 1 order(s)')
+        ->expectsOutputToContain('No recipients')
+        ->expectsOutputToContain('✘ Not sent: No employee has "Pre-order report email" switched on in their profile.')
+        ->assertSuccessful();
 
     Mail::assertNothingSent();
 });
