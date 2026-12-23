@@ -79,6 +79,7 @@ return [
             'reports_inventory',
             'reports_purchase',
             'reports_accounting',
+            'reports_saloon',
         ],
 
         'School Module' => [
@@ -550,6 +551,13 @@ return [
                 'report.customer aging',
                 'report.tax report',
                 'report.day wise tax report',
+            ],
+        ],
+
+        'reports_saloon' => [
+            'label' => 'Reports - Saloon',
+            'permissions' => [
+                'report.customer',
             ],
         ],
 
