@@ -149,7 +149,7 @@ class AppointmentController extends Controller
         $appointment = Appointment::query()->visibleTo(Auth::user())->with('items')->findOrFail($id);
 
         return $this->saved(
-            fn (CalendarService $calendar): array => (new AddServicesAction())->execute($appointment->id, $calendar->addedServices($appointment, $request->validated('items')), Auth::id()),
+            fn (CalendarService $calendar): array => (new AddServicesAction())->execute($appointment->id, $calendar->addedServices($appointment, $request->validated('items'), $request->boolean('overtime')), Auth::id()),
         );
     }
 

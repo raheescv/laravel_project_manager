@@ -143,6 +143,32 @@ it('lets a booking run on into a break or past their hours as extra hours, but n
     $stretch('20:15', 45, true)->assertUnprocessable()->assertJsonPath('message', 'Aisha Stylist works 12:00 – 20:00 on Mon 4 Jan.');
 });
 
+it('books new services that run on into extra hours from the booking form, but not ones that start off duty', function (): void {
+    $book = fn (string $time, bool $overtime) => availabilityAs($this->admin)->postJson($this->world->url('/appointment/calendar'), [
+        'account_id' => $this->customer,
+        'date' => '2027-01-04',
+        'start_time' => $time,
+        'status' => 'pending',
+        'overtime' => $overtime,
+        'items' => [['service_id' => $this->cut->id, 'employee_id' => $this->aisha->id, 'start_time' => "2027-01-04 {$time}", 'minutes' => 120]],
+    ]);
+
+    $book('13:30', false)->assertUnprocessable()->assertJsonPath('message', 'Aisha Stylist is on a break 15:00 – 15:30 on Mon 4 Jan.');
+    $book('11:30', true)->assertUnprocessable()->assertJsonPath('message', 'Aisha Stylist works 12:00 – 20:00 on Mon 4 Jan.');
+    $book('13:30', true)->assertSuccessful();
+
+    $appointment = Appointment::query()->sole();
+    availabilityAs($this->admin)->postJson($this->world->url("/appointment/calendar/{$appointment->id}/services"), [
+        'items' => [['service_id' => $this->cut->id, 'employee_id' => $this->aisha->id, 'start_time' => '2027-01-04 19:45', 'minutes' => 45]],
+    ])->assertUnprocessable()->assertJsonPath('message', 'Aisha Stylist works 12:00 – 20:00 on Mon 4 Jan.');
+
+    availabilityAs($this->admin)->postJson($this->world->url("/appointment/calendar/{$appointment->id}/services"), [
+        'overtime' => true,
+        'items' => [['service_id' => $this->cut->id, 'employee_id' => $this->aisha->id, 'start_time' => '2027-01-04 19:45', 'minutes' => 45]],
+    ])->assertSuccessful();
+    expect($appointment->items()->count())->toBe(2);
+});
+
 it('refuses off-duty bookings from the mobile app too, and sends it the same availability', function (): void {
     Sanctum::actingAs($this->admin);
     $api = fn (string $path, string $query = ''): string => $this->world->url('/api/v1/appointments'.$path.'?branch_id='.$this->world->branch->id.$query);

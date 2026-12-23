@@ -25,6 +25,7 @@ class AddServicesRequest extends FormRequest
         $tenantId = app(TenantService::class)->getCurrentTenantId();
 
         return [
+            'overtime' => ['sometimes', 'boolean'],
             'items' => ['required', 'array', 'min:1', 'max:20'],
             'items.*.service_id' => ['required', 'integer', Rule::exists('products', 'id')->where('tenant_id', $tenantId)->where('type', 'service')->whereNull('deleted_at')],
             'items.*.employee_id' => ['nullable', 'integer', Rule::exists('users', 'id')->where('tenant_id', $tenantId)],

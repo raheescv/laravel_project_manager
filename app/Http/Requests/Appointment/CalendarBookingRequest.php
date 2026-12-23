@@ -31,6 +31,7 @@ class CalendarBookingRequest extends FormRequest
             'start_time' => ['required', 'date_format:H:i'],
             'status' => ['required', Rule::in(['pending', 'confirmed', 'arrived', 'in progress'])],
             'notes' => ['nullable', 'string', 'max:1000'],
+            'overtime' => ['sometimes', 'boolean'],
             'items' => ['required', 'array', 'min:1', 'max:20'],
             'items.*.service_id' => ['required', 'integer', Rule::exists('products', 'id')->where('tenant_id', $tenantId)->where('type', 'service')->whereNull('deleted_at')],
             'items.*.employee_id' => ['required', 'integer', Rule::exists('users', 'id')->where('tenant_id', $tenantId)],

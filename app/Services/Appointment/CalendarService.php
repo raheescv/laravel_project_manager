@@ -268,7 +268,9 @@ class CalendarService
      * time, or right after the one before it, from start_time on. The same
      * service may come more than once, one for each of a group's guests.
      *
-     * @param  array{account_id: int|string, date: string, start_time: string, status: string, notes?: ?string, items: list<array{service_id: int|string, employee_id?: int|string|null, start_time?: ?string, minutes?: int|string|null}>}  $data
+     * With overtime, a service only has to start while its employee is on duty.
+     *
+     * @param  array{account_id: int|string, date: string, start_time: string, status: string, notes?: ?string, overtime?: bool, items: list<array{service_id: int|string, employee_id?: int|string|null, start_time?: ?string, minutes?: int|string|null}>}  $data
      * @return array<string, mixed>
      *
      * @throws RuntimeException when one of the staff is busy then
@@ -278,7 +280,7 @@ class CalendarService
         $items = $this->assignStaff($data['items']);
         $attributes = $this->bookingAttributes($data, $items);
         $this->guardClash($attributes['items']);
-        $this->guardDuty($attributes['items'], $data['status']);
+        $this->guardDuty($attributes['items'], $data['status'], (bool) ($data['overtime'] ?? false));
 
         return [
             ...$attributes,
@@ -364,14 +366,15 @@ class CalendarService
 
     /**
      * The services to add to an appointment, each with who does it and when: at
-     * its own time, or after the services already there.
+     * its own time, or after the services already there. With overtime, a
+     * service only has to start while its employee is on duty.
      *
      * @param  list<array{service_id: int|string, employee_id?: int|string|null, start_time?: ?string, minutes?: int|string|null}>  $items
      * @return list<array<string, mixed>>
      *
      * @throws RuntimeException when a service has nobody on it or someone is busy
      */
-    public function addedServices(Appointment $appointment, array $items): array
+    public function addedServices(Appointment $appointment, array $items, bool $overtime = false): array
     {
         $items = $this->assignStaff($items);
         if (in_array(0, array_column($items, 'employee_id'), true)) {
@@ -380,7 +383,7 @@ class CalendarService
 
         $items = ServiceTimes::inSequence($items, $this->visibleWindow($appointment)[1]);
         $this->guardClash($items);
-        $this->guardDuty($items, $appointment->status);
+        $this->guardDuty($items, $appointment->status, $overtime);
 
         return $items;
     }

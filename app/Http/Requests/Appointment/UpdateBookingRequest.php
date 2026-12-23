@@ -23,7 +23,6 @@ class UpdateBookingRequest extends CalendarBookingRequest
         return [
             ...parent::rules(),
             'status' => ['required', Rule::in($this->statuses())],
-            'overtime' => ['sometimes', 'boolean'],
             'items.*.id' => ['nullable', 'integer'],
             // A service taken off the list since stays on the appointments that have it.
             'items.*.service_id' => ['required', 'integer', Rule::exists('products', 'id')->where('tenant_id', $tenantId)->where('type', 'service')],

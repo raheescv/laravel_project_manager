@@ -176,6 +176,7 @@
                                 </template>
                             </div>
                             <div v-if="lineProblems[index]" class="ln-warn"><i class="fa fa-exclamation-triangle"></i>{{ lineProblems[index] }}</div>
+                            <div v-else-if="lineExtras[index]" class="ln-warn extra"><i class="fa fa-clock-o"></i>{{ lineExtras[index] }}</div>
                         </div>
                     </div>
 
@@ -470,8 +471,30 @@ const busyFor = (employeeId, line = null, choosing = false) => {
 
 const employeeOf = (line) => (props.viewer.staff ? props.viewer.id : line.employee_id)
 
-/** What else the line's employee (or another one) has on during it, or undefined. */
-const clashFor = (line, employeeId = employeeOf(line)) => (line.from === null ? undefined : overlapping(busyFor(employeeId, line), line.from, line.from + line.minutes))
+/**
+ * What else the line's employee (or another one) has on during it, or undefined.
+ * Time off counts only when the service would start in it: running on into a
+ * break or past their hours is extra hours (extraFor).
+ */
+function clashFor(line, employeeId = employeeOf(line)) {
+    if (line.from === null) return undefined
+    const taken = busyFor(employeeId, line)
+    return overlapping(taken.filter((stretch) => !stretch.off), line.from, line.from + line.minutes) ?? overlapping(taken.filter((stretch) => stretch.off), line.from, line.from + 1)
+}
+
+/** The time off a service runs on into after starting on duty (extra hours, allowed), or undefined. */
+function extraFor(line) {
+    if (line.from === null || clashFor(line)) return undefined
+    return overlapping(offFor(employeeOf(line)), line.from, line.from + line.minutes)
+}
+
+/** "Runs into Aisha's break 15:00 – 15:30 · extra hours" for each line that does, else ''. */
+const lineExtras = computed(() =>
+    lines.value.map((line) => {
+        const off = extraFor(line)
+        return off ? `Runs into ${staffName(line).split(' ')[0]}'s ${off.label.toLowerCase()} ${fromTo(off.from, off.to)} · extra hours` : ''
+    })
+)
 
 const lineProblems = computed(() =>
     lines.value.map((line) => {
@@ -507,7 +530,8 @@ function slotsFor(line) {
 
     // The time it has now stays on offer when it falls between the steps.
     if (line.from !== null && line.from < 1440 && !list.some((slot) => minutesOf(slot.time) === line.from)) {
-        list.push({ time: hm(line.from), state: overlapping(busy, line.from, line.from + line.minutes) ? 'busy' : '' })
+        const clash = clashFor(line)
+        list.push({ time: hm(line.from), state: clash?.off ? 'off' : clash ? 'busy' : '' })
         list.sort((x, y) => x.time.localeCompare(y.time))
     }
     return list
@@ -687,12 +711,13 @@ async function save() {
     if (!ready.value || saving.value) return
     saving.value = true
     const items = lines.value.map((line) => servicePayload(bookingDate.value, line))
-    const whole = { account_id: client.value?.id, date: bookingDate.value, start_time: hm(bookingWindow.value.from), status: status.value, notes: notes.value || null, items }
+    const overtime = lineExtras.value.some(Boolean)
+    const whole = { account_id: client.value?.id, date: bookingDate.value, start_time: hm(bookingWindow.value.from), status: status.value, notes: notes.value || null, items, overtime }
     try {
         const response = await {
             new: () => calendarApi.book(whole),
             edit: () => calendarApi.update(props.appointment.id, whole),
-            add: () => calendarApi.addServices(props.appointment.id, items),
+            add: () => calendarApi.addServices(props.appointment.id, items, { overtime }),
         }[props.mode]()
         emit('saved', { appointment: response.data, message: response.message })
     } catch (error) {
