@@ -444,6 +444,35 @@ it('keeps the line of a service that was removed and added again', function (): 
         ->and($line->fresh()->employee_id)->toBe($this->colourist->id);
 });
 
+it('puts an edited booking back as it was when the calendar\'s Undo sends the earlier state', function (): void {
+    $this->admin->givePermissionTo(Permission::findOrCreate('appointment.delete', 'web'));
+    $appointment = SalonCalendar::appointment($this->world, "{$this->date} 10:00", "{$this->date} 11:45", [[$this->cut, $this->stylist], [$this->colour, $this->stylist]]);
+    $cutLine = $appointment->items()->where('service_id', $this->cut->id)->sole();
+    $colourLine = $appointment->items()->where('service_id', $this->colour->id)->sole();
+    $before = [
+        ['id' => $cutLine->id, 'service_id' => $this->cut->id, 'employee_id' => $this->stylist->id, 'start_time' => "{$this->date} 10:00", 'minutes' => 45],
+        ['id' => $colourLine->id, 'service_id' => $this->colour->id, 'employee_id' => $this->stylist->id, 'start_time' => "{$this->date} 10:45", 'minutes' => 60],
+    ];
+
+    editBooking($this->admin, $appointment, [
+        'start_time' => '14:00',
+        'status' => 'confirmed',
+        'items' => [['id' => $cutLine->id, 'service_id' => $this->cut->id, 'employee_id' => $this->colourist->id, 'start_time' => "{$this->date} 14:00", 'minutes' => 45]],
+    ])->assertSuccessful();
+    expect($colourLine->fresh())->toBeNull();
+
+    editBooking($this->admin, $appointment, ['start_time' => '10:00', 'status' => 'pending', 'overtime' => true, 'items' => $before])
+        ->assertSuccessful()
+        ->assertJsonPath('data.start', "{$this->date} 10:00")
+        ->assertJsonPath('data.end', "{$this->date} 11:45")
+        ->assertJsonPath('data.status', 'pending');
+
+    $lines = $appointment->items()->orderBy('start_time')->get();
+    expect($lines->pluck('service_id')->all())->toBe([$this->cut->id, $this->colour->id])
+        ->and($lines->pluck('employee_id')->unique()->all())->toBe([$this->stylist->id])
+        ->and($lines->first()->id)->toBe($cutLine->id);
+});
+
 it('needs the delete permission to take a service off a booking, and changes nothing without it', function (): void {
     $appointment = SalonCalendar::appointment($this->world, "{$this->date} 10:00", "{$this->date} 11:45", [[$this->cut, $this->stylist], [$this->colour, $this->stylist]]);
 
@@ -843,7 +872,7 @@ function checkedOut(array $lines): Appointment
     return $appointment->fresh();
 }
 
-it('opens a finished appointment for editing only with "edit completed", and keeps it finished', function (): void {
+it('opens a finished appointment for editing only with "edit completed"', function (): void {
     $finished = SalonCalendar::appointment($this->world, "{$this->date} 10:00", "{$this->date} 10:45", [[$this->cut, $this->stylist]], 'completed');
     $items = [['id' => $finished->items()->sole()->id, 'service_id' => $this->cut->id, 'employee_id' => $this->colourist->id]];
 
@@ -853,12 +882,88 @@ it('opens a finished appointment for editing only with "edit completed", and kee
 
     $this->admin->givePermissionTo(Permission::findOrCreate('appointment.edit completed', 'web'));
 
-    editBooking($this->admin, $finished, ['status' => 'pending', 'items' => $items])->assertUnprocessable();
     editBooking($this->admin, $finished, ['status' => 'completed', 'notes' => 'Wrong stylist on the card', 'items' => $items])
         ->assertSuccessful()
         ->assertJsonPath('data.status', 'completed')
         ->assertJsonPath('data.notes', 'Wrong stylist on the card')
         ->assertJsonPath('data.items.0.employee_id', $this->colourist->id);
+});
+
+it('moves a finished appointment that was not billed back to an earlier status', function (): void {
+    $this->admin->givePermissionTo(Permission::findOrCreate('appointment.edit completed', 'web'));
+    $finished = SalonCalendar::appointment($this->world, "{$this->date} 10:00", "{$this->date} 10:45", [[$this->cut, $this->stylist]], 'completed');
+    $items = [['id' => $finished->items()->sole()->id, 'service_id' => $this->cut->id, 'employee_id' => $this->stylist->id]];
+
+    editBooking($this->admin, $finished, ['status' => 'confirmed', 'items' => $items])
+        ->assertSuccessful()
+        ->assertJsonPath('data.status', 'confirmed');
+
+    expect($finished->fresh()->status)->toBe('confirmed');
+});
+
+it('keeps a finished appointment billed on a completed sale finished, until that sale is deleted', function (): void {
+    $this->admin->givePermissionTo(Permission::findOrCreate('appointment.edit completed', 'web'));
+    $appointment = checkedOut([[$this->cut, $this->stylist]]);
+    $sale = Sale::find($appointment->sale_id);
+    $sale->update(['status' => 'completed']);
+    $items = [['id' => $appointment->items()->sole()->id, 'service_id' => $this->cut->id, 'employee_id' => $this->stylist->id]];
+
+    editBooking($this->admin, $appointment, ['status' => 'pending', 'items' => $items])->assertUnprocessable();
+    calendarAs($this->admin)
+        ->patchJson($this->world->url("/appointment/calendar/{$appointment->id}/status"), ['status' => 'in progress'])
+        ->assertUnprocessable()
+        ->assertJsonPath('message', fn (string $message): bool => str_contains($message, $sale->invoice_no));
+    expect($appointment->fresh()->status)->toBe('completed');
+
+    $sale->delete();
+
+    editBooking($this->admin, $appointment, ['status' => 'pending', 'items' => $items])
+        ->assertSuccessful()
+        ->assertJsonPath('data.status', 'pending');
+
+    expect($appointment->fresh())->status->toBe('pending')->sale_id->toBeNull();
+});
+
+it('deletes the draft sale of a finished appointment moved back from the booking sheet', function (): void {
+    $this->admin->givePermissionTo(Permission::findOrCreate('appointment.edit completed', 'web'));
+    $appointment = checkedOut([[$this->cut, $this->stylist]]);
+    $saleId = $appointment->sale_id;
+    expect(Sale::find($saleId)->status)->toBe('draft');
+
+    editBooking($this->admin, $appointment, ['status' => 'confirmed', 'items' => [['id' => $appointment->items()->sole()->id, 'service_id' => $this->cut->id, 'employee_id' => $this->stylist->id]]])
+        ->assertSuccessful()
+        ->assertJsonPath('data.status', 'confirmed')
+        ->assertJsonPath('data.sale', null)
+        ->assertJsonMissingPath('data.redirect');
+
+    expect($appointment->fresh()->sale_id)->toBeNull()
+        ->and(Sale::find($saleId))->toBeNull()
+        ->and(Sale::withTrashed()->find($saleId)->items()->count())->toBe(0);
+});
+
+it('deletes the draft sale of a finished appointment moved back from the status menu', function (): void {
+    $appointment = checkedOut([[$this->cut, $this->stylist]]);
+    $saleId = $appointment->sale_id;
+
+    calendarAs($this->admin)
+        ->patchJson($this->world->url("/appointment/calendar/{$appointment->id}/status"), ['status' => 'in progress'])
+        ->assertSuccessful()
+        ->assertJsonPath('data.status', 'in progress');
+
+    expect($appointment->fresh()->sale_id)->toBeNull()
+        ->and(Sale::find($saleId))->toBeNull();
+});
+
+it('moves a finished appointment back from the status menu once its sale is cancelled', function (): void {
+    $appointment = checkedOut([[$this->cut, $this->stylist]]);
+    Sale::query()->whereKey($appointment->sale_id)->update(['status' => 'cancelled']);
+
+    calendarAs($this->admin)
+        ->patchJson($this->world->url("/appointment/calendar/{$appointment->id}/status"), ['status' => 'arrived'])
+        ->assertSuccessful()
+        ->assertJsonPath('data.status', 'arrived');
+
+    expect($appointment->fresh()->sale_id)->toBeNull();
 });
 
 it('tells the calendar who may edit a finished appointment, and which sale it was billed on', function (): void {

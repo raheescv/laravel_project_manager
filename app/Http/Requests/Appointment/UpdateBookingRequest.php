@@ -31,15 +31,20 @@ class UpdateBookingRequest extends CalendarBookingRequest
     }
 
     /**
-     * The booking statuses, and "completed" for a finished appointment, which stays finished.
+     * The booking statuses. A finished appointment may also stay finished, and
+     * one billed on a sale may only stay finished.
      *
      * @return list<string>
      */
     private function statuses(): array
     {
-        $finished = Appointment::query()->whereKey((int) $this->route('id'))->value('status') === 'completed';
+        $statuses = ['pending', 'confirmed', 'arrived', 'in progress', 'cancelled', 'no response'];
+        $appointment = Appointment::query()->with('sale:id,status')->find((int) $this->route('id'));
+        if ($appointment?->status !== 'completed') {
+            return $statuses;
+        }
 
-        return $finished ? ['completed'] : ['pending', 'confirmed', 'arrived', 'in progress', 'cancelled', 'no response'];
+        return $appointment->isBilled() ? ['completed'] : ['completed', ...$statuses];
     }
 
     /**

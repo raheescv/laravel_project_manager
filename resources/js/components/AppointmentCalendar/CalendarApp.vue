@@ -205,6 +205,7 @@ import DayGrid from './DayGrid.vue'
 import MarkOffModal from './MarkOffModal.vue'
 import StaffAgenda from './StaffAgenda.vue'
 import SummaryRail from './SummaryRail.vue'
+import UndoToast from './UndoToast.vue'
 import WeekGrid from './WeekGrid.vue'
 import { calendarApi, errorMessage, pageConfig } from './api.js'
 import { addDays, appointmentDate, busyStretches, clock, dateTimeAt, dayLabel, daysBetween, fromTo, initials, lastOf, LEGEND, lengthOf, minutesOf, offDutyReason, openingHours, overlapping, RELEASED, salonHours, servicePayload, serviceTotals, staffColour, STATUS, timeFormat, weekStart, windowOf } from './calendar.js'
@@ -376,10 +377,12 @@ function replaceAppointment(appointment) {
 
 async function setStatus({ id, status }) {
     busyId.value = id
+    const before = appointments.value.find((a) => a.id === id)
     try {
         const response = await calendarApi.status(id, status)
         replaceAppointment(response.data)
-        toast.success(response.message)
+        if (before) toastUndoable(response.message, before, response.data)
+        else toast.success(response.message)
     } catch (error) {
         toast.error(errorMessage(error))
     } finally {
@@ -457,9 +460,93 @@ async function saveDragged(block, change, saved, failed, extra = {}) {
             ...extra,
         })
         replaceAppointment(response.data)
-        toast.success(saved)
+        toastUndoable(saved, fresh, response.data)
     } catch (error) {
         toast.error(errorMessage(error, failed))
+        load()
+    }
+}
+
+/** What an Undo compares: the client, status, notes and each service's employee and time. */
+const stateOf = (appointment) =>
+    JSON.stringify({
+        customer: appointment.customer?.id ?? null,
+        status: appointment.status,
+        notes: appointment.notes ?? '',
+        items: appointment.items
+            .map((item) => [item.id, item.service_id, item.employee_id, item.start?.slice(0, 16), item.end?.slice(0, 16)])
+            .sort((a, b) => a[0] - b[0]),
+    })
+
+/** The toast of the latest change while it still offers Undo; a newer change takes Undo over. */
+let undoToastId = null
+
+/**
+ * A success toast with Undo, which puts the appointment back as it was before
+ * the change. Only the latest change can be undone.
+ */
+function toastUndoable(message, before, after) {
+    if (undoToastId !== null) toast.dismiss(undoToastId)
+    const was = JSON.parse(JSON.stringify(before))
+    const is = JSON.parse(JSON.stringify(after))
+    const id = toast.success(
+        { component: UndoToast, props: { message }, listeners: { undo: () => undo(was, is) } },
+        {
+            timeout: 8000,
+            onClose: () => {
+                if (undoToastId === id) undoToastId = null
+            },
+        }
+    )
+    undoToastId = id
+}
+
+/**
+ * Puts an appointment back as it was before a change, unless it was changed
+ * again since (here or by a colleague). A status alone goes back through the
+ * status route; anything else is saved whole through the update, with extra
+ * hours allowed, as it was booked that way before.
+ */
+async function undo(before, after) {
+    const name = before.customer?.name || 'Walk-in'
+    const day = appointmentDate(after)
+    try {
+        const fresh = (await calendarApi.data(day, day)).appointments.find((a) => a.id === after.id)
+        if (!fresh || stateOf(fresh) !== stateOf(after)) {
+            toast.warning(`${name}'s booking was changed again since, so it was not undone.`)
+            load()
+            return
+        }
+
+        let restored = fresh
+        if (stateOf({ ...fresh, status: before.status }) !== stateOf(before)) {
+            const bookedOn = appointmentDate(before)
+            const lines = before.items.map((item) => {
+                const slot = windowOf(item, bookedOn)
+                return { ...item, from: slot.from, minutes: slot.to - slot.from }
+            })
+            const [startDate, startTime] = dateTimeAt(bookedOn, Math.min(...lines.map((line) => line.from))).split(' ')
+            // The update refuses Finished for one that is no longer finished: that goes back through the status.
+            const status = before.status === 'completed' && fresh.status !== 'completed' ? fresh.status : before.status
+            restored = (
+                await calendarApi.update(fresh.id, {
+                    account_id: before.customer.id,
+                    date: startDate,
+                    start_time: startTime,
+                    status,
+                    notes: before.notes,
+                    items: lines.map((line) => servicePayload(bookedOn, line)),
+                    overtime: true,
+                })
+            ).data
+        }
+        if (restored.status !== before.status) {
+            restored = (await calendarApi.status(fresh.id, before.status)).data
+        }
+        replaceAppointment(restored)
+        toast.success(`Undone: ${name}'s booking is back as it was.`)
+    } catch (error) {
+        toast.error(errorMessage(error, 'Could not undo the change.'))
         load()
     }
 }
@@ -576,8 +663,10 @@ function onSaved({ appointment, message }) {
         window.location.href = appointment.redirect
         return
     }
-    toast.success(message)
     const mode = booking.value?.mode
+    const before = booking.value?.appointment
+    if (mode !== 'new' && before) toastUndoable(message, before, appointment)
+    else toast.success(message)
     booking.value = null
     const bookedDate = appointmentDate(appointment)
     if (mode !== 'add' && bookedDate !== date.value && (view.value === 'day' || bookedDate < range.value.from || bookedDate > range.value.to)) {

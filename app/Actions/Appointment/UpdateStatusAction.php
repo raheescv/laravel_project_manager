@@ -8,7 +8,8 @@ use Exception;
 /**
  * Moves an appointment between booked (pending), confirmed, checked in
  * (arrived), in progress, finished (completed), cancelled and no response.
- * One that was checked out into a sale stays finished.
+ * One billed on a completed sale stays finished; moving any other finished
+ * one back deletes its draft sale (ReleaseSaleAction).
  * The visit times (checked_in_at, started_at) follow the status in Appointment.
  */
 class UpdateStatusAction
@@ -26,8 +27,11 @@ class UpdateStatusAction
             if (! $model) {
                 throw new Exception("Appointment not found with the specified ID: $id.", 1);
             }
-            if ($model->sale_id && $status !== 'completed') {
-                throw new Exception('This appointment was checked out into a sale, so it stays finished.', 1);
+            if ($model->status === 'completed' && $status !== 'completed') {
+                $response = (new ReleaseSaleAction())->execute($model, $userId);
+                if (! $response['success']) {
+                    throw new Exception($response['message'], 1);
+                }
             }
 
             $model->update(['status' => $status, 'updated_by' => $userId]);

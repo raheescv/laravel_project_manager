@@ -181,7 +181,7 @@
 
                     <template v-if="isWhole">
                         <div class="sax-step gap"><span>5</span>Status &amp; notes</div>
-                        <div v-if="isFinished" class="sax-bseg">
+                        <div v-if="isBilled" class="sax-bseg">
                             <button type="button" class="fn on" disabled><span class="d"></span>Finished</button>
                         </div>
                         <div v-else class="sax-bseg">
@@ -195,9 +195,13 @@
                                 </select>
                             </label>
                         </div>
-                        <div v-if="isFinished && appointment.sale" class="sax-locked sax-salenote">
+                        <div v-if="draftSale && status !== 'completed'" class="sax-locked sax-salenote warn">
+                            <i class="fa fa-exclamation-triangle"></i>
+                            <div>Moving it back from Finished deletes draft sale <b>{{ draftSale.invoice_no }}</b>. Check out again when the visit is done.</div>
+                        </div>
+                        <div v-else-if="isBilled || draftSale" class="sax-locked sax-salenote">
                             <i class="fa fa-shopping-cart"></i>
-                            <div>Changes to the client, services and staff also update sale <b>{{ appointment.sale.invoice_no }}</b>. If its total changes, its checkout opens next to check the amounts.</div>
+                            <div>Changes to the client, services and staff also update sale <b>{{ appointment.sale.invoice_no }}</b>. If its total changes, its checkout opens next to check the amounts.<template v-if="isBilled"> To move it back from Finished, delete that sale first.</template></div>
                         </div>
                         <textarea v-model="notes" class="sax-notes" rows="2" maxlength="1000" placeholder="Notes for the team (optional)"></textarea>
                     </template>
@@ -250,8 +254,12 @@ const emit = defineEmits(['close', 'saved'])
 
 const toast = useToast()
 const isEdit = computed(() => props.mode === 'edit')
-/** A finished appointment reopened with "edit completed": it stays finished, and its sale follows. */
+/** A finished appointment reopened with "edit completed": put right as it happened, and its sale follows. */
 const isFinished = computed(() => isEdit.value && props.appointment.status === 'completed')
+/** Finished and billed on a completed sale: it stays finished. Any other finished one may move back. */
+const isBilled = computed(() => isFinished.value && props.appointment.sale?.status === 'completed')
+/** Checked out into a draft sale: moving back from finished deletes that draft. */
+const draftSale = computed(() => (isFinished.value && props.appointment.sale?.status === 'draft' ? props.appointment.sale : null))
 /** A new or an edited booking writes the whole appointment; "add" only puts more services on it. */
 const isWhole = computed(() => props.mode !== 'add')
 const heading = computed(
@@ -302,7 +310,7 @@ const lines = ref(
 )
 const status = ref(isEdit.value ? props.appointment.status : 'pending')
 /** Booked and Confirmed have their own buttons; "More" holds the rest: a walk-in may start checked in, and an edited booking may also be released. */
-const otherStatuses = computed(() => (isEdit.value ? [...CHECKED_IN, ...RELEASED] : CHECKED_IN))
+const otherStatuses = computed(() => (isFinished.value ? [...CHECKED_IN, 'completed', ...RELEASED] : isEdit.value ? [...CHECKED_IN, ...RELEASED] : CHECKED_IN))
 const isOtherStatus = computed(() => !['pending', 'confirmed'].includes(status.value))
 const notes = ref((isEdit.value && props.appointment.notes) || '')
 const dayAppointments = ref([])

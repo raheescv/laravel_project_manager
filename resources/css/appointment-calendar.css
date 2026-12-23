@@ -1306,6 +1306,8 @@
 .sax-bmore select { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer; font-size: 16px; }
 .sax-salenote { margin: 10px 0 2px; }
 .sax-salenote b { color: var(--text); }
+.sax-salenote.warn { border-color: color-mix(in srgb, var(--now) 40%, transparent); background: color-mix(in srgb, var(--now) 6%, var(--surface)); }
+.sax-salenote.warn i { color: var(--now); border-color: color-mix(in srgb, var(--now) 30%, transparent); }
 .sax-notes {
     display: block;
     width: 100%;
@@ -1697,3 +1699,9 @@
 @media (prefers-reduced-motion: reduce) {
     .sax *, .sax *::before, .sax *::after { animation: none !important; transition: none !important; }
 }
+
+/* Undo in a toast (UndoToast.vue): toasts sit outside .sax, at the end of <body>. */
+.sax-undo { display: flex; align-items: center; gap: 12px; }
+.sax-undo-text { flex: 1; min-width: 0; }
+.sax-undo-btn { flex: none; display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px; border: 1px solid rgba(255, 255, 255, .7); border-radius: 999px; background: rgba(255, 255, 255, .16); color: #fff; font-family: inherit; font-size: 13px; font-weight: 600; line-height: 1.2; letter-spacing: .02em; cursor: pointer; }
+.sax-undo-btn:hover, .sax-undo-btn:focus-visible { background: #fff; color: #2e7d32; outline: none; }

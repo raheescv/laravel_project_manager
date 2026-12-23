@@ -98,6 +98,15 @@ class Appointment extends Model implements AuditableContracts
         return $this->belongsTo(Sale::class);
     }
 
+    /**
+     * Billed on a sale that went through (not a draft, cancelled or deleted):
+     * such an appointment stays finished.
+     */
+    public function isBilled(): bool
+    {
+        return $this->sale_id && $this->sale && ! in_array($this->sale->status, ['draft', 'cancelled'], true);
+    }
+
     /** @return HasMany<AppointmentItem, $this> */
     public function items(): HasMany
     {

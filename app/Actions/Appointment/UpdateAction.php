@@ -22,6 +22,7 @@ class UpdateAction
                 throw new Exception("Appointment not found with the specified ID: $id.", 1);
             }
             $this->guardFinished($model, $data);
+            $reopening = $model->status === 'completed' && ($data['status'] ?? 'completed') !== 'completed';
             $before = $model->items->mapWithKeys(fn ($item): array => [$item->id => ['service_id' => (int) $item->service_id, 'employee_id' => (int) $item->employee_id]])->all();
             $data['updated_by'] = $userId;
             validationHelper(Appointment::rules($id), $data);
@@ -49,6 +50,13 @@ class UpdateAction
                 }
             }
 
+            if ($reopening) {
+                $response = (new ReleaseSaleAction())->execute($model, $userId);
+                if (! $response['success']) {
+                    throw new Exception($response['message'], 1);
+                }
+            }
+
             $saleAmountChanged = false;
             if ($model->sale_id) {
                 $response = (new SyncSaleAction())->execute($model->fresh(), $before, $userId);
@@ -71,8 +79,8 @@ class UpdateAction
     }
 
     /**
-     * A finished appointment opens only with "edit completed", and stays
-     * finished: the booking statuses are for one that has not happened yet.
+     * A finished appointment opens only with "edit completed". It may move
+     * back to another status unless it was billed on a completed sale.
      *
      * @param  array<string, mixed>  $data
      *
@@ -80,12 +88,14 @@ class UpdateAction
      */
     private function guardFinished(Appointment $model, array $data): void
     {
-        $finished = $model->status === 'completed';
-        if ($finished && Auth::user()->cannot('appointment.edit completed')) {
+        if ($model->status !== 'completed') {
+            return;
+        }
+        if (Auth::user()->cannot('appointment.edit completed')) {
             throw new Exception('A finished appointment can be edited only with the "edit completed" permission.', 1);
         }
-        if ($finished && ($data['status'] ?? null) !== 'completed') {
-            throw new Exception('A finished appointment stays finished.', 1);
+        if (($data['status'] ?? null) !== 'completed' && $model->isBilled()) {
+            throw new Exception("This appointment was billed on sale {$model->sale->invoice_no}, so it stays finished. Delete that sale first to move it back.", 1);
         }
     }
 
