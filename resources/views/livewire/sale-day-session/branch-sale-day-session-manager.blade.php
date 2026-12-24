@@ -109,6 +109,7 @@
                                 </div>
                                 <div class="progress" role="progressbar" aria-valuenow="{{ $pct($salesAmt) }}" aria-valuemin="0" aria-valuemax="100" style="height: 6px"><div class="progress-bar" style="width: {{ $pct($salesAmt) }}%"></div></div>
                             </li>
+                            @can('tailoring order.view')
                             <li class="list-group-item px-0">
                                 <div class="d-flex justify-content-between align-items-center mb-1">
                                     <span class="fw-semibold"><i class="fa fa-scissors text-body-secondary me-2"></i>Tailoring <small class="text-body-secondary fw-normal">· {{ $orders }} {{ Str::plural('order', $orders) }}</small></span>
@@ -116,6 +117,7 @@
                                 </div>
                                 <div class="progress" role="progressbar" aria-valuenow="{{ $pct($tailoringAmt) }}" aria-valuemin="0" aria-valuemax="100" style="height: 6px"><div class="progress-bar bg-warning" style="width: {{ $pct($tailoringAmt) }}%"></div></div>
                             </li>
+                            @endcan
                         </ul>
                         <div class="rounded-3 bg-primary-subtle p-3 mt-3 d-flex justify-content-between align-items-center gap-3">
                             <div><div class="fw-bold text-primary-emphasis">Expected in drawer</div><small class="text-body-secondary">opening + everything collected</small></div>
