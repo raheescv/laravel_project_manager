@@ -5,8 +5,10 @@ use App\Actions\RentOut\Payment\TransferTransactionAction;
 use App\Actions\RentOut\StatementEntriesAction;
 use App\Livewire\RentOut\Tabs\PaymentTab;
 use App\Livewire\RentOut\Tabs\TransferPaymentModal;
+use App\Livewire\RentOut\View;
 use App\Models\Account;
 use App\Models\Branch;
+use App\Models\Configuration;
 use App\Models\Journal;
 use App\Models\JournalEntry;
 use App\Models\Property;
@@ -149,6 +151,7 @@ it('rejects a zero amount or the same property', function (): void {
 });
 
 it('opens from the payments tab and validates the modal', function (): void {
+    Account::forceCreate(['tenant_id' => $this->from->tenant_id, 'account_type' => 'income', 'name' => 'Rent Income', 'slug' => 'rent_income', 'is_locked' => 1]);
     $this->user->givePermissionTo(Permission::findOrCreate('rent out.transfer payment', 'web'));
 
     Livewire::test(PaymentTab::class, ['rentOutId' => $this->from->id])
@@ -159,10 +162,23 @@ it('opens from the payments tab and validates the modal', function (): void {
     Livewire::test(TransferPaymentModal::class)
         ->call('openModal', $this->from->id)
         ->assertSet('form.date', now()->format('Y-m-d'))
+        ->assertSee('TA Building · Unit TA-101')
+        ->assertSee('TA Customer One')
+        ->assertSee('What will be posted')
+        ->assertSee('Target unit')
         ->call('transfer')
         ->assertHasErrors(['form.to_rent_out_id' => 'required', 'form.amount' => 'required'])
         ->call('selectTarget', $this->to->id, '#'.$this->to->id)
+        ->assertSee('Unit TA-102')
+        ->assertSee('TA Customer Two')
+        ->assertDontSee('Target unit')
         ->set('form.amount', 400)
+        ->call('transfer')
+        ->assertHasErrors(['form.category' => 'required'])
+        ->set('form.category', 'not-a-category')
+        ->call('transfer')
+        ->assertHasErrors(['form.category' => 'in'])
+        ->set('form.category', TransferTransactionAction::CATEGORY_PAYMENT_TERM)
         ->call('transfer')
         ->assertHasNoErrors();
 
@@ -270,4 +286,65 @@ it('prints a transfer in as an amount transfer voucher received from the source 
         ->toContain('Transferred To')
         ->toContain('TA Customer Two')
         ->not->toContain('Receipt Voucher');
+});
+
+it('tags a payment-term transfer with each agreement\'s income account and counts it as collected', function (): void {
+    $rentIncome = Account::forceCreate(['tenant_id' => $this->from->tenant_id, 'account_type' => 'income', 'name' => 'Rent Income', 'slug' => 'rent_income', 'is_locked' => 1]);
+
+    $response = (new TransferTransactionAction())->execute($this->from->id, $this->to->id, 1800, null, '', null, TransferTransactionAction::CATEGORY_PAYMENT_TERM);
+
+    expect($response['success'])->toBeTrue($response['message'])
+        ->and((int) $response['data']['from']->category)->toBe($rentIncome->id)
+        ->and((int) $response['data']['to']->category)->toBe($rentIncome->id)
+        ->and(TransferTransactionAction::collected($this->to))->toBe(['payment_term' => 1800.0, 'services' => 0.0])
+        ->and(TransferTransactionAction::collected($this->from))->toBe(['payment_term' => -1800.0, 'services' => 0.0]);
+
+    Livewire::test(PaymentTab::class, ['rentOutId' => $this->to->id])
+        ->assertViewHas('paymentTermCategoryId', $rentIncome->id)
+        ->assertViewHas('categories', fn ($categories) => $categories->get($rentIncome->id) === 'Payment Term')
+        ->assertSee('Payment Term');
+});
+
+it('counts a service-category transfer under services, not instalments', function (): void {
+    $managementFee = Account::create(['tenant_id' => $this->from->tenant_id, 'account_type' => 'income', 'name' => 'Management Fee']);
+    Configuration::updateOrCreate(['key' => RentOut::SERVICE_CATEGORIES_CONFIG_KEY], ['value' => (string) $managementFee->id]);
+
+    $response = (new TransferTransactionAction())->execute($this->from->id, $this->to->id, 375, null, '', null, $managementFee->id);
+
+    expect($response['success'])->toBeTrue($response['message'])
+        ->and((int) $response['data']['to']->category)->toBe($managementFee->id)
+        ->and(TransferTransactionAction::collected($this->to))->toBe(['payment_term' => 0.0, 'services' => 375.0])
+        ->and(TransferTransactionAction::collected($this->from))->toBe(['payment_term' => 0.0, 'services' => -375.0]);
+});
+
+it('rejects a category that is not a mapped service and leaves untagged transfers out of collected', function (): void {
+    $other = Account::create(['tenant_id' => $this->from->tenant_id, 'account_type' => 'income', 'name' => 'Not A Service']);
+
+    $rejected = (new TransferTransactionAction())->execute($this->from->id, $this->to->id, 100, null, '', null, $other->id);
+    (new TransferTransactionAction())->execute($this->from->id, $this->to->id, 100);
+
+    expect($rejected['success'])->toBeFalse()
+        ->and($rejected['message'])->toBe('Choose a valid service category to transfer.')
+        ->and(RentOutTransaction::where('source', 'Transfer')->count())->toBe(2)
+        ->and(TransferTransactionAction::collected($this->to))->toBe(['payment_term' => 0.0, 'services' => 0.0]);
+});
+
+it('shows transferred instalments in Collected and transferred services in Services Collected on the agreement view', function (): void {
+    Account::forceCreate(['tenant_id' => $this->from->tenant_id, 'account_type' => 'income', 'name' => 'Rent Income', 'slug' => 'rent_income', 'is_locked' => 1]);
+    $managementFee = Account::create(['tenant_id' => $this->from->tenant_id, 'account_type' => 'income', 'name' => 'Management Fee']);
+    Configuration::updateOrCreate(['key' => RentOut::SERVICE_CATEGORIES_CONFIG_KEY], ['value' => (string) $managementFee->id]);
+
+    (new TransferTransactionAction())->execute($this->from->id, $this->to->id, 1200, null, '', null, TransferTransactionAction::CATEGORY_PAYMENT_TERM);
+    (new TransferTransactionAction())->execute($this->from->id, $this->to->id, 375, null, '', null, $managementFee->id);
+
+    $html = Livewire::test(View::class, ['id' => $this->to->id, 'agreementType' => 'rental'])->html();
+    $kpis = (string) str($html)->after('aria-label="Key metrics"')->before('</section>');
+
+    expect($kpis)->toContain('Services Collected')
+        ->toContain('1,200.00')
+        ->toContain('incl. 1,200.00 transferred in')
+        ->toContain('375.00')
+        ->toContain('incl. 375.00 transferred in')
+        // Outstanding drops by the transferred instalments: 2,500 term − 1,200.
+        ->toContain('1,300.00');
 });

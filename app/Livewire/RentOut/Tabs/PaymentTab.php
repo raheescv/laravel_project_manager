@@ -271,6 +271,10 @@ class PaymentTab extends Component
             ->sort();
 
         $rentOut = RentOut::find($this->rentOutId);
+        $paymentTermCategoryId = $rentOut ? (new TransferTransactionAction())->paymentTermCategoryId($rentOut) : null;
+        if ($paymentTermCategoryId && $categories->has($paymentTermCategoryId)) {
+            $categories->put($paymentTermCategoryId, 'Payment Term');
+        }
         $canTransfer = Auth::user()?->can($rentOut?->agreement_type === AgreementType::Lease ? 'rent out lease.transfer payment' : 'rent out.transfer payment') ?? false;
 
         return view('livewire.rent-out.tabs.payment-tab', [
@@ -278,6 +282,7 @@ class PaymentTab extends Component
             'sourceSummary' => $sourceSummary,
             'sources' => $sources,
             'categories' => $categories,
+            'paymentTermCategoryId' => $paymentTermCategoryId,
             'paymentModes' => $paymentModes,
             'canTransfer' => $canTransfer,
             'canEditPayment' => Auth::user()?->can($this->permissionPrefix().'.payment edit') ?? false,

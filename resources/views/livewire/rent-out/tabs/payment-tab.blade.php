@@ -466,8 +466,13 @@
                         </td>
                         <td data-label="Group" x-show="columns.group"
                             class="small text-nowrap {{ $payment->group ? '' : 'is-empty' }}">{{ $payment->group ?? '' }}</td>
+                        @php
+                            $categoryName = $payment->source === 'Transfer' && $paymentTermCategoryId && (int) $payment->category === $paymentTermCategoryId
+                                ? 'Payment Term'
+                                : ($payment->categoryAccount?->name ?? '');
+                        @endphp
                         <td data-label="Category" x-show="columns.category"
-                            class="small text-nowrap {{ $payment->categoryAccount ? '' : 'is-empty' }}">{{ $payment->categoryAccount?->name ?? '' }}</td>
+                            class="small text-nowrap {{ $categoryName !== '' ? '' : 'is-empty' }}">{{ $categoryName }}</td>
                         <td data-label="Reason" x-show="columns.reason"
                             class="small text-nowrap {{ $payment->reason ? '' : 'is-empty' }}">{{ $payment->reason ?? '' }}</td>
                         <td data-label="Payment Mode" x-show="columns.account_id"

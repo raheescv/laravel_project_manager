@@ -10,14 +10,19 @@
     it tracks the chosen colour scheme and dark mode automatically.
 --}}
 @php
+    use App\Actions\RentOut\Payment\TransferTransactionAction;
     use App\Enums\RentOut\RentOutStatus;
+    use App\Models\RentOutTransaction;
 
     $isRental = $rentOut->agreement_type?->value === 'rental';
     $title = $isRental ? 'Rental Agreement' : 'Sale Agreement';
 
     $totalRent = $rentOut->paymentTerms->sum('amount');
     $totalDiscount = $rentOut->paymentTerms->sum('discount');
-    $totalPaid = $rentOut->paymentTerms->where('status', 'paid')->sum('total');
+    $transferred = TransferTransactionAction::collected($rentOut);
+    $totalPaid = $rentOut->paymentTerms->where('status', 'paid')->sum('total') + $transferred['payment_term'];
+    $servicesCollected = (float) RentOutTransaction::where('rent_out_id', $rentOut->id)->whereIn('source', ['Service', 'ServiceCharge'])->sum('credit') + $transferred['services'];
+    $transferNote = fn (float $amount): string => ($amount >= 0 ? 'incl. ' : 'after ') . number_format(abs($amount), 2) . ' transferred ' . ($amount >= 0 ? 'in' : 'out');
     $totalPending = $totalRent - $totalDiscount - $totalPaid;
     $paidMonths = $rentOut->paymentTerms->where('status', 'paid')->count();
     $totalMonths = $rentOut->paymentTerms->count();
@@ -114,7 +119,7 @@
     {{-- ════════════════════════════  GLASS KPI CARDS  ════════════════════════════ --}}
     <section class="kpi-row" aria-label="Key metrics">
         <div class="row g-3">
-            <x-rent-out.view.kpi :tone="$overdue ? 'danger' : 'info'" icon="fa-calendar"
+            <x-rent-out.view.kpi col="col-6 col-lg" :tone="$overdue ? 'danger' : 'info'" icon="fa-calendar"
                 :label="$overdue ? 'Days Overdue' : 'Days Remaining'" :value="abs($daysRemaining)"
                 :sub="$overdue ? 'past end date' : 'days left on tenancy'">
                 <x-slot:badge>
@@ -122,17 +127,24 @@
                 </x-slot>
             </x-rent-out.view.kpi>
 
-            <x-rent-out.view.kpi tone="purple" icon="fa-check-square-o" label="Paid Instalments"
+            <x-rent-out.view.kpi col="col-6 col-lg" tone="purple" icon="fa-check-square-o" label="Paid Instalments"
                 :value="$paidMonths" :sub="'of ' . $totalMonths . ' total'">
                 <x-slot:badge><span class="chip chip-soft">{{ $paidMonths }} / {{ $totalMonths }}</span></x-slot>
             </x-rent-out.view.kpi>
 
-            <x-rent-out.view.kpi tone="success" icon="fa-check-circle-o" label="Collected"
-                :value="number_format($totalPaid, 2)" sub="received to date">
+            <x-rent-out.view.kpi col="col-6 col-lg" tone="success" icon="fa-check-circle-o" label="Collected"
+                :value="number_format($totalPaid, 2)" :sub="$transferred['payment_term'] != 0 ? $transferNote($transferred['payment_term']) : 'received to date'">
                 <x-slot:badge><span class="chip chip-success"><i class="fa fa-arrow-up"></i> {{ $paidPercent }}%</span></x-slot>
             </x-rent-out.view.kpi>
 
-            <x-rent-out.view.kpi tone="danger" icon="fa-clock-o" label="Outstanding"
+            <x-rent-out.view.kpi col="col-6 col-lg" tone="info" icon="fa-cogs" label="Services Collected"
+                :value="number_format($servicesCollected, 2)" :sub="$transferred['services'] != 0 ? $transferNote($transferred['services']) : 'service payments received'">
+                @if ($transferred['services'] != 0)
+                    <x-slot:badge><span class="chip chip-info"><i class="fa fa-exchange"></i> transfer</span></x-slot>
+                @endif
+            </x-rent-out.view.kpi>
+
+            <x-rent-out.view.kpi col="col-12 col-lg" tone="danger" icon="fa-clock-o" label="Outstanding"
                 :value="number_format($totalPending, 2)" sub="balance due">
                 <x-slot:badge><span class="chip chip-danger">due</span></x-slot>
             </x-rent-out.view.kpi>

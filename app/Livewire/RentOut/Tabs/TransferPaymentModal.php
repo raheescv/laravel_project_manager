@@ -5,6 +5,7 @@ namespace App\Livewire\RentOut\Tabs;
 use App\Actions\RentOut\Payment\TransferTransactionAction;
 use App\Enums\RentOut\AgreementType;
 use App\Models\RentOut;
+use Illuminate\Validation\Rule;
 use Livewire\Attributes\On;
 use Livewire\Component;
 
@@ -22,6 +23,7 @@ class TransferPaymentModal extends Component
         'to_rent_out_id' => '',
         'date' => '',
         'amount' => '',
+        'category' => '',
         'remark' => '',
     ];
 
@@ -34,8 +36,9 @@ class TransferPaymentModal extends Component
         $this->selectedTargetLabel = null;
         $this->form = [
             'to_rent_out_id' => '',
-                'date' => now()->format('Y-m-d'),
+            'date' => now()->format('Y-m-d'),
             'amount' => '',
+            'category' => '',
             'remark' => '',
         ];
 
@@ -65,12 +68,15 @@ class TransferPaymentModal extends Component
             'form.to_rent_out_id' => 'required',
             'form.date' => 'required|date',
             'form.amount' => 'required|numeric|min:0.01',
+            'form.category' => ['required', Rule::in(array_keys($this->categoryOptions()))],
         ], [
             'form.to_rent_out_id.required' => 'Select the property to transfer to.',
             'form.date.required' => 'Date is required.',
             'form.amount.required' => 'Enter the amount to transfer.',
             'form.amount.numeric' => 'The amount must be a number.',
             'form.amount.min' => 'The amount must be greater than zero.',
+            'form.category.required' => 'Select what is being transferred.',
+            'form.category.in' => 'Select what is being transferred.',
         ]);
 
         $response = (new TransferTransactionAction())->execute(
@@ -80,6 +86,7 @@ class TransferPaymentModal extends Component
             null,
             $this->form['remark'] ?? '',
             $this->form['date'],
+            $this->form['category'],
         );
 
         if (! $response['success']) {
@@ -91,6 +98,17 @@ class TransferPaymentModal extends Component
         $this->dispatch('ToggleTransferPaymentModal');
         $this->dispatch('rent-out-updated');
         $this->dispatch('success', message: $response['message']);
+    }
+
+    /**
+     * What can be transferred: instalment money, or a mapped service category.
+     *
+     * @return array<int|string, string>
+     */
+    protected function categoryOptions(): array
+    {
+        return [TransferTransactionAction::CATEGORY_PAYMENT_TERM => 'Payment Term']
+            + RentOut::serviceCategoryOptions()->all();
     }
 
     public function render()
@@ -122,17 +140,26 @@ class TransferPaymentModal extends Component
                 ->get();
         }
 
+        $selectedTarget = null;
         $selectedTargetUrl = null;
         if ($this->form['to_rent_out_id']) {
-            $selectedTarget = RentOut::find($this->form['to_rent_out_id']);
+            $selectedTarget = RentOut::with(['property', 'group', 'building', 'type', 'customer'])->find($this->form['to_rent_out_id']);
             if ($selectedTarget) {
                 $selectedTargetUrl = route($selectedTarget->agreement_type === AgreementType::Lease ? 'property::sale::view' : 'property::rent::view', $selectedTarget->id);
             }
         }
 
+        $fromRentOut = $this->fromRentOutId
+            ? RentOut::with(['property', 'building', 'customer'])->find($this->fromRentOutId)
+            : null;
+
         return view('livewire.rent-out.tabs.transfer-payment-modal', [
             'targets' => $targets,
+            'selectedTarget' => $selectedTarget,
             'selectedTargetUrl' => $selectedTargetUrl,
+            'fromRentOut' => $fromRentOut,
+            'serviceCategories' => RentOut::serviceCategoryOptions(),
+            'categoryLabels' => $this->categoryOptions(),
         ]);
     }
 }
