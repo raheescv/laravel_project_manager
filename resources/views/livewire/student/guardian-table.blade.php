@@ -25,6 +25,11 @@
             <button type="button" @class(['rgx-chip', 'is-on' => $status === 'active']) wire:click="$set('status', 'active')">Active<i>{{ $stats['active'] }}</i></button>
             <button type="button" @class(['rgx-chip', 'is-on' => $status === 'disabled']) wire:click="$set('status', 'disabled')">Disabled<i>{{ $stats['disabled'] }}</i></button>
         </div>
+        @can('student guardian.export')
+            <button type="button" class="rgx-btn" title="Export to Excel" wire:click="export" wire:loading.attr="disabled" wire:target="export">
+                <i class="fa fa-file-excel-o"></i>Export
+            </button>
+        @endcan
     </div>
 
     <div class="rgx-list rgx-guardians">

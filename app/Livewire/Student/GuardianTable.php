@@ -4,10 +4,13 @@ namespace App\Livewire\Student;
 
 use App\Actions\Student\Guardian\SendInviteAction;
 use App\Actions\Student\Guardian\SetStatusAction;
+use App\Exports\GuardianExport;
 use App\Models\Guardian;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Auth;
 use Livewire\Component;
 use Livewire\WithPagination;
+use Maatwebsite\Excel\Facades\Excel;
 
 /**
  * Every parent portal login across all students, with the children each one can
@@ -107,13 +110,34 @@ class GuardianTable extends Component
         $this->resetPage();
     }
 
-    private function query()
+    public function export()
+    {
+        abort_unless(auth()->user()?->can('student guardian.export'), 403);
+
+        return Excel::download(new GuardianExport($this->filters()), 'parents_'.now()->timestamp.'.xlsx');
+    }
+
+    /** @return array{search: string, status: string} */
+    public function filters(): array
+    {
+        return [
+            'search' => (string) $this->search,
+            'status' => (string) $this->status,
+        ];
+    }
+
+    /**
+     * The screen's filters as a query, shared with GuardianExport so the file
+     * always matches what was on screen.
+     *
+     * @param  array{search?: string, status?: string}  $filters
+     * @return Builder<Guardian>
+     */
+    public static function filteredQuery(array $filters): Builder
     {
         return Guardian::query()
             ->where('guardians.status', '!=', Guardian::PENDING)
-            ->when($this->search, function ($query, $value) {
-                $value = trim($value);
-
+            ->when(trim($filters['search'] ?? ''), function ($query, $value) {
                 return $query->where(function ($q) use ($value): void {
                     $q->where('guardians.name', 'like', "%{$value}%")
                         ->orWhere('guardians.mobile', 'like', "%{$value}%")
@@ -121,12 +145,12 @@ class GuardianTable extends Component
                         ->orWhereHas('students', fn ($s) => $s->where('accounts.name', 'like', "%{$value}%"));
                 });
             })
-            ->when($this->status, fn ($q, $value) => $q->where('guardians.status', $value));
+            ->when($filters['status'] ?? '', fn ($q, $value) => $q->where('guardians.status', $value));
     }
 
     public function render()
     {
-        $data = $this->query()
+        $data = self::filteredQuery($this->filters())
             ->with('students:accounts.id,accounts.name')
             ->orderBy(in_array($this->sortField, self::SORTABLE, true) ? $this->sortField : 'guardians.name', $this->sortDirection === 'desc' ? 'desc' : 'asc')
             ->paginate($this->limit);

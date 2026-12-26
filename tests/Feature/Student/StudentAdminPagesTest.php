@@ -4,6 +4,7 @@ use App\Actions\Sale\CreateAction as SaleCreateAction;
 use App\Actions\Student\GetBalanceAction;
 use App\Actions\Student\Guardian\SetStatusAction;
 use App\Actions\Student\ListTopupsAction;
+use App\Exports\GuardianExport;
 use App\Exports\StudentExport;
 use App\Imports\StudentImport;
 use App\Livewire\Settings\QPayPayments;
@@ -331,6 +332,7 @@ it('disables a parent login from the guardians list, signing them out, and enabl
     StudentWorld::parentToken($guardian);
 
     Livewire::test(GuardianTable::class)
+        ->set('status', '')
         ->assertSee('Disable')
         ->call('disable', $guardian->id)
         ->assertDispatched('success')
@@ -631,4 +633,34 @@ it('exports students with the import template columns', function (): void {
     Livewire::test(Table::class)->call('export');
 
     Excel::assertDownloaded('students_'.now()->timestamp.'.xlsx', fn (StudentExport $export) => $export->filters['status'] === 'active');
+});
+
+it('exports parents with the on-screen filters and their students', function (): void {
+    $this->freezeTime();
+    Excel::fake();
+
+    Livewire::test(GuardianTable::class)
+        ->set('search', 'Sara')
+        ->call('export');
+
+    Excel::assertDownloaded('parents_'.now()->timestamp.'.xlsx', fn (GuardianExport $export) => $export->filters === ['search' => 'Sara', 'status' => 'active']);
+
+    $export = new GuardianExport(['search' => 'Sara Ahmed', 'status' => '']);
+    $guardian = $export->query()->get()->firstWhere('name', 'Ahmed Saleh');
+    $row = $export->map($guardian);
+
+    expect($row[0])->toBe('Ahmed Saleh')
+        ->and($row[8])->toBe(1)
+        ->and($row[9])->toContain('Sara Ahmed')
+        ->and($row[10])->toBe($this->student->studentDetail->admission_no)
+        ->and(new GuardianExport(['search' => 'nobody-matches'])->query()->count())->toBe(0);
+});
+
+it('refuses the parents export without the export ability', function (): void {
+    $this->world->user->revokePermissionTo('student guardian.export');
+
+    Livewire::test(GuardianTable::class)
+        ->assertDontSee('Export to Excel')
+        ->call('export')
+        ->assertForbidden();
 });
