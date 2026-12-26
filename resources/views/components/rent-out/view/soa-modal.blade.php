@@ -2,12 +2,15 @@
     Reusable Statement-of-Account date-range modal (SOA Statement + Utilities SOA).
     Submitting opens "{route}/{fromDate}/{toDate}" in a new tab — handled by the
     shared .rv-soa-form script in the parent view, so no per-modal JS is needed.
+    Pass :sections (key => label) to offer "What to include" chips; when only
+    some are ticked the chosen keys go along as "?include=a,b".
 
     Usage:
         <x-rent-out.view.soa-modal id="SOAStatementModal" formId="SOAStatementForm"
             title="SOA Statement" icon="fa-calendar"
             :route="route('print::rentout::statement', $rentOut->id)"
-            hint="Select the date range for the SOA Statement." />
+            hint="Select the date range for the SOA Statement."
+            :sections="['payment_term' => 'Payment Terms', '12' => 'Management Fee']" />
 --}}
 @props([
     'id',
@@ -16,6 +19,7 @@
     'route',
     'icon' => 'fa-calendar',
     'hint' => 'Select the date range to generate the statement.',
+    'sections' => [],
 ])
 
 <div class="modal fade" id="{{ $id }}" tabindex="-1" aria-labelledby="{{ $id }}Label" aria-hidden="true">
@@ -42,6 +46,19 @@
                             <input type="date" class="form-control form-control-sm rv-soa-to" value="{{ date('Y-m-d') }}" required>
                         </div>
                     </div>
+                    @if (count($sections) > 1)
+                        <div class="mt-3">
+                            <label class="form-label mb-1">What to include</label>
+                            <div class="d-flex flex-wrap gap-1">
+                                <input type="checkbox" class="btn-check rv-soa-all" id="{{ $id }}-all" autocomplete="off" checked>
+                                <label class="btn btn-sm btn-outline-primary rounded-pill" for="{{ $id }}-all"><i class="fa fa-check-square-o me-1"></i>All</label>
+                                @foreach ($sections as $key => $label)
+                                    <input type="checkbox" class="btn-check rv-soa-section" id="{{ $id }}-section-{{ $key }}" value="{{ $key }}" autocomplete="off" checked>
+                                    <label class="btn btn-sm btn-outline-secondary rounded-pill" for="{{ $id }}-section-{{ $key }}">{{ $label }}</label>
+                                @endforeach
+                            </div>
+                        </div>
+                    @endif
                 </div>
                 <div class="modal-footer border-0 px-3 py-2">
                     <button type="button" class="btn btn-sm btn-light" data-bs-dismiss="modal"><i class="fa fa-times me-1"></i>Cancel</button>

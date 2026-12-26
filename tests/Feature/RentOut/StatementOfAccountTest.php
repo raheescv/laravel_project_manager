@@ -94,6 +94,79 @@ it('lists service charges as category dues and their payments under that categor
         ->and($entries->sum('credit'))->toBe(500.0);
 });
 
+it('prints only the payment terms when that is all that is asked for', function (): void {
+    $sale = ($this->makeRentOut)('lease');
+    ($this->addTerm)($sale, 'down payment');
+    ($this->addServiceRow)($sale, 'Service', 500, 0);
+    ($this->addServiceRow)($sale, 'Service Payment', 0, 500);
+
+    $entries = (new StatementEntriesAction())->execute($sale->load('paymentTerms'), null, null, [StatementEntriesAction::SECTION_PAYMENT_TERM]);
+
+    expect($entries->pluck('payment_mode')->all())->toBe(['Down Payment Due'])
+        ->and($entries->sum('debit'))->toBe(1000.0);
+});
+
+it('prints only the chosen service category with its payments and transfers', function (): void {
+    $sale = ($this->makeRentOut)('lease');
+    ($this->addTerm)($sale, 'down payment');
+    ($this->addServiceRow)($sale, 'Service', 500, 0);
+    ($this->addServiceRow)($sale, 'Service Payment', 0, 300);
+    RentOutTransaction::create([
+        'tenant_id' => $this->tenant->id, 'branch_id' => $this->branch->id, 'rent_out_id' => $sale->id,
+        'date' => now()->addDays(6)->toDateString(), 'debit' => 0, 'credit' => 200, 'account_id' => $this->cash->id,
+        'source' => 'Transfer', 'group' => 'Transfer In', 'category' => (string) $this->managementFee->id,
+        'payment_type' => 'Transfer', 'created_by' => $this->user->id,
+    ]);
+
+    $entries = (new StatementEntriesAction())->execute($sale->load('paymentTerms'), null, null, [(string) $this->managementFee->id]);
+
+    expect($entries->pluck('payment_mode')->all())->toBe(['Management Fee Due', 'SOA Cash', 'Transfer In'])
+        ->and($entries->sum('debit'))->toBe(500.0)
+        ->and($entries->sum('credit'))->toBe(500.0);
+});
+
+it('keeps every section when none or all are chosen', function (): void {
+    $sale = ($this->makeRentOut)('lease');
+    ($this->addTerm)($sale, 'down payment');
+    ($this->addServiceRow)($sale, 'Service', 500, 0);
+    $action = new StatementEntriesAction();
+
+    expect($action->execute($sale->load('paymentTerms')))->toHaveCount(2)
+        ->and($action->execute($sale, null, null, array_keys($action->sectionOptions($sale))))->toHaveCount(2);
+});
+
+it('offers payment terms and the agreement\'s service categories to include', function (): void {
+    $sale = ($this->makeRentOut)('lease');
+    ($this->addServiceRow)($sale, 'Service', 500, 0);
+
+    expect((new StatementEntriesAction())->sectionOptions($sale))->toBe([
+        StatementEntriesAction::SECTION_PAYMENT_TERM => 'Payment Terms',
+        (string) $this->managementFee->id => 'Management Fee',
+    ]);
+});
+
+it('shows the chips in the SOA modal only when there is a choice to make', function (): void {
+    $withChoice = $this->blade('<x-rent-out.view.soa-modal id="SOAStatementModal" formId="SOAStatementForm" title="SOA Statement" route="/print/statement/1" :sections="$sections" />', [
+        'sections' => ['payment_term' => 'Payment Terms', '9' => 'Management Fee'],
+    ]);
+    $withChoice->assertSee('What to include')->assertSee('value="9"', false)->assertSee('Management Fee');
+
+    $this->blade('<x-rent-out.view.soa-modal id="SOAUtilitiesModal" formId="SOAUtilitiesForm" title="SOA Utilities" route="/print/utilities/1" />')
+        ->assertDontSee('What to include');
+});
+
+it('names the included sections under the statement title', function (): void {
+    $sale = ($this->makeRentOut)('lease')->load('customer', 'property', 'building', 'group', 'type', 'paymentTerms');
+
+    $html = view('print.rentout.statement', [
+        'rentOut' => $sale, 'payments' => collect(), 'fromDate' => null, 'toDate' => null, 'generatedAt' => now(),
+        'includedSections' => ['Payment Terms', 'Management Fee'],
+        'companyName' => 'SOA Co', 'companyAddress' => '', 'companyPhone' => '', 'companyEmail' => '', 'companyLogo' => null,
+    ])->render();
+
+    expect($html)->toContain('Includes: Payment Terms, Management Fee');
+});
+
 it('prints the ref, unit and page count in the running footer', function (): void {
     $sale = ($this->makeRentOut)('lease')->load('property', 'building');
 

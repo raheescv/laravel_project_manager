@@ -130,6 +130,9 @@
                 @if ($fromDate && $toDate)
                     &bull; Period: {{ systemDate($fromDate) }} &ndash; {{ systemDate($toDate) }}
                 @endif
+                @if (! empty($includedSections))
+                    <br>Includes: {{ implode(', ', $includedSections) }}
+                @endif
             </td>
         </tr>
     </table>

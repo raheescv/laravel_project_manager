@@ -17,13 +17,25 @@ use Illuminate\Support\Str;
  * Due…), each receipt a credit, and payment transfers both ways — a Transfer
  * Out is a debit (the money left this agreement), a Transfer In a credit.
  * Utility, payout and ROI rows have their own statements and stay out.
+ *
+ * Every row also carries the section it belongs to — payment terms, or one
+ * service category (Management Fee, Service Charge…) by its account id — so
+ * the statement can be printed for just the sections asked for.
  */
 class StatementEntriesAction
 {
+    public const SECTION_PAYMENT_TERM = 'payment_term';
+
+    protected ?int $paymentTermCategoryId = null;
+
+    /** @var array<int, int> */
+    protected array $serviceCategoryIds = [];
+
     /**
-     * @return Collection<int, array{date: mixed, order: int, payment_mode: string, category: string, cheque_no: string, debit: float, credit: float, remark: string}>
+     * @param  array<int, string>  $sections  section keys to keep (SECTION_PAYMENT_TERM and/or service category ids); empty keeps all
+     * @return Collection<int, array{date: mixed, order: int, section: string, payment_mode: string, category: string, cheque_no: string, debit: float, credit: float, remark: string}>
      */
-    public function execute(RentOut $rentOut, ?string $fromDate = null, ?string $toDate = null): Collection
+    public function execute(RentOut $rentOut, ?string $fromDate = null, ?string $toDate = null, array $sections = []): Collection
     {
         $entries = collect();
 
@@ -31,6 +43,7 @@ class StatementEntriesAction
             $entries->push([
                 'date' => $term->due_date,
                 'order' => 0,
+                'section' => self::SECTION_PAYMENT_TERM,
                 'payment_mode' => $this->termCategory($rentOut, $term).' Due',
                 'category' => '',
                 'cheque_no' => '',
@@ -50,8 +63,16 @@ class StatementEntriesAction
             })
             ->get();
 
+        $this->paymentTermCategoryId = (new TransferTransactionAction())->paymentTermCategoryId($rentOut);
+        $this->serviceCategoryIds = $this->serviceCategoryIdsFor($transactions);
+
         foreach ($transactions as $transaction) {
             $entries->push($this->transactionEntry($transaction));
+        }
+
+        $sections = array_values(array_filter(array_map('strval', $sections), fn (string $section): bool => $section !== ''));
+        if ($sections !== []) {
+            $entries = $entries->filter(fn (array $entry): bool => in_array($entry['section'], $sections, true));
         }
 
         if ($fromDate && $toDate) {
@@ -63,7 +84,70 @@ class StatementEntriesAction
     }
 
     /**
-     * @return array{date: mixed, order: int, payment_mode: string, category: string, cheque_no: string, debit: float, credit: float, remark: string}
+     * The sections the SOA can be narrowed to, key => label: payment terms,
+     * then every service category mapped in settings or used on this agreement.
+     *
+     * @return array<string, string>
+     */
+    public function sectionOptions(RentOut $rentOut): array
+    {
+        $usedIds = RentOutTransaction::where('rent_out_id', $rentOut->id)
+            ->where('source', 'Service')
+            ->whereNotNull('category')
+            ->distinct()
+            ->pluck('category');
+
+        $options = [self::SECTION_PAYMENT_TERM => 'Payment Terms'];
+        foreach (RentOut::serviceCategoryOptions($usedIds) as $id => $name) {
+            $options[(string) $id] = $name;
+        }
+
+        return $options;
+    }
+
+    /**
+     * Configured service categories plus any already used on this agreement's
+     * service rows, so a head later unmapped still sorts into its own section.
+     *
+     * @param  Collection<int, RentOutTransaction>  $transactions
+     * @return array<int, int>
+     */
+    protected function serviceCategoryIdsFor(Collection $transactions): array
+    {
+        return collect(RentOut::serviceCategoryIds())
+            ->merge($transactions->where('source', 'Service')->pluck('category'))
+            ->filter(fn ($id) => is_numeric($id))
+            ->map(fn ($id) => (int) $id)
+            ->unique()
+            ->values()
+            ->all();
+    }
+
+    /**
+     * Service rows belong to their category; a payment or transfer joins a
+     * service section only when tagged with a service category, otherwise it
+     * is payment-term money.
+     */
+    protected function sectionFor(RentOutTransaction $transaction): string
+    {
+        $category = $transaction->category;
+
+        if ($transaction->source === 'Service') {
+            return is_numeric($category) ? (string) (int) $category : 'service';
+        }
+
+        if ($transaction->source !== 'PaymentTerm'
+            && is_numeric($category)
+            && (int) $category !== $this->paymentTermCategoryId
+            && in_array((int) $category, $this->serviceCategoryIds, true)) {
+            return (string) (int) $category;
+        }
+
+        return self::SECTION_PAYMENT_TERM;
+    }
+
+    /**
+     * @return array{date: mixed, order: int, section: string, payment_mode: string, category: string, cheque_no: string, debit: float, credit: float, remark: string}
      */
     protected function transactionEntry(RentOutTransaction $transaction): array
     {
@@ -81,6 +165,7 @@ class StatementEntriesAction
         return [
             'date' => $transaction->date,
             'order' => $isServiceCharge ? 0 : 1,
+            'section' => $this->sectionFor($transaction),
             'payment_mode' => $paymentMode,
             'category' => $isServiceCharge ? '' : $serviceCategory,
             'cheque_no' => $isServiceCharge ? '' : ($transaction->cheque_no ?? ''),

@@ -321,7 +321,8 @@
     {{-- ════════════════════════════  MODALS  ════════════════════════════ --}}
     @can($config->soaStatementPermission)
         <x-rent-out.view.soa-modal id="SOAStatementModal" formId="SOAStatementForm" title="SOA Statement" icon="fa-calendar"
-            :route="route('print::rentout::statement', $rentOut->id)" hint="Select the date range for the SOA Statement." />
+            :route="route('print::rentout::statement', $rentOut->id)" hint="Select the date range and what to include in the SOA Statement."
+            :sections="$soaSections ?? []" />
     @endcan
 
     @if ($isRental && auth()->user()?->can($config->soaUtilitiesPermission))
@@ -365,13 +366,32 @@
 <script>
     document.addEventListener('DOMContentLoaded', function () {
         document.querySelectorAll('.rv-soa-form').forEach(function (form) {
+            var all = form.querySelector('.rv-soa-all');
+            var sections = Array.prototype.slice.call(form.querySelectorAll('.rv-soa-section'));
+            if (all) {
+                all.addEventListener('change', function () {
+                    sections.forEach(function (box) { box.checked = all.checked; });
+                });
+                sections.forEach(function (box) {
+                    box.addEventListener('change', function () {
+                        all.checked = sections.every(function (other) { return other.checked; });
+                    });
+                });
+            }
+
             form.addEventListener('submit', function (e) {
                 e.preventDefault();
                 var from = form.querySelector('.rv-soa-from').value;
                 var to = form.querySelector('.rv-soa-to').value;
                 if (!from || !to) { alert('Please select both dates.'); return; }
                 if (from > to) { alert('From date cannot be after to date.'); return; }
-                window.open(form.dataset.soaRoute + '/' + from + '/' + to, '_blank');
+                var url = form.dataset.soaRoute + '/' + from + '/' + to;
+                if (sections.length) {
+                    var chosen = sections.filter(function (box) { return box.checked; }).map(function (box) { return box.value; });
+                    if (!chosen.length) { alert('Please choose at least one thing to include.'); return; }
+                    if (chosen.length < sections.length) { url += '?include=' + encodeURIComponent(chosen.join(',')); }
+                }
+                window.open(url, '_blank');
                 var modalEl = document.getElementById(form.dataset.soaModal);
                 var modal = modalEl ? bootstrap.Modal.getInstance(modalEl) : null;
                 if (modal) modal.hide();

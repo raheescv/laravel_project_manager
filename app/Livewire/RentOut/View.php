@@ -2,6 +2,7 @@
 
 namespace App\Livewire\RentOut;
 
+use App\Actions\RentOut\StatementEntriesAction;
 use App\Actions\RentOut\VacateAction;
 use App\Livewire\RentOut\Concerns\HasPaymentTermManagement;
 use App\Support\RentOutConfig;
@@ -62,6 +63,9 @@ class View extends Component
     {
         return view('livewire.rent-out.view', [
             'config' => $this->config,
+            'soaSections' => $this->rentOut && auth()->user()?->can($this->config->soaStatementPermission)
+                ? (new StatementEntriesAction())->sectionOptions($this->rentOut)
+                : [],
         ]);
     }
 }

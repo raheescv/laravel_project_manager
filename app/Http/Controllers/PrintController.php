@@ -147,11 +147,16 @@ class PrintController extends Controller
         ])->findOrFail($id);
         $this->authorizeRentOutPrint($rentOut, 'soaStatementPermission');
 
-        $payments = (new StatementEntriesAction())->execute($rentOut, $fromDate, $toDate);
+        $statementEntries = new StatementEntriesAction();
+        $sections = array_values(array_filter(explode(',', (string) request()->query('include', ''))));
+        $payments = $statementEntries->execute($rentOut, $fromDate, $toDate, $sections);
         $generatedAt = now();
 
+        $sectionOptions = $statementEntries->sectionOptions($rentOut);
+        $includedSections = $sections === [] ? [] : array_values(array_intersect_key($sectionOptions, array_flip($sections)));
+
         $data = array_merge(
-            compact('rentOut', 'payments', 'fromDate', 'toDate', 'generatedAt'),
+            compact('rentOut', 'payments', 'fromDate', 'toDate', 'generatedAt', 'includedSections'),
             $this->getCompanyInfo()
         );
 
