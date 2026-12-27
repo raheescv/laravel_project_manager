@@ -6,6 +6,7 @@ use App\Actions\Parent\FindStudentAction;
 use App\Actions\Parent\ListStudentsAction;
 use App\Actions\QPay\StartPaymentAction;
 use App\Actions\Student\GetBalanceAction;
+use App\Models\Branch;
 use App\Models\Guardian;
 use App\Support\Payment\MpgsSettings;
 use App\Support\Payment\QPaySettings;
@@ -13,8 +14,8 @@ use App\Support\Student\StudentSettings;
 
 /**
  * One child for the portal: the home card's summary, plus when the card was
- * blocked, the overdraft limit and whether (and within what range) it can be
- * topped up online right now.
+ * blocked, the overdraft limit, whether (and within what range) it can be
+ * topped up online right now, and where the child's school is.
  */
 class GetStudentAction
 {
@@ -41,7 +42,31 @@ class GetStudentAction
                 'suggestions' => array_values(array_filter(self::SUGGESTED_TOPUPS, fn ($value) => $value >= $settings->topupMin && $value <= $settings->topupMax)),
             ],
             'pre_orders' => (new GetPreOrderSummaryAction())->execute($student->id),
+            'school' => self::school($detail?->branch),
         ]);
+    }
+
+    /**
+     * Where the child is: their branch's name, with the branch's location text
+     * (area/city) underneath when it adds something, and the branch's phone.
+     *
+     * @return array{name: string, area: ?string, phone: ?string}|null
+     */
+    public static function school(?Branch $branch): ?array
+    {
+        if (! $branch) {
+            return null;
+        }
+
+        $name = trim((string) $branch->name);
+        $area = trim((string) $branch->location);
+        $phone = trim((string) $branch->mobile);
+
+        return [
+            'name' => $name,
+            'area' => $area !== '' && strcasecmp($area, $name) !== 0 ? $area : null,
+            'phone' => $phone !== '' ? $phone : null,
+        ];
     }
 
     /**

@@ -16,7 +16,7 @@ class FindStudentAction
     public function execute(Guardian $guardian, int|string $accountId): Account
     {
         $account = $guardian->students()
-            ->with('studentDetail')
+            ->with('studentDetail.branch')
             ->where('accounts.id', (int) $accountId)
             ->first();
 

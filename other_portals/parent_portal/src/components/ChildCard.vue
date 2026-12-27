@@ -8,7 +8,8 @@ import { amount, classLabel, money } from '@/utils/format'
 
 /**
  * A child as their school ID card ("Split Portrait"): the photo down the left on
- * the school colour, then name, grade, student number and the balance. On the home
+ * the school colour, then name, grade, student number, location (their branch) and
+ * the balance. On the home
  * stack it is a link; as the child page's hero (`hero`) the balance is the headline.
  */
 const props = defineProps({
@@ -46,6 +47,7 @@ const statusLabel = computed(() => ({ blocked: 'Card blocked', active: 'Card act
       <span v-if="student.class || student.admission_no" class="pp-card__class">
         {{ classLabel(student.class) }}<span v-if="student.admission_no" class="pp-card__no">ID {{ student.admission_no }}</span>
       </span>
+      <span v-if="student.branch" class="pp-card__loc"><i class="fa fa-map-marker" aria-hidden="true"></i><span>{{ student.branch }}</span></span>
 
       <span v-if="hero" class="pp-card__balance" :class="{ 'pp-card__balance--neg': negative }">
         <small>Card balance</small>

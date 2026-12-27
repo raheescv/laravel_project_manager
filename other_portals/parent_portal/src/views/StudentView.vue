@@ -178,6 +178,24 @@ onMounted(loadStudent)
       </div>
     </section>
 
+    <section v-if="student?.school" class="pp-group pp-school" data-tour="school">
+      <h2 class="pp-group__head"><span class="pp-group__lead"><i class="fa fa-map-marker"></i>Location</span></h2>
+      <div class="pp-group__body">
+        <div class="pp-row pp-row--icon">
+          <span class="pp-row__icon pp-row__icon--accent"><i class="fa fa-graduation-cap"></i></span>
+          <span class="pp-row__main">
+            <span class="pp-row__title pp-school__name">{{ student.school.name }}</span>
+            <span class="pp-row__sub">{{ student.school.area || `${first}'s school` }}</span>
+          </span>
+        </div>
+        <a v-if="student.school.phone" class="pp-row pp-row--icon" :href="`tel:${student.school.phone}`">
+          <span class="pp-row__icon pp-row__icon--pos"><i class="fa fa-phone"></i></span>
+          <span class="pp-row__main"><span class="pp-row__title">Call</span><span class="pp-row__sub pp-num">{{ student.school.phone }}</span></span>
+          <i class="fa fa-angle-right pp-chev"></i>
+        </a>
+      </div>
+    </section>
+
     <!-- Only for reporting a lost card: the card's day-to-day state is on its face above. -->
     <section v-if="student && cardState !== 'none'" class="pp-group pp-lost" data-tour="lost">
       <div class="pp-group__body">

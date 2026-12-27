@@ -196,7 +196,16 @@ it('shows a parent their own children with the card balance', function (): void 
         ->and($response->json('data.0.name'))->toBe('Sara Ahmed')
         ->and($response->json('data.0.balance'))->toEqual(75)
         ->and($response->json('data.0.has_card'))->toBeTrue()
-        ->and($response->json('data.0.class'))->toBe('Grade 5 - B');
+        ->and($response->json('data.0.class'))->toBe('Grade 5 - B')
+        ->and($response->json('data.0.branch'))->toBeNull();
+});
+
+it('puts the child\'s branch on their card in the list', function (): void {
+    $this->student->studentDetail->update(['branch_id' => $this->world->branch->id]);
+
+    portalJson($this, 'GET', 'students', StudentWorld::parentToken($this->guardian))
+        ->assertOk()
+        ->assertJsonPath('data.0.branch', 'Main Branch');
 });
 
 it('describes one child with the overdraft and the top-up range', function (): void {
@@ -213,6 +222,32 @@ it('describes one child with the overdraft and the top-up range', function (): v
         ->assertJsonPath('data.topup.suggestions', [50, 100, 200, 500])
         // QPay is not set up in this world.
         ->assertJsonPath('data.topup.enabled', false);
+});
+
+it('shows the child\'s branch name as their location', function (): void {
+    $this->world->branch->update(['location' => 'Al Wakra', 'mobile' => '44001122']);
+    $this->student->studentDetail->update(['branch_id' => $this->world->branch->id]);
+
+    portalJson($this, 'GET', "students/{$this->student->id}", StudentWorld::parentToken($this->guardian))
+        ->assertOk()
+        ->assertJsonPath('data.branch', 'Main Branch')
+        ->assertJsonPath('data.school', ['name' => 'Main Branch', 'area' => 'Al Wakra', 'phone' => '44001122']);
+});
+
+it('leaves out the area and phone when the branch has none', function (): void {
+    $this->student->studentDetail->update(['branch_id' => $this->world->branch->id]);
+
+    portalJson($this, 'GET', "students/{$this->student->id}", StudentWorld::parentToken($this->guardian))
+        ->assertOk()
+        ->assertJsonPath('data.school', ['name' => 'Main Branch', 'area' => null, 'phone' => null]);
+});
+
+it('has no school for a child with no branch', function (): void {
+    $this->student->studentDetail->update(['branch_id' => null]);
+
+    portalJson($this, 'GET', "students/{$this->student->id}", StudentWorld::parentToken($this->guardian))
+        ->assertOk()
+        ->assertJsonPath('data.school', null);
 });
 
 it('is a 404 for another family\'s child, bill, statement or top-up', function (): void {
