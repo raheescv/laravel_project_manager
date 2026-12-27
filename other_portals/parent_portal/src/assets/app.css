@@ -1436,7 +1436,9 @@ html.pp-touring{overflow:hidden}
 .pp-wk-day__badge b{display:block; margin-top:2px; font-size:16px; font-weight:800}
 .pp-wk-day__title{flex:1; min-width:0}
 .pp-wk-day__title b{display:block; font-size:16px; font-weight:750}
-.pp-wk-day__title span{display:block; color:var(--ink-2); font-size:12.5px; font-variant-numeric:tabular-nums}
+.pp-wk-day__title > span{display:block; color:var(--ink-2); font-size:12.5px; font-variant-numeric:tabular-nums}
+.pp-wk-day__sum > span + span::before{content:" · "}
+.pp-wk-day__title .pp-wk-day__paid{display:none; color:var(--pos); font-weight:700}
 .pp-wk-day__more{display:grid; place-items:center; flex:none; width:34px; height:34px; border:0; border-radius:9px; background:none; color:var(--ink-2); font-size:15px}
 .pp-wk-day__more:hover,.pp-wk-day__more[aria-expanded="true"]{background:var(--fill)}
 .pp-wk-day__menu{display:flex; flex-wrap:wrap; gap:6px; padding:0 14px 12px}
@@ -1456,7 +1458,7 @@ html.pp-touring{overflow:hidden}
 .pp-wk-day__add:hover{background:var(--accent-soft)}
 .pp-wk-note{padding-top:0}
 .pp-wk-bar .pp-order-sum:disabled{opacity:1; cursor:default}
-.pp-wk-bar__per{color:var(--ink-2); font-size:13px; font-weight:600}
+.pp-order-sum__label .pp-wk-bar__per{display:inline; color:var(--ink-2); font-size:13px; font-weight:600}
 .pp-wk-bar__hint{grid-column:1 / -1; margin:-2px 2px 0; color:var(--ink-2); font-size:12.5px; line-height:1.35}
 .pp-wk-picker{display:grid; gap:10px; padding:0 16px 8px}
 .pp-wk-picker .pp-group__body{border-radius:14px}
@@ -1467,6 +1469,15 @@ html.pp-touring{overflow:hidden}
 @container (min-width:760px){
   .pp-wk-board{grid-template-columns:repeat(auto-fit,minmax(0,1fr)); align-items:start}
   .pp-wk-board:has(> :nth-child(6)){grid-template-columns:repeat(3,minmax(0,1fr))}
+  .pp-wk-day__head{position:relative; padding-right:34px}
+  .pp-wk-day__badge{width:38px; height:38px; border-radius:10px}
+  .pp-wk-day__sum > span{display:block}
+  .pp-wk-day__sum > span + span::before{content:none}
+  .pp-wk-day__sum > span + span{color:var(--ink); font-weight:700}
+  .pp-wk-day__tag{display:none}
+  .pp-wk-day__title .pp-wk-day__paid{display:block}
+  .pp-wk-day__title b{overflow:hidden; font-size:15px; white-space:nowrap; text-overflow:ellipsis}
+  .pp-wk-day__more{position:absolute; top:8px; right:6px; width:30px; height:30px}
   .pp-wk-line{flex-wrap:wrap; gap:8px}
   .pp-wk-line .pp-thumb{display:none}
   .pp-wk-line__main{flex-basis:100%}

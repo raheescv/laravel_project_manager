@@ -345,9 +345,11 @@ onMounted(load)
               </span>
               <span class="pp-wk-day__title">
                 <b>{{ weekdayName(weekday, true) }}</b>
-                <span>{{ linesOn(weekday).length ? `${dayCount(weekday)} ${dayCount(weekday) === 1 ? 'item' : 'items'} · ${money(dayTotal(weekday))}` : 'No meal' }}</span>
+                <span v-if="linesOn(weekday).length" class="pp-wk-day__sum"><span>{{ dayCount(weekday) }} {{ dayCount(weekday) === 1 ? 'item' : 'items' }}</span><span>{{ money(dayTotal(weekday)) }}</span></span>
+                <span v-else>No meal</span>
+                <span v-if="paidDayOf(weekday)" class="pp-wk-day__paid"><i class="fa fa-check"></i> Paid</span>
               </span>
-              <span v-if="paidDayOf(weekday)" class="pp-tag pp-tag--pos">Paid</span>
+              <span v-if="paidDayOf(weekday)" class="pp-tag pp-tag--pos pp-wk-day__tag">Paid</span>
               <button class="pp-wk-day__more" type="button" :aria-expanded="moreDay === weekday" :aria-label="`More for ${weekdayName(weekday, true)}`" @click="moreDay = moreDay === weekday ? null : weekday">
                 <i class="fa fa-ellipsis-h"></i>
               </button>
