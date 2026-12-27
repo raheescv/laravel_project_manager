@@ -118,9 +118,13 @@ class ParentPreOrderController extends Controller
     /**
      * Save the weekly order.
      *
-     * The items ordered on the chosen school days (`weekdays`, ISO 1–7). Each day is
-     * paid from the student card when that day's orders close; a card that cannot
-     * cover it leaves that day unpaid. A paused weekly order stays paused.
+     * The meals for each school day (`plan`: ISO weekday + items; a day without items
+     * has no meal). `pay: card` pays the coming week from the student card now (422
+     * when the card cannot cover it, and nothing is saved); `pay: bank` saves it for
+     * the bank card top-up opened next (`pre_order_week`); `pay: later` (default)
+     * leaves each day to be paid from the card when its orders close, and a card
+     * that cannot cover a day leaves it unpaid. A paid day whose meals change goes
+     * back on the card. A paused weekly order stays paused.
      */
     public function saveWeekly(SavePreOrderRequest $request, int $account): JsonResponse
     {
@@ -129,9 +133,11 @@ class ParentPreOrderController extends Controller
 
             return $this->respond((new SaveAction())->execute($student, $this->guardian($request), [
                 'type' => StudentPreOrder::TYPE_WEEKLY,
+                'plan' => $request->validated('plan'),
                 'weekdays' => $request->validated('weekdays') ?? [],
-                'items' => $request->validated('items'),
+                'items' => $request->validated('items') ?? [],
                 'note' => $request->validated('note'),
+                'pay' => $request->validated('pay') ?? 'later',
             ]), $student->id);
         });
     }

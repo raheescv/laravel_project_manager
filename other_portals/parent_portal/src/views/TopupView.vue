@@ -9,17 +9,26 @@ import LoadError from '@/components/LoadError.vue'
 import StudentAvatar from '@/components/StudentAvatar.vue'
 import { refreshChild } from '@/children'
 import { school } from '@/school'
-import { amount as plainAmount, classLabel, date, dayName, firstName, money } from '@/utils/format'
+import { amount as plainAmount, classLabel, date, dayName, firstName, money, shortDate } from '@/utils/format'
 import { goToPayment } from '@/utils/checkout'
 import { desktop } from '@/utils/viewport'
 
 const route = useRoute()
 const id = Number(route.params.id)
 // Opened from a pre-order the parent chose to pay by bank card: the amount is the order's
-// own total and cannot be changed (the server charges exactly that order).
-const preOrderDate = /^\d{4}-\d{2}-\d{2}$/.test(String(route.query.date || '')) ? String(route.query.date) : ''
-const forPreOrder = route.query.for === 'pre-order' && Boolean(preOrderDate)
+// own total and cannot be changed (the server charges exactly that order). `for=pre-order-week`
+// pays the weekly order's coming week (`from`–`to`) instead of one day.
+const isDate = (value) => /^\d{4}-\d{2}-\d{2}$/.test(String(value || ''))
+const preOrderDate = isDate(route.query.date) ? String(route.query.date) : ''
+const forWeek = route.query.for === 'pre-order-week'
+const weekFrom = isDate(route.query.from) ? String(route.query.from) : ''
+const weekTo = isDate(route.query.to) ? String(route.query.to) : ''
+const forPreOrder = forWeek || (route.query.for === 'pre-order' && Boolean(preOrderDate))
 const askedAmount = Number(route.query.amount) || 0
+/** "Pre-order · Monday", or "Weekly order · this week". */
+const preOrderLabel = forWeek ? 'Weekly order · this week' : `Pre-order · ${dayName(preOrderDate)}`
+const preOrderTitle = forWeek ? 'Weekly order for this week' : `Pre-order for ${dayName(preOrderDate)}`
+const preOrderWhen = forWeek ? (weekFrom && weekTo ? `${shortDate(weekFrom)} – ${shortDate(weekTo)}` : 'The days still to pay') : date(preOrderDate)
 
 const student = ref(null)
 const status = ref('loading')
@@ -191,7 +200,7 @@ function confirmCredit() {
 async function startPayment(confirmPending = false) {
   paying.value = true
   try {
-    const { payment } = await startTopup(id, value.value, chosen.value?.key, confirmPending, forPreOrder ? preOrderDate : null)
+    const { payment } = await startTopup(id, value.value, chosen.value?.key, confirmPending, forWeek ? 'week' : forPreOrder ? preOrderDate : null)
     // Leaves the portal for the gateway's page; it brings the parent back to #/topups/{pun}.
     await goToPayment(payment)
   } catch (e) {
@@ -212,8 +221,8 @@ onUnmounted(stopTicker)
 
 <template>
   <AppBar
-    :back="forPreOrder ? { name: 'pre-orders', params: { id } } : { name: 'student', params: { id } }"
-    :back-label="forPreOrder ? 'Pre-order' : first || 'Back'"
+    :back="forWeek ? { name: 'pre-order-weekly', params: { id } } : forPreOrder ? { name: 'pre-orders', params: { id } } : { name: 'student', params: { id } }"
+    :back-label="forWeek ? 'Weekly order' : forPreOrder ? 'Pre-order' : first || 'Back'"
     :title="forPreOrder ? 'Pay for pre-order' : 'Top up'"
   />
 
@@ -229,7 +238,8 @@ onUnmounted(stopTicker)
       <div v-if="forPreOrder && student" class="pp-alert pp-alert--info">
         <i class="fa fa-check-circle"></i>
         <span class="pp-alert__main">
-          <span class="pp-alert__title">Your pre-order is saved, not paid yet</span>Pay by bank card below. As soon as the payment goes through, the order is paid and {{ first }}'s meal is booked.
+          <template v-if="forWeek"><span class="pp-alert__title">Your weekly order is saved, this week isn't paid yet</span>Pay by bank card below. As soon as the payment goes through, the week is paid and {{ first }}'s meals are booked.</template>
+          <template v-else><span class="pp-alert__title">Your pre-order is saved, not paid yet</span>Pay by bank card below. As soon as the payment goes through, the order is paid and {{ first }}'s meal is booked.</template>
         </span>
       </div>
 
@@ -253,7 +263,7 @@ onUnmounted(stopTicker)
           <span v-if="cardState === 'active'" class="pp-face__chip"><i class="fa fa-check-circle"></i>Active</span>
           <span v-else-if="cardState === 'blocked'" class="pp-face__chip"><i class="fa fa-ban"></i>Blocked</span>
         </div>
-        <span class="pp-face__label">{{ forPreOrder ? `Pre-order · ${dayName(preOrderDate)}` : 'Adding to balance' }}</span>
+        <span class="pp-face__label">{{ forPreOrder ? preOrderLabel : 'Adding to balance' }}</span>
         <div class="pp-face__amt" :class="{ 'is-empty': !valid }">
           <small>{{ school.currency.code }}</small><b>{{ faceAmount }}</b>
         </div>
@@ -307,14 +317,14 @@ onUnmounted(stopTicker)
             <div class="pp-group__body">
               <div class="pp-row">
                 <span class="pp-row__main">
-                  <span class="pp-row__title">Pre-order for {{ dayName(preOrderDate) }}</span>
-                  <span class="pp-row__sub">{{ date(preOrderDate) }}</span>
+                  <span class="pp-row__title">{{ preOrderTitle }}</span>
+                  <span class="pp-row__sub">{{ preOrderWhen }}</span>
                 </span>
                 <span class="pp-row__end"><span class="pp-amt">{{ money(askedAmount) }}</span></span>
               </div>
             </div>
             <p class="pp-group__foot">
-              <i class="fa fa-info-circle" aria-hidden="true"></i>The order's exact total. It pays the order and leaves {{ first }}'s card balance as it is.
+              <i class="fa fa-info-circle" aria-hidden="true"></i>{{ forWeek ? "What is left to pay for this week. It pays those days" : "The order's exact total. It pays the order" }} and leaves {{ first }}'s card balance as it is.
             </p>
           </section>
 
@@ -397,7 +407,7 @@ onUnmounted(stopTicker)
           </div>
           <dl class="pp-summary__rows">
             <template v-if="forPreOrder">
-              <div><dt>Pre-order · {{ dayName(preOrderDate) }}</dt><dd>{{ money(askedAmount) }}</dd></div>
+              <div><dt>{{ preOrderLabel }}</dt><dd>{{ money(askedAmount) }}</dd></div>
               <div><dt>Card balance</dt><dd :class="{ 'pp-text-neg': student.balance < 0 }">{{ money(student.balance) }} · unchanged</dd></div>
               <div class="is-total"><dt>To pay</dt><dd>{{ money(askedAmount) }}</dd></div>
             </template>

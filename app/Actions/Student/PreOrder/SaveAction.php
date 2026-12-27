@@ -23,11 +23,19 @@ use Illuminate\Support\Facades\DB;
  * `pay: later` only saves the cart, to be paid by a later save or from the card
  * when the day's orders close (ChargeDueAction::forDate).
  * Changing a paid day refunds the old sale to the card first; saving it unchanged
- * keeps the sale. A weekly order is paid day by day when each day's orders close.
+ * keeps the sale. A day that the weekly order had already paid is refunded too,
+ * since the day order takes it over.
+ *
+ * A weekly order holds its own meals for each school day (`plan`: weekday → lines;
+ * an older client sends one `items` list for all `weekdays`). `pay: card` pays the
+ * coming week from the card now, all or nothing (WeekAction); `pay: bank` saves it
+ * for the bank card top-up the portal opens next; `pay: later` (default) leaves each
+ * day to be paid from the card when its orders close. A paid day whose meals change
+ * is refunded to the card first.
  *
  * The caller has resolved the student through the signed-in parent.
  *
- * @param  array{type: string, date?: ?string, weekdays?: array<int, int>, items: array<int, array{product_id: int, quantity: int}>, note?: ?string, pay?: ?string}  $data
+ * @param  array{type: string, date?: ?string, weekdays?: array<int, int>, plan?: array<int, array{weekday: int, items: array<int, array{product_id: int, quantity: int}>}>, items?: array<int, array{product_id: int, quantity: int}>, note?: ?string, pay?: ?string}  $data
  */
 class SaveAction
 {
@@ -46,52 +54,39 @@ class SaveAction
                 throw new Exception('Choose a day or a weekly order.', 1);
             }
 
-            $items = self::items($data['items'] ?? [], $settings);
             $note = filled($data['note'] ?? null) ? mb_substr(trim((string) $data['note']), 0, 200) : null;
+            if ($type === StudentPreOrder::TYPE_WEEKLY) {
+                return self::saveWeekly($student, $guardian, self::plan($data, $settings), $note, (string) ($data['pay'] ?? 'later'));
+            }
+            $items = self::items($data['items'] ?? [], $settings);
 
-            $order = DB::transaction(function () use ($student, $guardian, $type, $data, $items, $note, $settings) {
-                if ($type === StudentPreOrder::TYPE_DAY) {
-                    $date = self::openDate((string) ($data['date'] ?? ''), $settings);
-                    self::assertServed(array_keys($items), [$date->dayOfWeekIso]);
-                    $order = StudentPreOrder::query()
-                        ->where('account_id', $student->id)
-                        ->where('type', StudentPreOrder::TYPE_DAY)
-                        ->whereDate('date', $date->toDateString())
-                        ->whereIn('status', [StudentPreOrder::STATUS_ACTIVE, StudentPreOrder::STATUS_SKIPPED])
-                        ->lockForUpdate()
-                        ->first() ?? new StudentPreOrder(['account_id' => $student->id, 'type' => StudentPreOrder::TYPE_DAY, 'date' => $date->toDateString()]);
-                    $order->status = StudentPreOrder::STATUS_ACTIVE;
-                } else {
-                    $weekdays = array_values(array_intersect($settings->schoolDays, array_map('intval', (array) ($data['weekdays'] ?? []))));
-                    if (! $weekdays) {
-                        throw new Exception('Pick at least one school day for the weekly order.', 1);
-                    }
-                    self::assertServed(array_keys($items), $weekdays);
-                    $order = ForDayAction::weekly($student->id) ?? new StudentPreOrder([
-                        'account_id' => $student->id,
-                        'type' => StudentPreOrder::TYPE_WEEKLY,
-                        'status' => StudentPreOrder::STATUS_ACTIVE,
-                    ]);
-                    $order->weekdays = $weekdays;
-                }
+            $order = DB::transaction(function () use ($student, $guardian, $data, $items, $note, $settings) {
+                $date = self::openDate((string) ($data['date'] ?? ''), $settings);
+                self::assertServed(array_keys($items), [$date->dayOfWeekIso]);
+                $order = StudentPreOrder::query()
+                    ->where('account_id', $student->id)
+                    ->where('type', StudentPreOrder::TYPE_DAY)
+                    ->whereDate('date', $date->toDateString())
+                    ->whereIn('status', [StudentPreOrder::STATUS_ACTIVE, StudentPreOrder::STATUS_SKIPPED])
+                    ->lockForUpdate()
+                    ->first() ?? new StudentPreOrder(['account_id' => $student->id, 'type' => StudentPreOrder::TYPE_DAY, 'date' => $date->toDateString()]);
+                $order->status = StudentPreOrder::STATUS_ACTIVE;
 
                 $unchanged = $order->exists && $order->note === $note
                     && $order->items()->pluck('quantity', 'product_id')->map(fn ($quantity) => (int) $quantity)->sortKeys()->all() === collect($items)->sortKeys()->all();
 
                 $order->fill(['guardian_id' => $guardian->id, 'note' => $note])->save();
-                self::syncItems($order, $items);
+                self::syncItems($order, [0 => $items]);
 
-                if ($type === StudentPreOrder::TYPE_DAY) {
-                    self::settleDay($order, $unchanged, in_array($data['pay'] ?? 'card', ['bank', 'later'], true));
-                }
+                WeekAction::refundDate($student->id, $date);
+                self::settleDay($order, $unchanged, in_array($data['pay'] ?? 'card', ['bank', 'later'], true));
 
                 return $order;
             });
 
-            $paid = $type === StudentPreOrder::TYPE_DAY && StudentPreOrderCollection::where('student_pre_order_id', $order->id)->whereDate('date', $order->date)->exists();
+            $paid = StudentPreOrderCollection::where('student_pre_order_id', $order->id)->whereDate('date', $order->date)->exists();
             $return['success'] = true;
             $return['message'] = match (true) {
-                $type === StudentPreOrder::TYPE_WEEKLY => 'Weekly order saved',
                 $paid => 'Pre-order paid',
                 ($data['pay'] ?? null) === 'later' => 'Pre-order saved. It is not paid yet.',
                 default => 'Pre-order saved. Pay by bank card to confirm it.',
@@ -103,6 +98,104 @@ class SaveAction
         }
 
         return $return;
+    }
+
+    /**
+     * Save the weekly order's meals for each day, refund the paid days whose meals
+     * changed, and pay the week when the parent chose to.
+     *
+     * @param  array<int, array<int, int>>  $plan  weekday => quantity keyed by product id
+     */
+    private static function saveWeekly(Account $student, Guardian $guardian, array $plan, ?string $note, string $pay): array
+    {
+        $order = DB::transaction(function () use ($student, $guardian, $plan, $note, $pay) {
+            $order = ForDayAction::weekly($student->id);
+            if ($order) {
+                StudentPreOrder::query()->whereKey($order->id)->lockForUpdate()->first();
+            }
+            $order ??= new StudentPreOrder([
+                'account_id' => $student->id,
+                'type' => StudentPreOrder::TYPE_WEEKLY,
+                'status' => StudentPreOrder::STATUS_ACTIVE,
+            ]);
+
+            $changed = [];
+            if ($order->exists) {
+                foreach (array_unique([...array_keys($plan), ...(array) $order->weekdays]) as $weekday) {
+                    $before = $order->itemsForWeekday((int) $weekday)->pluck('quantity', 'product_id')->map(fn ($quantity) => (int) $quantity)->sortKeys()->all();
+                    if ($before !== collect($plan[$weekday] ?? [])->sortKeys()->all()) {
+                        $changed[] = (int) $weekday;
+                    }
+                }
+            }
+
+            $order->fill(['guardian_id' => $guardian->id, 'note' => $note, 'weekdays' => array_keys($plan)])->save();
+            self::syncItems($order, $plan);
+            $order->unsetRelation('items');
+
+            if ($changed) {
+                WeekAction::refundOpen($order, $changed);
+            }
+            if ($pay === 'card') {
+                $response = (new WeekAction())->pay($order);
+                if (! $response['success']) {
+                    throw new Exception($response['message'], 1);
+                }
+            }
+
+            return $order;
+        });
+
+        $return['success'] = true;
+        $return['message'] = match ($pay) {
+            'card' => 'Weekly order saved and this week is paid',
+            'bank' => 'Weekly order saved. Pay by bank card to confirm this week.',
+            default => 'Weekly order saved',
+        };
+        $return['data'] = $order->load('items');
+
+        return $return;
+    }
+
+    /**
+     * The weekly order's meals for each school day, checked against the menu: the
+     * `plan` (a list of weekday + lines), or the older one list of `items` for all
+     * the `weekdays`. Days without meals are left out; at least one must have some.
+     *
+     * @return array<int, array<int, int>> weekday => quantity keyed by product id, in school-week order
+     */
+    public static function plan(array $data, StudentSettings $settings): array
+    {
+        $rows = [];
+        if (array_key_exists('plan', $data) && is_array($data['plan'])) {
+            foreach ($data['plan'] as $day) {
+                $weekday = (int) ($day['weekday'] ?? 0);
+                if (! in_array($weekday, $settings->schoolDays, true)) {
+                    throw new Exception('The canteen is closed on '.(self::WEEKDAY_NAMES[$weekday] ?? 'that day').'s.', 1);
+                }
+                $rows[$weekday] = array_merge($rows[$weekday] ?? [], (array) ($day['items'] ?? []));
+            }
+        } else {
+            foreach (array_intersect($settings->schoolDays, array_map('intval', (array) ($data['weekdays'] ?? []))) as $weekday) {
+                $rows[$weekday] = (array) ($data['items'] ?? []);
+            }
+        }
+
+        $plan = [];
+        foreach ($settings->schoolDays as $weekday) {
+            $lines = collect($rows[$weekday] ?? [])->filter(fn ($row) => (int) ($row['product_id'] ?? 0) > 0 && (int) ($row['quantity'] ?? 0) > 0)->all();
+            if (! $lines) {
+                continue;
+            }
+            $plan[$weekday] = self::items($lines, $settings);
+            self::assertServed(array_keys($plan[$weekday]), [$weekday]);
+        }
+
+        if (! $plan) {
+            throw new Exception('Add a meal to at least one day of the weekly order.', 1);
+        }
+
+        return $plan;
     }
 
     /**
@@ -215,12 +308,22 @@ class SaveAction
         }
     }
 
-    /** @param  array<int, int>  $items */
-    private static function syncItems(StudentPreOrder $order, array $items): void
+    /**
+     * Make the order's lines exactly [$days]: weekday (0 for a day order) => quantity keyed by product id.
+     *
+     * @param  array<int, array<int, int>>  $days
+     */
+    private static function syncItems(StudentPreOrder $order, array $days): void
     {
-        $order->items()->whereNotIn('product_id', array_keys($items))->delete();
-        foreach ($items as $productId => $quantity) {
-            $order->items()->updateOrCreate(['product_id' => $productId], ['quantity' => $quantity, 'tenant_id' => $order->tenant_id]);
+        $keep = collect($days)->flatMap(fn (array $items, int $weekday) => array_map(fn (int $productId) => $weekday.'-'.$productId, array_keys($items)));
+        $order->items()->get()
+            ->reject(fn ($item) => $keep->contains($item->weekday.'-'.$item->product_id))
+            ->each->delete();
+
+        foreach ($days as $weekday => $items) {
+            foreach ($items as $productId => $quantity) {
+                $order->items()->updateOrCreate(['weekday' => $weekday, 'product_id' => $productId], ['quantity' => $quantity, 'tenant_id' => $order->tenant_id]);
+            }
         }
     }
 }

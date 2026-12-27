@@ -1,0 +1,621 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Parent Portal · Weekly order, a meal per day — preview</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Manrope:wght@400..800&display=swap" rel="stylesheet">
+<link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/4.3.0/css/font-awesome.min.css" rel="stylesheet">
+<style>
+/* ---- Portal tokens (copied from other_portals/parent_portal/src/assets/app.css) ---- */
+.app{
+  --accent:#B94421; --accent-hover:#9E371B;
+  --amber:#FFE2AE; --amber-2:#FFF0DB; --amber-ink:#8A5700;
+  --bg:#FFFCF5; --surface:#FFFFFF; --surface-2:#FFF0DB; --fill:rgba(46,57,45,.07);
+  --ink:#2E392D; --ink-2:#666C60; --ink-3:#A7A99D; --line:#E9E4D7;
+  --pos:#167A55; --neg:#A33A2B; --warn:#8A5700;
+  --pos-soft:color-mix(in oklab,var(--pos) 13%,var(--surface));
+  --warn-soft:color-mix(in oklab,var(--warn) 13%,var(--surface));
+  --accent-hi:color-mix(in oklab,var(--accent),white 24%);
+  --accent-lo:color-mix(in oklab,var(--accent),black 42%);
+  --accent-ink:color-mix(in oklab,var(--accent),black 8%);
+  --accent-soft:color-mix(in oklab,var(--accent) 11%,var(--surface));
+  --on-accent:#FFFFFF;
+  --avatar:#F5D987; --avatar-ink:#574721;
+  --bar:rgba(255,253,245,.86);
+  --pay-bg:#304D3C; --pay-ink:#FFFCF5;
+  --font:"Manrope",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --mono:"DM Mono",ui-monospace,monospace;
+  --ease:cubic-bezier(.2,.9,.25,1);
+  --radius:16px; --radius-control:10px;
+  color-scheme:light;
+}
+.app.dark{
+  --bg:#14160F; --surface:#1E211A; --surface-2:#2A2E24; --fill:rgba(244,241,230,.09);
+  --ink:#F4F1E6; --ink-2:#A8AC9E; --ink-3:#6C7064; --line:rgba(244,241,230,.15);
+  --amber:#E8CE97; --amber-2:#33301F; --amber-ink:#F0D9A8;
+  --pos:#5FB489; --neg:#E8766A; --warn:#D9A445;
+  --accent-hi:color-mix(in oklab,var(--accent),white 30%);
+  --accent-ink:color-mix(in oklab,var(--accent),white 45%);
+  --accent-soft:color-mix(in oklab,var(--accent) 17%,var(--surface));
+  --bar:rgba(20,19,16,.86);
+  --pay-bg:#FFE3AF; --pay-ink:#263122;
+  color-scheme:dark;
+}
+
+/* ---- Preview harness ---- */
+*,*::before,*::after{box-sizing:border-box}
+body{margin:0; background:#E8E4DA; font:14px/1.4 system-ui,sans-serif; color:#222}
+body.dark-host{background:#0B0C09; color:#ddd}
+.host-bar{position:sticky; top:0; z-index:50; display:flex; flex-wrap:wrap; gap:10px 18px; align-items:center; padding:12px 20px; background:rgba(255,255,255,.9); backdrop-filter:blur(10px); border-bottom:1px solid rgba(0,0,0,.08)}
+body.dark-host .host-bar{background:rgba(20,20,18,.9); border-color:rgba(255,255,255,.08)}
+.host-bar b{font-size:13px; letter-spacing:.02em}
+.seg{display:inline-flex; padding:3px; border-radius:10px; background:rgba(0,0,0,.06)}
+body.dark-host .seg{background:rgba(255,255,255,.08)}
+.seg button{border:0; background:none; padding:7px 12px; border-radius:8px; font:600 13px system-ui; color:inherit; cursor:pointer}
+.seg button[aria-pressed="true"]{background:#fff; box-shadow:0 1px 3px rgba(0,0,0,.15)}
+body.dark-host .seg button[aria-pressed="true"]{background:#3A3A34}
+.host-note{flex-basis:100%; margin:0; font-size:13px; opacity:.75}
+.stage{display:flex; justify-content:center; padding:28px 16px 60px}
+.device{position:relative; width:390px; height:844px; border-radius:44px; overflow:hidden; box-shadow:0 0 0 10px #1c1c1a,0 30px 60px -20px rgba(0,0,0,.45)}
+.device.desk{width:min(1180px,100%); height:800px; border-radius:14px; box-shadow:0 0 0 1px rgba(0,0,0,.12),0 30px 60px -24px rgba(0,0,0,.4)}
+
+/* ---- App shell ---- */
+.app{position:absolute; inset:0; display:flex; flex-direction:column; background:var(--bg); color:var(--ink); font:400 16px/1.35 var(--font); -webkit-font-smoothing:antialiased}
+:where(.app) button{font:inherit; color:inherit; cursor:pointer}
+.scroll{flex:1; overflow:auto; padding:0 16px 24px}
+.desk .scroll{padding:0 36px 32px}
+.wrap{max-width:1040px; margin:0 auto}
+.topbar{display:flex; align-items:center; gap:10px; padding:52px 16px 8px}
+.desk .topbar{padding:18px 36px 6px}
+.back{display:inline-flex; align-items:center; gap:6px; border:0; background:none; padding:0; color:var(--accent-ink); font-weight:700; font-size:16px}
+.kid{margin-left:auto; display:inline-flex; align-items:center; gap:8px; padding:4px 12px 4px 4px; border-radius:20px; background:var(--surface); box-shadow:0 0 0 1px var(--line); font-weight:700; font-size:14px}
+.avatar{display:grid; place-items:center; width:30px; height:30px; border-radius:50%; background:var(--avatar); color:var(--avatar-ink); font-weight:800; font-size:12px}
+
+.title{margin:10px 0 4px; font-size:32px; line-height:1.1; font-weight:800; letter-spacing:-.02em}
+.lede{margin:0 0 14px; color:var(--ink-2); font-size:15px}
+.status{display:flex; flex-wrap:wrap; gap:8px; margin:0 0 18px}
+.pill{display:inline-flex; align-items:center; gap:6px; padding:6px 11px; border-radius:999px; font-size:13px; font-weight:700; background:var(--surface); box-shadow:0 0 0 1px var(--line); color:var(--ink-2)}
+.pill--on{background:var(--pos-soft); box-shadow:none; color:var(--pos)}
+.pill--on i{font-size:8px}
+.pill--amber{background:var(--amber-2); box-shadow:none; color:var(--amber-ink)}
+.h2{display:flex; align-items:baseline; justify-content:space-between; gap:10px; margin:22px 4px 8px; font-size:13px; font-weight:800; letter-spacing:.06em; text-transform:uppercase; color:var(--ink-2)}
+.h2 span{text-transform:none; letter-spacing:0; font-weight:600}
+.card{background:var(--surface); border-radius:var(--radius); box-shadow:0 0 0 1px var(--line)}
+.link{border:0; background:none; padding:0; color:var(--accent-ink); font-weight:700; font-size:14px}
+.link i{margin-right:4px}
+.muted{color:var(--ink-2)}
+
+/* thumbs */
+.thumb{flex:none; display:grid; place-items:center; width:44px; height:44px; border-radius:12px; color:#fff; font-size:17px; box-shadow:inset 0 0 0 1px rgba(0,0,0,.05)}
+.thumb--sm{width:28px; height:28px; border-radius:8px; font-size:12px}
+.thumb--xs{width:22px; height:22px; border-radius:7px; font-size:10px; box-shadow:0 0 0 2px var(--surface)}
+.t1{background:linear-gradient(140deg,#E08A3C,#B94421)} .t2{background:linear-gradient(140deg,#E7B64B,#C27A16)}
+.t3{background:linear-gradient(140deg,#6FB07A,#2F7A4C)} .t4{background:linear-gradient(140deg,#D9A26A,#8C5A2B)}
+.t5{background:linear-gradient(140deg,#F08C8C,#C0414E)} .t6{background:linear-gradient(140deg,#F2C14E,#E08A1E)}
+.t7{background:linear-gradient(140deg,#6AA8C8,#2C6A8E)}
+
+/* stepper */
+.step{display:inline-flex; align-items:center; border-radius:10px; background:var(--fill)}
+.step button{display:grid; place-items:center; width:32px; height:32px; border:0; background:none; border-radius:10px; color:var(--accent-ink); font-size:13px}
+.step button:active{background:var(--accent-soft)}
+.step b{min-width:20px; text-align:center; font-variant-numeric:tabular-nums; font-size:15px}
+
+/* meal line (chosen) */
+.line{display:flex; align-items:center; gap:12px; padding:10px 12px}
+.line + .line{border-top:1px solid var(--line)}
+.line__main{flex:1; min-width:0}
+.line__name{display:block; font-weight:700; font-size:15px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.line__sub{display:block; color:var(--ink-2); font-size:13px; font-variant-numeric:tabular-nums}
+
+/* meal option (picker) */
+.opt{position:relative; display:flex; align-items:center; gap:12px; width:100%; padding:10px 12px; border:0; background:none; text-align:left}
+.opt + .opt{border-top:1px solid var(--line)}
+.opt:active{background:var(--fill)}
+.opt__plus{display:grid; place-items:center; width:32px; height:32px; border-radius:50%; background:var(--accent-soft); color:var(--accent-ink); font-size:13px}
+.opt.is-in .opt__plus{background:var(--accent); color:var(--on-accent); font-weight:800; font-size:14px}
+.opt[disabled]{opacity:.45; cursor:not-allowed}
+
+.menu-line{display:flex; gap:10px; align-items:flex-start; padding:12px 14px; border-radius:12px; background:var(--amber-2); color:var(--amber-ink); font-size:14px}
+.menu-line i{margin-top:2px}
+.menu-line b{display:block; font-size:12px; letter-spacing:.06em; text-transform:uppercase}
+
+.empty{padding:22px 16px; text-align:center; color:var(--ink-2); font-size:14px}
+.empty i{display:block; margin-bottom:6px; font-size:22px; color:var(--ink-3)}
+
+/* action bar */
+.bar{display:flex; align-items:center; gap:14px; padding:12px 16px 30px; background:var(--bar); backdrop-filter:blur(16px); border-top:1px solid var(--line)}
+.desk .bar{padding:14px 36px}
+.desk .toast{bottom:100px}
+.bar__thumbs{display:flex}
+.bar__thumbs .thumb{margin-left:-7px} .bar__thumbs .thumb:first-child{margin-left:0}
+.bar__sum{flex:1; min-width:0}
+.bar__sum b{display:block; font-size:18px; font-variant-numeric:tabular-nums}
+.bar__sum b small{font-size:13px; color:var(--ink-2); font-weight:600}
+.bar__sum span{display:block; font-size:12.5px; color:var(--ink-2); white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.btn{display:inline-flex; align-items:center; justify-content:center; gap:8px; min-height:50px; padding:0 22px; border:0; border-radius:var(--radius-control); background:var(--accent); color:var(--on-accent)!important; font-weight:800; font-size:16px; box-shadow:0 12px 20px -14px var(--accent)}
+.btn:hover{background:var(--accent-hover)}
+.btn--ghost{background:var(--fill); color:var(--ink)!important; box-shadow:none}
+.btn--ghost:hover{background:var(--accent-soft)}
+
+/* pay with (same as the single-day order footer) */
+.bar{display:grid; grid-template-columns:minmax(0,1fr) auto; gap:10px 12px}
+.bar__sumbtn{display:flex; align-items:center; gap:12px; min-width:0; border:0; background:none; padding:0; text-align:left}
+.bar__sum span i{margin-left:3px}
+.paywith{grid-column:1 / -1; display:grid; grid-auto-flow:column; grid-auto-columns:minmax(0,1fr); gap:8px}
+.paywith__opt{position:relative; display:flex; align-items:center; gap:10px; min-width:0; min-height:56px; padding:8px 10px 8px 9px; border:0; border-radius:14px; background:var(--surface); box-shadow:inset 0 0 0 1px var(--line); text-align:left; transition:box-shadow .16s,background-color .16s,transform .12s}
+.paywith__opt:active{transform:scale(.98)}
+.paywith__icon{display:grid; place-items:center; flex:none; width:38px; height:38px; border-radius:50%; background:var(--accent-soft); color:var(--accent-ink); font-size:15px}
+.paywith__opt .avatar{width:38px; height:38px; font-size:13px}
+.paywith__text{display:flex; flex-direction:column; min-width:0}
+.paywith__text b{font-size:14.5px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.paywith__text small{color:var(--ink-2); font-size:12.5px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; font-variant-numeric:tabular-nums}
+.paywith__check{position:absolute; top:-7px; right:-7px; border-radius:50%; background:var(--surface); color:var(--accent); font-size:20px; line-height:1; opacity:0; transform:scale(.6); transition:.16s}
+.paywith__opt[aria-checked="true"]{background:color-mix(in oklab,var(--surface),var(--accent) 8%); box-shadow:inset 0 0 0 2px var(--accent)}
+.paywith__opt[aria-checked="true"] .paywith__check{opacity:1; transform:scale(1)}
+.paywith__opt[aria-checked="true"] .paywith__icon{background:var(--accent); color:var(--on-accent)}
+.paywith__opt[aria-checked="true"] .avatar{box-shadow:0 0 0 2px var(--surface),0 0 0 4px var(--accent)}
+.paywith__opt:disabled{cursor:not-allowed; opacity:.6}
+.paywith__opt:disabled small{color:var(--neg)}
+.actions{grid-column:1 / -1; display:flex; gap:8px}
+.actions .btn{flex:1 1 auto; white-space:nowrap}
+.actions .btn--tinted{flex:0 0 auto; padding:0 20px; background:var(--accent-soft); color:var(--accent-ink)!important; box-shadow:none}
+.actions .btn--tinted:hover{background:color-mix(in oklab,var(--accent) 18%,var(--surface))}
+.is-desk .bar{grid-template-columns:minmax(0,1fr) minmax(0,380px) auto; align-items:center; gap:16px}
+.is-desk .paywith,.is-desk .actions{grid-column:auto}
+.is-desk .actions .btn{flex:0 0 auto}
+.paymode{grid-column:1 / -1; margin:-2px 2px 0; font-size:12.5px; color:var(--ink-2)}
+.is-desk .paymode{display:none}
+.alert{display:flex; gap:12px; align-items:flex-start; margin:0 0 16px; padding:12px 14px; border-radius:14px; font-size:14px; line-height:1.4}
+.alert > i{margin-top:2px; font-size:17px}
+.alert b{display:block; font-size:15px; margin-bottom:2px}
+.alert--pos{background:var(--pos-soft); color:var(--ink)} .alert--pos > i{color:var(--pos)}
+.alert--warn{background:var(--warn-soft); color:var(--ink)} .alert--warn > i{color:var(--warn)}
+.paylist .line{padding:11px 14px}
+.paylist .line__name{font-size:15px}
+.paylist .amt{font-weight:800; font-variant-numeric:tabular-nums}
+.paylist .off .line__name,.paylist .off .amt{color:var(--ink-3)}
+.toast{position:absolute; left:50%; bottom:200px; transform:translate(-50%,12px); opacity:0; pointer-events:none; padding:10px 16px; border-radius:12px; background:var(--pay-bg); color:var(--pay-ink); font-weight:700; font-size:14px; white-space:nowrap; transition:.25s var(--ease); z-index:20}
+.toast.on{opacity:1; transform:translate(-50%,0)}
+
+/* sheet (B) */
+.veil{position:absolute; inset:0; z-index:30; background:rgba(20,20,15,.42); display:flex; align-items:flex-end; animation:fade .2s}
+.desk .veil{align-items:center; justify-content:center}
+.sheet{width:100%; max-height:82%; overflow:auto; background:var(--bg); border-radius:22px 22px 0 0; padding:8px 16px 30px; animation:up .28s var(--ease)}
+.desk .sheet{width:460px; border-radius:20px; padding:16px 20px 22px}
+.grab{width:38px; height:5px; border-radius:3px; background:var(--ink-3); margin:4px auto 10px; opacity:.5}
+.sheet__bar{display:flex; align-items:center; justify-content:space-between; margin-bottom:10px}
+.sheet__bar h3{margin:0; font-size:19px; font-weight:800}
+@keyframes up{from{transform:translateY(30px); opacity:0}} @keyframes fade{from{opacity:0}}
+
+/* ================= A · Day by day ================= */
+.wk{display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:8px}
+.app:not(.is-desk) .wk{display:flex; overflow-x:auto; margin:0 -16px; padding:2px 16px 6px; scroll-snap-type:x mandatory}
+.app:not(.is-desk) .wk .dt{flex:0 0 108px; scroll-snap-align:start}
+.dt{position:relative; display:flex; flex-direction:column; align-items:flex-start; gap:6px; padding:12px 12px 11px; border:0; border-radius:14px; background:var(--surface); box-shadow:0 0 0 1px var(--line); text-align:left; transition:transform .15s,box-shadow .15s}
+.dt:active{transform:scale(.97)}
+.dt[aria-pressed="true"]{box-shadow:0 0 0 2px var(--accent),0 14px 24px -18px var(--accent)}
+.dt__day{font-weight:800; font-size:16px}
+.dt__date{font-size:12px; color:var(--ink-2); margin-top:-6px}
+.dt__thumbs{display:flex; min-height:22px}
+.dt__thumbs .thumb{margin-left:-6px} .dt__thumbs .thumb:first-child{margin-left:0}
+.dt__total{font-size:13px; font-weight:800; font-variant-numeric:tabular-nums}
+.dt__total.off{color:var(--ink-3); font-weight:700}
+.dt__date.from{color:var(--amber-ink); font-weight:800}
+.dayhead{display:flex; align-items:center; justify-content:space-between; gap:10px; margin:22px 2px 10px}
+.dayhead h2{margin:0; font-size:22px; font-weight:800; letter-spacing:-.01em}
+.dayhead small{display:block; font-size:13px; color:var(--ink-2); font-weight:600}
+.copyrow{display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin:10px 0 0; padding:12px; border-radius:12px; background:var(--accent-soft)}
+.copyrow span{font-size:13px; font-weight:700; margin-right:4px}
+.chip{min-height:36px; padding:0 14px; border:0; border-radius:18px; background:var(--surface); box-shadow:0 0 0 1px var(--line); font-weight:700; font-size:14px}
+.chip[aria-pressed="true"]{background:var(--accent); color:var(--on-accent); box-shadow:none}
+.a-grid{display:grid; gap:0 22px}
+.is-desk .a-grid{grid-template-columns:minmax(0,1.3fr) minmax(0,1fr); align-items:start}
+.is-desk .a-grid > .a-plate{order:2; position:sticky; top:0}
+.plate-foot{display:flex; justify-content:space-between; padding:11px 14px; border-top:1px solid var(--line); font-weight:800; font-variant-numeric:tabular-nums}
+.single{display:flex; gap:10px; align-items:center; margin-top:12px; padding:12px 14px; border-radius:12px; box-shadow:inset 0 0 0 1px var(--line); font-size:13.5px; color:var(--ink-2)}
+.single i{color:var(--accent-ink)}
+
+/* ================= B · Week board ================= */
+.quick{display:flex; gap:8px; flex-wrap:wrap; margin:0 0 6px}
+.board{display:grid; gap:12px}
+.is-desk .board{grid-template-columns:repeat(5,minmax(0,1fr)); align-items:start}
+.dc{overflow:hidden}
+.dc__head{display:flex; align-items:center; gap:10px; padding:12px 14px 10px}
+.dc__badge{display:grid; place-items:center; width:42px; height:42px; border-radius:12px; background:var(--amber); color:#5A3A00; line-height:1; text-align:center}
+.app.dark .dc__badge{color:#3A2A00}
+.dc__badge b{display:block; font-size:16px; font-weight:800} .dc__badge small{font-size:9.5px; font-weight:800; letter-spacing:.06em; text-transform:uppercase}
+.dc__title{flex:1; min-width:0}
+.dc__title b{display:block; font-size:16px}
+.dc__title span{display:block; font-size:12.5px; color:var(--ink-2)}
+.dc__total{font-weight:800; font-variant-numeric:tabular-nums}
+.dc__menu{margin:0 14px 8px; font-size:12.5px; color:var(--amber-ink); display:flex; gap:6px}
+.dc .line{padding:9px 14px}
+.is-desk .dc .line{flex-wrap:wrap; gap:8px}
+.is-desk .dc .line .thumb{display:none}
+.is-desk .dc .line__main{flex-basis:100%}
+.dc__add{display:flex; align-items:center; justify-content:center; gap:8px; width:calc(100% - 20px); margin:8px 10px 10px; min-height:42px; border:1.5px dashed color-mix(in oklab,var(--accent) 45%,var(--line)); border-radius:10px; background:none; color:var(--accent-ink); font-weight:800; font-size:14px}
+.dc__add:hover{background:var(--accent-soft)}
+.dc__more{border:0; background:none; width:32px; height:32px; border-radius:8px; color:var(--ink-2)}
+.dc__more:hover{background:var(--fill)}
+.dc.off .dc__head{opacity:.75}
+.dc__offnote{padding:4px 14px 2px; font-size:13.5px; color:var(--ink-3)}
+.menu-pop{display:flex; flex-wrap:wrap; gap:6px; padding:0 14px 12px}
+.menu-pop .chip{min-height:32px; font-size:13px; padding:0 12px}
+
+/* ================= C · Planner grid ================= */
+.gridwrap{overflow-x:auto; margin:0 -16px; padding:0 16px}
+.is-desk .gridwrap{margin:0; padding:0}
+table.plan{border-collapse:separate; border-spacing:0; width:100%; min-width:560px; background:var(--surface); border-radius:var(--radius); box-shadow:0 0 0 1px var(--line)}
+.plan th,.plan td{padding:8px 6px; text-align:center; border-bottom:1px solid var(--line)}
+.plan tr:last-child td{border-bottom:0}
+.plan thead th{padding:12px 6px 10px; vertical-align:bottom}
+.plan th.mealcol,.plan td.mealcol{position:sticky; left:0; z-index:1; background:var(--surface); text-align:left; padding-left:12px; width:164px; box-shadow:1px 0 0 var(--line)}
+.is-desk .plan th.mealcol,.is-desk .plan td.mealcol{width:280px}
+.plan th.mealcol{border-top-left-radius:var(--radius)}
+.plan .colday b{display:block; font-size:15px; font-weight:800}
+.plan .colday small{display:block; font-size:11.5px; color:var(--ink-2); font-weight:600}
+.plan .colday em{display:block; margin-top:4px; font-style:normal; font-size:11px; color:var(--amber-ink); font-weight:600; max-width:120px; margin-inline:auto; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.app:not(.is-desk) .plan .colday em{display:none}
+.mealcell{display:flex; align-items:center; gap:10px}
+.mealcell .line__name{font-size:14px}
+.cell{position:relative; display:inline-grid; place-items:center; width:44px; height:44px; border:0; border-radius:12px; background:var(--fill); color:var(--ink-3); font-size:13px; transition:transform .12s,background .15s}
+.cell:active{transform:scale(.92)}
+.cell.on{background:var(--accent); color:var(--on-accent); font-weight:800; font-size:16px; box-shadow:0 8px 14px -10px var(--accent)}
+.cell__minus{position:absolute; top:-7px; right:-7px; display:grid; place-items:center; width:20px; height:20px; border-radius:50%; border:2px solid var(--surface); background:var(--ink); color:var(--surface); font-size:9px}
+.cell.na{background:none; color:var(--ink-3); cursor:default}
+.plan tfoot td{background:var(--amber-2); font-weight:800; font-size:13.5px; font-variant-numeric:tabular-nums; color:var(--amber-ink)}
+.plan tfoot td.mealcol{background:var(--amber-2)}
+.plan tfoot tr td:first-child{border-bottom-left-radius:var(--radius)}
+.plan tfoot tr td:last-child{border-bottom-right-radius:var(--radius)}
+.rowall{border:0; background:none; padding:0; font-size:12px; font-weight:700; color:var(--accent-ink)}
+.legend{display:flex; gap:14px; flex-wrap:wrap; margin:10px 2px 0; font-size:12.5px; color:var(--ink-2)}
+.legend i{display:inline-block; width:12px; height:12px; border-radius:4px; vertical-align:-1px; margin-right:5px}
+</style>
+</head>
+<body>
+<div class="host-bar">
+  <b>Weekly order · a different meal each day</b>
+  <div class="seg" id="dirSeg">
+    <button data-dir="A" aria-pressed="true">A · Day by day</button>
+    <button data-dir="B">B · Week board</button>
+    <button data-dir="C">C · Planner grid</button>
+  </div>
+  <div class="seg" id="devSeg">
+    <button data-dev="phone" aria-pressed="true">Phone</button>
+    <button data-dev="desk">Desktop</button>
+  </div>
+  <div class="seg" id="themeSeg">
+    <button data-theme="light" aria-pressed="true">Light</button>
+    <button data-theme="dark">Dark</button>
+  </div>
+  <div class="seg" id="balSeg">
+    <button data-bal="120" aria-pressed="true">Card QAR 120 (enough)</button>
+    <button data-bal="40">Card QAR 40 (short)</button>
+  </div>
+  <button class="seg" style="border:0;padding:7px 12px;font:600 13px system-ui;cursor:pointer;color:inherit" id="resetPaid">Reset paid state</button>
+  <p class="host-note" id="dirNote"></p>
+</div>
+
+<div class="stage"><div class="device" id="device"><div class="app" id="app"></div></div></div>
+
+<script>
+const DAYS = [
+  { iso: 7, short: 'Sun', name: 'Sunday', next: 'Sun 3 Jan', from: true },
+  { iso: 1, short: 'Mon', name: 'Monday', next: 'Mon 28 Dec' },
+  { iso: 2, short: 'Tue', name: 'Tuesday', next: 'Tue 29 Dec' },
+  { iso: 3, short: 'Wed', name: 'Wednesday', next: 'Wed 30 Dec' },
+  { iso: 4, short: 'Thu', name: 'Thursday', next: 'Thu 31 Dec' },
+]
+const MENU = {
+  7: 'Butter chicken · Jeera rice · Kheer',
+  1: 'Pasta arrabbiata · Garlic bread · Fruit',
+  2: 'Grilled hammour · Lemon rice · Jelly',
+  3: 'Chicken shawarma · Fries · Laban',
+  4: 'Beef burger · Potato wedges · Brownie',
+}
+const MEALS = [
+  { id: 1, name: 'Hot Meal Box', price: 18, t: 't1', icon: 'cutlery', days: [7, 1, 2, 3, 4] },
+  { id: 2, name: 'Pasta Box', price: 16, t: 't2', icon: 'spoon', days: [1, 3] },
+  { id: 3, name: 'Veggie Wrap', price: 12, t: 't3', icon: 'leaf', days: [7, 1, 2, 3, 4] },
+  { id: 4, name: 'Sandwich Combo', price: 14, t: 't4', icon: 'coffee', days: [7, 1, 2, 3, 4] },
+  { id: 7, name: 'Grilled Fish Plate', price: 20, t: 't7', icon: 'fire', days: [2] },
+  { id: 5, name: 'Fruit Cup', price: 6, t: 't5', icon: 'lemon-o', days: [7, 1, 2, 3, 4] },
+  { id: 6, name: 'Fresh Juice', price: 5, t: 't6', icon: 'glass', days: [7, 1, 2, 3, 4] },
+]
+const NOTES = {
+  A: 'A · Day by day — a week strip of five day tiles (each shows its plate + day total). Tap a day, add meals to it, copy it to other days with one tap. Desktop: picker left, the day\'s plate right.',
+  B: 'B · Week board — every day is its own card with its meals and steppers; "+ Add meal" opens a picker for that day only. Quick fills: "Same as Sunday every day", "Clear week". Desktop: five columns side by side.',
+  C: 'C · Planner grid — meals down the side, days across. Tap a cell to add one (tap again for two), the small × takes one off. Fastest for "the same meal most days". Phone scrolls sideways with the meal column pinned.',
+}
+const S = {
+  dir: 'A', dev: 'phone', theme: 'light', bal: 120, payBy: 'card', paid: 0, dirty: false, paySheet: false, sel: 1, copy: false, copyTo: [], sheet: null, more: null,
+  plan: { 7: { 1: 1, 6: 1 }, 1: { 2: 1, 5: 1 }, 2: { 7: 1 }, 3: { 1: 1, 6: 1 }, 4: {} },
+}
+const app = document.getElementById('app')
+const money = (n) => 'QAR ' + n.toFixed(2)
+const meal = (id) => MEALS.find((m) => m.id === +id)
+const day = (iso) => DAYS.find((d) => d.iso === +iso)
+const served = (m, iso) => m.days.includes(+iso)
+const lines = (iso) => Object.entries(S.plan[iso]).filter(([, q]) => q > 0).map(([id, q]) => ({ m: meal(id), q }))
+const dayTotal = (iso) => lines(iso).reduce((s, l) => s + l.m.price * l.q, 0)
+const weekTotal = () => DAYS.reduce((s, d) => s + dayTotal(d.iso), 0)
+const daysOn = () => DAYS.filter((d) => lines(d.iso).length)
+const thumb = (m, size = '') => `<span class="thumb ${size} ${m.t}"><i class="fa fa-${m.icon}"></i></span>`
+const step = (iso, m, q) => `<span class="step"><button data-act="dec" data-d="${iso}" data-m="${m.id}" aria-label="One less"><i class="fa fa-${q > 1 ? 'minus' : 'trash-o'}"></i></button><b>${q}</b><button data-act="inc" data-d="${iso}" data-m="${m.id}" aria-label="One more"><i class="fa fa-plus"></i></button></span>`
+
+let toastTimer
+function toast(text) {
+  const el = app.querySelector('.toast')
+  el.textContent = text
+  el.classList.add('on')
+  clearTimeout(toastTimer)
+  toastTimer = setTimeout(() => el.classList.remove('on'), 2200)
+}
+function setQty(iso, id, q) {
+  S.plan[iso][id] = Math.max(0, Math.min(10, q))
+  if (!S.plan[iso][id]) delete S.plan[iso][id]
+}
+function copyDay(from, targets) {
+  const skipped = new Set()
+  targets.forEach((to) => {
+    S.plan[to] = {}
+    lines(from).forEach(({ m, q }) => (served(m, to) ? (S.plan[to][m.id] = q) : skipped.add(m.name)))
+  })
+  return skipped.size ? ` · ${[...skipped].join(', ')} isn't served every day` : ''
+}
+
+/* ---------- shared pieces ---------- */
+function head() {
+  const on = daysOn().length
+  return `
+    <div class="topbar">
+      <button class="back"><i class="fa fa-angle-left" style="font-size:22px"></i> Meals</button>
+      <span class="kid"><span class="avatar">AR</span>Aisha</span>
+    </div>`
+    + `<div class="scroll"><div class="wrap">
+      <h1 class="title">Weekly order</h1>
+      <p class="lede">Choose a meal for each school day. It's ordered every week until you pause it, and you can change any day whenever you need.</p>
+      <div class="status">
+        <span class="pill pill--on"><i class="fa fa-circle"></i> Active</span>
+        <span class="pill"><i class="fa fa-calendar-check-o"></i> ${on} of ${DAYS.length} days</span>
+        ${S.paid ? '<span class="pill pill--on"><i class="fa fa-check"></i> Paid to 3 Jan</span>' : ''}
+        <span class="pill pill--amber"><i class="fa fa-clock-o"></i> Changes start Mon 28 Dec</span>
+      </div>
+      ${S.paid ? `<div class="alert alert--pos"><i class="fa fa-check-circle"></i><span><b>Paid · ${money(S.paid)} for 28 Dec – 3 Jan</b>Changing a paid day before its orders close puts it back on Aisha's card and takes the new total. From 4 Jan each day is paid from the card when it closes, or pay the next week here.</span></div>` : ''}`
+}
+const PAY_ORDER = [1, 2, 3, 4, 7]
+const bankOk = true
+const cardMoney = () => S.bal + S.paid
+const cardCovers = () => cardMoney() + 0.001 >= weekTotal()
+const byBank = () => S.payBy === 'bank' || !cardCovers()
+function foot() {
+  const all = DAYS.flatMap((d) => lines(d.iso).map((l) => l.m))
+  const uniq = [...new Map(all.map((m) => [m.id, m])).values()].slice(0, 3)
+  const n = daysOn().length
+  const total = weekTotal()
+  const covers = cardCovers()
+  const desk = S.dev === 'desk'
+  const payLabel = S.paid ? 'Save changes' : byBank() ? (desk ? 'Save and pay by bank card' : 'Pay by bank card') : `Pay ${money(total)}`
+  return `</div></div>
+    <footer class="bar">
+      <button class="bar__sumbtn" data-act="paysheet" aria-label="See what this week costs">
+        <span class="bar__thumbs">${uniq.map((m) => thumb(m, 'thumb--sm')).join('')}</span>
+        <span class="bar__sum"><b>${money(total)}<small> /wk</small></b><span>28 Dec – 3 Jan · ${n} day${n === 1 ? '' : 's'}<i class="fa fa-angle-up"></i></span></span>
+      </button>
+      <div class="paywith" role="radiogroup" aria-label="Pay with">
+        <button class="paywith__opt" role="radio" data-act="payby" data-v="card" aria-checked="${!byBank() && covers}" ${covers ? '' : 'disabled'} title="${covers ? "Pay from Aisha's card" : 'Not enough on the card for this week'}">
+          <span class="avatar">AR</span>
+          <span class="paywith__text"><b>Aisha's card</b><small>${covers ? money(S.bal) : 'Short · ' + money(S.bal)}</small></span>
+          <i class="fa fa-check-circle paywith__check"></i>
+        </button>
+        <button class="paywith__opt" role="radio" data-act="payby" data-v="bank" aria-checked="${byBank()}" title="Pay on the bank's secure page">
+          <span class="paywith__icon"><i class="fa fa-university"></i></span>
+          <span class="paywith__text"><b>Bank card</b><small>Secure bank page</small></span>
+          <i class="fa fa-check-circle paywith__check"></i>
+        </button>
+      </div>
+      <div class="actions">
+        ${S.paid ? '' : `<button class="btn btn--tinted" data-act="saveonly" title="Save the plan; each day is paid from the card when its orders close">Save</button>`}
+        <button class="btn" data-act="pay" ${S.paid && !S.dirty ? 'disabled style="opacity:.55"' : ''}>${payLabel}</button>
+      </div>
+      ${S.paid ? '' : `<p class="paymode">${byBank() ? 'Pay the whole week now on the bank page' : 'Pay the whole week now'}, or <b>Save</b> and each day is paid from the card when it closes.</p>`}
+    </footer>
+    ${S.paySheet ? paySheet() : ''}
+    <div class="toast"></div>`
+}
+function paySheet() {
+  return `<div class="veil" data-act="closepay"><div class="sheet" onclick="event.stopPropagation()">
+    <div class="grab"></div>
+    <div class="sheet__bar"><h3>This week · 28 Dec – 3 Jan</h3><button class="link" data-act="closepay">Done</button></div>
+    <div class="card paylist">${PAY_ORDER.map((iso) => {
+      const d = day(iso), ls = lines(iso)
+      return `<div class="line ${ls.length ? '' : 'off'}"><span class="line__main"><span class="line__name">${d.next}</span>
+        <span class="line__sub">${ls.length ? ls.map((l) => (l.q > 1 ? l.q + ' × ' : '') + l.m.name).join(' · ') : 'No meal'}</span></span>
+        <span class="amt">${ls.length ? money(dayTotal(iso)) : '—'}</span></div>`
+    }).join('')}
+      <div class="plate-foot"><span>Week total</span><span>${money(weekTotal())}</span></div></div>
+    <p class="muted" style="font-size:13px;margin:12px 4px 0"><i class="fa fa-info-circle"></i> Pay now and the whole week is taken at once. Choose <b>Save</b> instead and each day is paid from Aisha's card when its orders close; a day the card can't cover isn't ordered.</p>
+  </div></div>`
+}
+
+/* ---------- A · Day by day ---------- */
+function renderA() {
+  const d = day(S.sel)
+  const ls = lines(d.iso)
+  const tiles = DAYS.map((x) => {
+    const xs = lines(x.iso)
+    return `<button class="dt" data-act="sel" data-d="${x.iso}" aria-pressed="${x.iso === S.sel}">
+      <span class="dt__day">${x.short}</span><span class="dt__date ${x.from ? 'from' : ''}">${x.from ? 'from ' : ''}${x.next.slice(4)}</span>
+      <span class="dt__thumbs">${xs.slice(0, 3).map((l) => thumb(l.m, 'thumb--xs')).join('')}</span>
+      <span class="dt__total ${xs.length ? '' : 'off'}">${xs.length ? money(dayTotal(x.iso)) : 'No meal'}</span>
+    </button>`
+  }).join('')
+  const others = DAYS.filter((x) => x.iso !== d.iso)
+  const copy = S.copy ? `<div class="copyrow"><span>Copy ${d.short} to</span>
+      ${others.map((x) => `<button class="chip" data-act="copyto" data-d="${x.iso}" aria-pressed="${S.copyTo.includes(x.iso)}">${x.short}</button>`).join('')}
+      <button class="chip" data-act="copyall">All</button>
+      <button class="btn" style="min-height:36px;padding:0 14px;font-size:14px;margin-left:auto" data-act="copygo" ${S.copyTo.length ? '' : 'disabled style="opacity:.5"'}>Copy</button></div>` : ''
+  const plate = `<section class="a-plate">
+      <h3 class="h2">${d.short}'s plate <span>${ls.length ? money(dayTotal(d.iso)) : ''}</span></h3>
+      <div class="card">${ls.length
+        ? ls.map(({ m, q }) => `<div class="line">${thumb(m)}<span class="line__main"><span class="line__name">${m.name}</span><span class="line__sub">${money(m.price)}</span></span>${step(d.iso, m, q)}</div>`).join('')
+          + `<div class="plate-foot"><span>${d.name}</span><span>${money(dayTotal(d.iso))}</span></div>`
+        : `<div class="empty"><i class="fa fa-cutlery"></i>No meal on ${d.name}s. Add one below, or leave it empty.</div>`}</div>
+      <div class="single"><i class="fa fa-calendar-o"></i><span>Just one ${d.name} different? <button class="link">Change ${d.next} only</button></span></div>
+    </section>`
+  const picker = `<section>
+      <h3 class="h2">Add to ${d.name} <span>tap to add</span></h3>
+      <div class="menu-line" style="margin-bottom:10px"><i class="fa fa-book"></i><span><b>On the menu</b>${MENU[d.iso]}</span></div>
+      <div class="card">${MEALS.map((m) => {
+        const q = S.plan[d.iso][m.id] || 0
+        const ok = served(m, d.iso)
+        return `<button class="opt ${q ? 'is-in' : ''}" data-act="inc" data-d="${d.iso}" data-m="${m.id}" ${ok ? '' : 'disabled'}>${thumb(m)}
+          <span class="line__main"><span class="line__name">${m.name}</span><span class="line__sub">${ok ? money(m.price) : 'Not served on ' + d.name + 's'}</span></span>
+          <span class="opt__plus">${q ? q : '<i class="fa fa-plus"></i>'}</span></button>`
+      }).join('')}</div>
+    </section>`
+  return head() + `<div class="wk">${tiles}</div>
+    <div class="dayhead"><div><h2>${d.name}</h2><small>Next: ${d.next}${d.from ? ' · this Sunday has closed' : ''}</small></div>
+      <div style="display:flex;gap:14px">
+        <button class="link" data-act="copy"><i class="fa fa-files-o"></i>Copy to…</button>
+        ${ls.length ? `<button class="link" style="color:var(--ink-2)" data-act="clear" data-d="${d.iso}"><i class="fa fa-ban"></i>No meal</button>` : ''}
+      </div></div>
+    ${copy}
+    <div class="a-grid">${plate}${picker}</div>` + foot()
+}
+
+/* ---------- B · Week board ---------- */
+function renderB() {
+  const cards = DAYS.map((d) => {
+    const ls = lines(d.iso)
+    return `<article class="card dc ${ls.length ? '' : 'off'}">
+      <div class="dc__head">
+        <span class="dc__badge"><span><small>${d.short}</small><b>${d.next.split(' ')[1]}</b></span></span>
+        <span class="dc__title"><b>${d.name}</b><span>${d.from ? 'From next week' : ls.length ? ls.reduce((s, l) => s + l.q, 0) + ' item' + (ls.reduce((s, l) => s + l.q, 0) === 1 ? '' : 's') : 'Nothing yet'}</span></span>
+        ${S.dev === 'desk' ? '' : `<span class="dc__total">${ls.length ? money(dayTotal(d.iso)) : ''}</span>`}
+        <button class="dc__more" data-act="more" data-d="${d.iso}" aria-label="More"><i class="fa fa-ellipsis-h"></i></button>
+      </div>
+      ${S.more === d.iso ? `<div class="menu-pop">
+          <button class="chip" data-act="copyb" data-d="${d.iso}"><i class="fa fa-files-o"></i>&nbsp;Copy to every day</button>
+          <button class="chip" data-act="clear" data-d="${d.iso}"><i class="fa fa-ban"></i>&nbsp;No meal</button>
+          <button class="chip"><i class="fa fa-calendar-o"></i>&nbsp;${d.next} only</button></div>` : ''}
+      <div class="dc__menu"><i class="fa fa-book"></i><span>${MENU[d.iso]}</span></div>
+      ${ls.length ? ls.map(({ m, q }) => `<div class="line">${thumb(m, 'thumb--sm')}<span class="line__main"><span class="line__name">${m.name}</span><span class="line__sub">${money(m.price)}</span></span>${step(d.iso, m, q)}</div>`).join('')
+        : '<div class="dc__offnote">No meal this day</div>'}
+      ${S.dev === 'desk' && ls.length ? `<div class="plate-foot" style="font-size:14px"><span>Day</span><span>${money(dayTotal(d.iso))}</span></div>` : ''}
+      <button class="dc__add" data-act="sheet" data-d="${d.iso}"><i class="fa fa-plus"></i> ${ls.length ? 'Add meal' : 'Choose a meal'}</button>
+    </article>`
+  }).join('')
+  let sheet = ''
+  if (S.sheet) {
+    const d = day(S.sheet)
+    sheet = `<div class="veil" data-act="close"><div class="sheet" onclick="event.stopPropagation()">
+      <div class="grab"></div>
+      <div class="sheet__bar"><h3>${d.name}'s meals</h3><button class="link" data-act="close">Done</button></div>
+      <div class="menu-line" style="margin-bottom:10px"><i class="fa fa-book"></i><span><b>On the menu</b>${MENU[d.iso]}</span></div>
+      <div class="card">${MEALS.filter((m) => served(m, d.iso)).map((m) => {
+        const q = S.plan[d.iso][m.id] || 0
+        return `<button class="opt ${q ? 'is-in' : ''}" data-act="inc" data-d="${d.iso}" data-m="${m.id}">${thumb(m)}
+          <span class="line__main"><span class="line__name">${m.name}</span><span class="line__sub">${money(m.price)}</span></span>
+          <span class="opt__plus">${q ? q : '<i class="fa fa-plus"></i>'}</span></button>`
+      }).join('')}</div>
+      <p class="muted" style="font-size:13px;margin:12px 4px 0">${d.name} total <b style="color:var(--ink)">${money(dayTotal(d.iso))}</b></p>
+    </div></div>`
+  }
+  return head() + `<div class="quick">
+      <button class="chip" data-act="copyb" data-d="7"><i class="fa fa-repeat"></i>&nbsp; Sunday's meals every day</button>
+      <button class="chip" data-act="clearweek"><i class="fa fa-eraser"></i>&nbsp; Clear week</button>
+    </div>
+    <h3 class="h2">This week's plan <span>tap a day to change it</span></h3>
+    <div class="board">${cards}</div>` + foot() + sheet
+}
+
+/* ---------- C · Planner grid ---------- */
+function renderC() {
+  const rows = MEALS.map((m) => `<tr>
+      <td class="mealcol"><span class="mealcell">${thumb(m, 'thumb--sm')}<span class="line__main"><span class="line__name">${m.name}</span>
+        <span class="line__sub">${money(m.price)}${m.days.length === DAYS.length ? ` · <button class="rowall" data-act="rowall" data-m="${m.id}">every day</button>` : ''}</span></span></span></td>
+      ${DAYS.map((d) => {
+        if (!served(m, d.iso)) return '<td><span class="cell na" title="Not served">—</span></td>'
+        const q = S.plan[d.iso][m.id] || 0
+        return `<td><button class="cell ${q ? 'on' : ''}" data-act="inc" data-d="${d.iso}" data-m="${m.id}" aria-label="${m.name} on ${d.name}">${q || '<i class="fa fa-plus"></i>'}${q ? `<span class="cell__minus" data-act="dec" data-d="${d.iso}" data-m="${m.id}"><i class="fa fa-times"></i></span>` : ''}</button></td>`
+      }).join('')}
+    </tr>`).join('')
+  return head() + `<h3 class="h2">Meals × days <span>tap a box to add</span></h3>
+    <div class="gridwrap"><table class="plan">
+      <thead><tr><th class="mealcol"><span class="muted" style="font-size:12px;font-weight:800;letter-spacing:.06em;text-transform:uppercase">Meal</span></th>
+        ${DAYS.map((d) => `<th class="colday"><b>${d.short}</b><small>${d.from ? 'from ' : ''}${d.next.slice(4)}</small><em title="${MENU[d.iso]}">${MENU[d.iso]}</em></th>`).join('')}</tr></thead>
+      <tbody>${rows}</tbody>
+      <tfoot><tr><td class="mealcol">Day total</td>${DAYS.map((d) => `<td>${dayTotal(d.iso) ? money(dayTotal(d.iso)).replace('QAR ', '') : '—'}</td>`).join('')}</tr></tfoot>
+    </table></div>
+    <div class="legend"><span><i style="background:var(--accent)"></i>Ordered (number = how many)</span><span><i style="background:var(--fill)"></i>Tap to add</span><span>— not served that day</span></div>
+    <div class="single" style="margin-top:16px"><i class="fa fa-calendar-o"></i><span>Need one date different? Open it from <button class="link">Meals</button> — the weekly plan stays as it is.</span></div>` + foot()
+}
+
+function render() {
+  app.className = 'app' + (S.theme === 'dark' ? ' dark' : '') + (S.dev === 'desk' ? ' is-desk' : '')
+  document.getElementById('device').className = 'device' + (S.dev === 'desk' ? ' desk' : '')
+  document.body.classList.toggle('dark-host', S.theme === 'dark')
+  document.getElementById('dirNote').textContent = NOTES[S.dir]
+  const y = app.querySelector('.scroll')?.scrollTop || 0
+  app.innerHTML = { A: renderA, B: renderB, C: renderC }[S.dir]()
+  const sc = app.querySelector('.scroll'); if (sc) sc.scrollTop = y
+}
+
+app.addEventListener('click', (e) => {
+  const t = e.target.closest('[data-act]')
+  if (!t) return
+  e.stopPropagation()
+  const { act, d, m } = t.dataset
+  let msg = ''
+  if (['inc', 'dec', 'clear', 'clearweek', 'copygo', 'copyb', 'rowall'].includes(act)) S.dirty = true
+  switch (act) {
+    case 'sel': S.sel = +d; S.copy = false; S.copyTo = []; break
+    case 'inc': setQty(d, m, (S.plan[d][m] || 0) + 1); break
+    case 'dec': setQty(d, m, (S.plan[d][m] || 0) - 1); break
+    case 'clear': S.plan[d] = {}; S.more = null; msg = `${day(d).name}: no meal`; break
+    case 'clearweek': DAYS.forEach((x) => (S.plan[x.iso] = {})); msg = 'Week cleared'; break
+    case 'copy': S.copy = !S.copy; S.copyTo = []; break
+    case 'copyto': S.copyTo = S.copyTo.includes(+d) ? S.copyTo.filter((x) => x !== +d) : [...S.copyTo, +d]; break
+    case 'copyall': S.copyTo = DAYS.filter((x) => x.iso !== S.sel).map((x) => x.iso); break
+    case 'copygo': if (!S.copyTo.length) return; msg = `Copied to ${S.copyTo.map((x) => day(x).short).join(', ')}` + copyDay(S.sel, S.copyTo); S.copy = false; S.copyTo = []; break
+    case 'copyb': msg = `${day(d).name}'s meals on every day` + copyDay(+d, DAYS.filter((x) => x.iso !== +d).map((x) => x.iso)); S.more = null; break
+    case 'more': S.more = S.more === +d ? null : +d; break
+    case 'sheet': S.sheet = +d; break
+    case 'close': S.sheet = null; break
+    case 'rowall': DAYS.forEach((x) => { if (!S.plan[x.iso][m]) S.plan[x.iso][m] = 1 }); msg = `${meal(m).name} every day`; break
+    case 'payby': S.payBy = t.dataset.v; break
+    case 'paysheet': S.paySheet = true; break
+    case 'closepay': S.paySheet = false; break
+    case 'saveonly': S.dirty = false; msg = 'Saved · each day is paid from the card when it closes'; break
+    case 'pay':
+      if (S.paid) { const diff = weekTotal() - S.paid; S.bal -= diff; S.paid = weekTotal(); S.dirty = false; msg = diff >= 0 ? `Changes saved · ${money(diff)} more from the card` : `Changes saved · ${money(-diff)} back on the card`; break }
+      if (byBank()) { msg = "Going to the bank's secure page…"; break }
+      S.paid = weekTotal(); S.bal -= S.paid; S.dirty = false; msg = `Paid ${money(S.paid)} from Aisha's card`; break
+  }
+  render()
+  if (msg) toast(msg)
+})
+
+function seg(id, key, attr) {
+  document.getElementById(id).addEventListener('click', (e) => {
+    const b = e.target.closest('button'); if (!b) return
+    S[key] = b.dataset[attr]; S.sheet = null; S.more = null
+    document.querySelectorAll(`#${id} button`).forEach((x) => x.setAttribute('aria-pressed', x === b))
+    render()
+  })
+}
+document.getElementById('balSeg').addEventListener('click', (e) => {
+  const b = e.target.closest('button'); if (!b) return
+  S.bal = +b.dataset.bal; S.paid = 0; S.payBy = 'card'
+  document.querySelectorAll('#balSeg button').forEach((x) => x.setAttribute('aria-pressed', x === b))
+  render()
+})
+document.getElementById('resetPaid').addEventListener('click', () => { S.paid = 0; S.dirty = false; S.bal = +document.querySelector('#balSeg [aria-pressed="true"]').dataset.bal; render() })
+seg('dirSeg', 'dir', 'dir'); seg('devSeg', 'dev', 'dev'); seg('themeSeg', 'theme', 'theme')
+render()
+</script>
+</body>
+</html>

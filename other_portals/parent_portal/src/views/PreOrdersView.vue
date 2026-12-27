@@ -67,6 +67,20 @@ function mealName(order) {
   return names.join(', ') || 'Meal'
 }
 
+/** The weekly order's meals: one name when every day has the same, else that the days differ. */
+function weeklyMeals(weekly) {
+  const days = (weekly.plan || []).filter((day) => day.items.length)
+  const kinds = new Set(days.map((day) => JSON.stringify(day.items.map((item) => [item.product_id, item.quantity]))))
+  return kinds.size === 1 ? mealName(days[0]) : 'A different meal each day'
+}
+
+/** "Sun, Mon, Wed · QAR 34.00 a week · This week paid" */
+function weeklyLine(weekly) {
+  const week = weekly.week
+  const paidState = weekly.status !== 'active' || !week?.days?.length ? '' : week.due <= 0 ? ' · This week paid' : week.paid > 0 ? ` · ${money(week.due)} left this week` : ''
+  return `${weekdaysLabel(weekly.weekdays)} · ${money(weekly.total)} a week${paidState}`
+}
+
 async function load() {
   status.value = 'loading'
   try {
@@ -205,9 +219,9 @@ onMounted(load)
         </span>
         <div class="pp-weekly__main">
           <small>Every week</small>
-          <b>{{ schedule.weekly ? mealName(schedule.weekly) : 'No weekly order' }}</b>
-          <span v-if="schedule.weekly">{{ weekdaysLabel(schedule.weekly.weekdays) }} · {{ money(schedule.weekly.total) }} a day</span>
-          <span v-else>Pick the meal and the days once, and it's ordered for you each week.</span>
+          <b>{{ schedule.weekly ? weeklyMeals(schedule.weekly) : 'No weekly order' }}</b>
+          <span v-if="schedule.weekly">{{ weeklyLine(schedule.weekly) }}</span>
+          <span v-else>Pick a meal for each day once, and it's ordered for you each week.</span>
         </div>
         <span v-if="schedule.weekly?.status === 'paused'" class="pp-tag pp-tag--warn">Paused</span>
         <RouterLink class="pp-btn pp-btn--ghost pp-btn--auto" :to="{ name: 'pre-order-weekly', params: { id } }">
@@ -254,8 +268,8 @@ onMounted(load)
             <template v-if="schedule.weekly">
               <span class="pp-row__icon" :class="schedule.weekly.status === 'paused' ? 'pp-row__icon--muted' : 'pp-row__icon--pos'"><i class="fa fa-refresh"></i></span>
               <span class="pp-row__main">
-                <span class="pp-row__title">{{ mealName(schedule.weekly) }}</span>
-                <span class="pp-row__sub">{{ weekdaysLabel(schedule.weekly.weekdays) }} · {{ money(schedule.weekly.total) }} a day</span>
+                <span class="pp-row__title">{{ weeklyMeals(schedule.weekly) }}</span>
+                <span class="pp-row__sub">{{ weeklyLine(schedule.weekly) }}</span>
               </span>
               <span class="pp-row__end">
                 <span v-if="schedule.weekly.status === 'paused'" class="pp-tag pp-tag--warn">Paused</span>
@@ -266,7 +280,7 @@ onMounted(load)
               <span class="pp-row__icon pp-row__icon--accent"><i class="fa fa-plus"></i></span>
               <span class="pp-row__main">
                 <span class="pp-row__title">Order every week</span>
-                <span class="pp-row__sub">Pick the meal and days once</span>
+                <span class="pp-row__sub">Pick a meal for each day once</span>
               </span>
               <i class="fa fa-angle-right pp-chev"></i>
             </template>

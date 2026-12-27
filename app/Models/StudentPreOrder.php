@@ -3,13 +3,16 @@
 namespace App\Models;
 
 use App\Traits\BelongsToTenant;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Carbon;
 
 /**
- * A canteen pre-order a parent set up for their child (see the migration).
- * Items only — the card is charged by the sale the till rings up at the tap.
+ * A canteen pre-order a parent set up for their child: the meals for one date, or
+ * the weekly order with its own meals for each school day (`weekdays` = the days
+ * that have meals). Each date is paid by a completed sale (ChargeAction).
  */
 class StudentPreOrder extends Model
 {
@@ -77,5 +80,29 @@ class StudentPreOrder extends Model
     public function isWeekly(): bool
     {
         return $this->type === self::TYPE_WEEKLY;
+    }
+
+    /**
+     * The lines served on [$date]: a weekly order's lines for that weekday, or all of a day order's.
+     *
+     * @return Collection<int, StudentPreOrderItem>
+     */
+    public function itemsOn(Carbon $date): Collection
+    {
+        return $this->itemsForWeekday($date->dayOfWeekIso);
+    }
+
+    /**
+     * A weekly order's lines for one ISO weekday; a day order's lines whatever the day.
+     *
+     * @return Collection<int, StudentPreOrderItem>
+     */
+    public function itemsForWeekday(int $weekday): Collection
+    {
+        $this->loadMissing('items');
+
+        return $this->isWeekly()
+            ? $this->items->where('weekday', $weekday)->values()
+            : $this->items;
     }
 }

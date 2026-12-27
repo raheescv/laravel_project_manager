@@ -60,10 +60,13 @@ export const blockCard = (id, reason) => client.post(`/students/${id}/card/block
  * (a 422 with `errors.confirmable` asks for it).
  * → { topup, payment } where payment is { type: 'qpay', url, method, fields } or { type: 'mpgs', script, session_id }.
  */
-/** `preOrderDate`: pay for that day's pre-order instead; the server charges its exact total and ignores `amount`. */
-export const startTopup = (id, amount, method, confirmPending = false, preOrderDate = null) =>
+/**
+ * `preOrder`: pay for a pre-order instead — a date (that day's order) or 'week' (what is left of the weekly
+ * order's coming week). The server charges its exact total and ignores `amount`.
+ */
+export const startTopup = (id, amount, method, confirmPending = false, preOrder = null) =>
   client.post(`/students/${id}/topups`, {
-    ...(preOrderDate ? { pre_order_date: preOrderDate } : { amount }),
+    ...(preOrder === 'week' ? { pre_order_week: true } : preOrder ? { pre_order_date: preOrder } : { amount }),
     lang: 'En',
     method,
     ...(confirmPending ? { confirm_pending: true } : {}),

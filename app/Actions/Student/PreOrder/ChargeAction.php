@@ -56,7 +56,7 @@ class ChargeAction
                 throw new Exception('Choose the user for pre-order sales in Settings → Student Cards → Canteen.', 1);
             }
 
-            $lines = $this->lines($order, $branchId, $recorder);
+            $lines = $this->lines($order, $date, $branchId, $recorder);
             $total = round(array_sum(array_map(fn (array $line) => $line['total'], $lines)), 2);
 
             if (! $funded && (new GetBalanceAction())->execute($student->id) + 0.001 < $total) {
@@ -109,13 +109,16 @@ class ChargeAction
         return $return;
     }
 
-    /** What paying for [$order] costs now: the same lines and prices the sale will have. */
-    public static function amountFor(StudentPreOrder $order): float
+    /**
+     * What paying for [$order] on [$date] costs now: the same lines and prices the
+     * sale will have. A day order is priced for its own date.
+     */
+    public static function amountFor(StudentPreOrder $order, ?Carbon $date = null): float
     {
-        $order->loadMissing('items');
-        $products = MenuAction::query(StudentSettings::current())->whereIn('id', $order->items->pluck('product_id'))->get()->keyBy('id');
+        $items = $order->itemsOn($date ?? $order->date);
+        $products = MenuAction::query(StudentSettings::current())->whereIn('id', $items->pluck('product_id'))->get()->keyBy('id');
 
-        return round($order->items->sum(function ($item) use ($products) {
+        return round($items->sum(function ($item) use ($products) {
             $product = $products->get($item->product_id);
 
             return $product ? self::lineTotal($product, (int) $item->quantity) : 0;
@@ -131,15 +134,16 @@ class ChargeAction
     }
 
     /**
-     * The order's items as sale lines at today's selling price, from the pre-order
-     * branch's stock. Items taken off the menu since are dropped; none left is an error.
+     * The order's items for [$date] as sale lines at today's selling price, from the
+     * pre-order branch's stock. Items taken off the menu since are dropped; none left
+     * is an error.
      *
      * @return list<array<string, mixed>>
      */
-    private function lines(StudentPreOrder $order, int $branchId, int $recorder): array
+    private function lines(StudentPreOrder $order, Carbon $date, int $branchId, int $recorder): array
     {
-        $order->loadMissing('items');
-        $products = MenuAction::query(StudentSettings::current())->whereIn('id', $order->items->pluck('product_id'))->get()->keyBy('id');
+        $items = $order->itemsOn($date);
+        $products = MenuAction::query(StudentSettings::current())->whereIn('id', $items->pluck('product_id'))->get()->keyBy('id');
         $inventories = Inventory::withoutGlobalScope(AssignedBranchScope::class)
             ->whereIn('product_id', $products->keys())
             ->where('branch_id', $branchId)
@@ -147,7 +151,7 @@ class ChargeAction
             ->pluck('id', 'product_id');
 
         $lines = [];
-        foreach ($order->items as $item) {
+        foreach ($items as $item) {
             $product = $products->get($item->product_id);
             if (! $product) {
                 continue;

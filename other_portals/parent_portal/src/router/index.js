@@ -32,7 +32,7 @@ const router = createRouter({
     { path: '/students/:id(\\d+)/bills/:saleId(\\d+)', name: 'bill', component: () => import('@/views/BillView.vue') },
     { path: '/students/:id(\\d+)/topup', name: 'topup', component: () => import('@/views/TopupView.vue') },
     { path: '/students/:id(\\d+)/pre-orders', name: 'pre-orders', component: () => import('@/views/PreOrdersView.vue') },
-    { path: '/students/:id(\\d+)/pre-orders/weekly', name: 'pre-order-weekly', component: () => import('@/views/PreOrderEditView.vue') },
+    { path: '/students/:id(\\d+)/pre-orders/weekly', name: 'pre-order-weekly', component: () => import('@/views/WeeklyOrderView.vue') },
     {
       path: '/students/:id(\\d+)/pre-orders/days/:date(\\d{4}-\\d{2}-\\d{2})',
       name: 'pre-order-day',

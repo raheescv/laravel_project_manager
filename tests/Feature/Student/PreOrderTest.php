@@ -223,7 +223,7 @@ it('never puts a paid pre-order in the till cart: a tap is a new sale', function
 it('ignores a pre-order id an older till still sends with a sale', function (): void {
     $other = StudentWorld::enrol($this->world, ['name' => 'Other Child', 'card_uid' => '0A0B0C0D', 'guardians' => []]);
     $order = StudentPreOrder::create(['account_id' => $other->id, 'type' => 'weekly', 'weekdays' => [7], 'status' => 'active']);
-    $order->items()->create(['product_id' => $this->world->product->id, 'quantity' => 1, 'tenant_id' => $order->tenant_id]);
+    $order->items()->create(['product_id' => $this->world->product->id, 'weekday' => 7, 'quantity' => 1, 'tenant_id' => $order->tenant_id]);
 
     Sanctum::actingAs($this->world->user);
     $this->postJson($this->world->url('/api/v1/sale'), $this->world->salePayload([

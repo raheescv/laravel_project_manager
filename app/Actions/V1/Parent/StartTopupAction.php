@@ -5,6 +5,8 @@ namespace App\Actions\V1\Parent;
 use App\Actions\Parent\FindStudentAction;
 use App\Actions\QPay\StartPaymentAction;
 use App\Actions\Student\PreOrder\ChargeAction;
+use App\Actions\Student\PreOrder\ForDayAction;
+use App\Actions\Student\PreOrder\WeekAction;
 use App\Exceptions\ParentPortalException;
 use App\Http\Requests\V1\Parent\StartTopupRequest;
 use App\Http\Resources\V1\Parent\TopupResource;
@@ -45,8 +47,16 @@ class StartTopupAction
         $lang = $request->validated('lang') === 'Ar' ? 'Ar' : 'En';
         // An older portal sends no method: the first card type the school offers.
         $gateway = QpayTransaction::METHODS[$request->validated('method') ?: (GetStudentAction::methods()[0]['key'] ?? 'debit')];
-        $preOrder = $request->validated('pre_order_date') ? $this->unpaidPreOrder($student, $request->validated('pre_order_date')) : null;
-        $amount = $preOrder ? ChargeAction::amountFor($preOrder) : (float) $request->validated('amount');
+        $preOrder = match (true) {
+            $request->boolean('pre_order_week') => $this->unpaidWeek($student),
+            (bool) $request->validated('pre_order_date') => $this->unpaidPreOrder($student, $request->validated('pre_order_date')),
+            default => null,
+        };
+        $amount = match (true) {
+            $preOrder?->isWeekly() => WeekAction::due($preOrder),
+            (bool) $preOrder => ChargeAction::amountFor($preOrder),
+            default => (float) $request->validated('amount'),
+        };
         $response = (new StartPaymentAction())->execute($guardian, $student, $amount, $lang, $gateway, $request->boolean('confirm_pending'), $preOrder?->id);
         if (! $response['success']) {
             // A block on an unfinished top-up carries the moment it lifts, so the portal can count
@@ -94,6 +104,24 @@ class StartTopupAction
         }
 
         return $order;
+    }
+
+    /**
+     * The weekly order whose coming week the parent is paying: active, with days
+     * still to pay. What is left to pay is the payment, and the payment pays those
+     * days when it lands (SettleAction).
+     */
+    private function unpaidWeek(Account $student): StudentPreOrder
+    {
+        $weekly = ForDayAction::weekly($student->id);
+        if (! $weekly || $weekly->status !== StudentPreOrder::STATUS_ACTIVE) {
+            throw new ParentPortalException('There is no weekly order to pay. Please save it again.');
+        }
+        if (WeekAction::due($weekly) <= 0) {
+            throw new ParentPortalException('This week is already paid.');
+        }
+
+        return $weekly;
     }
 
     private function qpayForm(StartTopupRequest $request, QpayTransaction $transaction): array

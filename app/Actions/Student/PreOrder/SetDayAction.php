@@ -54,6 +54,11 @@ class SetDayAction
                     }
                 }
 
+                // A day the weekly order already paid goes back on the card when it is skipped.
+                if ($action === self::SKIP) {
+                    WeekAction::refundDate($student->id, $day);
+                }
+
                 if ($action === self::CLEAR) {
                     $order?->forceFill(['status' => StudentPreOrder::STATUS_CANCELLED, 'guardian_id' => $guardian->id])->save();
 

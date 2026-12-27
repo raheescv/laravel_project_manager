@@ -258,24 +258,14 @@ export const tours = {
       text: ({ first }) => `This order is for ${first}. Tap another name to order for a different child.`,
     },
     {
-      target: 'meals',
-      title: 'Choose the meals',
-      text: ({ desktop }) => `${desktop ? 'Click' : 'Tap'} a meal to add it. Tap again to add one more.`,
-    },
-    {
       target: 'weekdays',
-      title: 'Choose the days',
-      text: 'Tap the school days the meal should be ordered on.',
-    },
-    {
-      target: 'cart',
-      title: 'Your order',
-      text: 'What you picked and the price for one day. Use + and − to change how many.',
+      title: 'A meal for each day',
+      text: ({ desktop }) => `Each school day has its own card. ${desktop ? 'Click' : 'Tap'} “Add meal” to choose that day’s meals, and use + and − to change how many. The ··· button copies a day to every day.`,
     },
     {
       target: 'order-bar',
-      title: 'Save the weekly order',
-      text: ({ first }) => `Each day is paid from ${first}’s card when that day’s orders close, so keep some money on the card.`,
+      title: 'Pay now or later',
+      text: ({ first }) => `Pay the whole coming week now from ${first}’s card or by bank card. Or tap Save, and each day is paid from the card when its orders close.`,
     },
   ],
 

@@ -43,16 +43,16 @@ class SummaryAction
             ->keyBy('student_pre_order_id');
 
         $products = Product::query()
-            ->whereIn('id', $resolved->flatMap(fn (StudentPreOrder $order) => $order->items->pluck('product_id'))->unique())
+            ->whereIn('id', $resolved->flatMap(fn (StudentPreOrder $order) => $order->itemsOn($date)->pluck('product_id'))->unique())
             ->get(['id', 'name', 'mrp'])
             ->keyBy('id');
 
         $orders = $resolved
-            ->filter(fn (StudentPreOrder $order) => $order->account && $order->items->isNotEmpty())
-            ->map(function (StudentPreOrder $order) use ($products, $paid, $fallbackBranch) {
+            ->filter(fn (StudentPreOrder $order) => $order->account && $order->itemsOn($date)->isNotEmpty())
+            ->map(function (StudentPreOrder $order) use ($products, $paid, $fallbackBranch, $date) {
                 $detail = $order->account->studentDetail;
                 $sale = $paid->get($order->id)?->sale;
-                $items = $order->items->map(fn ($item) => [
+                $items = $order->itemsOn($date)->map(fn ($item) => [
                     'name' => $products->get($item->product_id)->name ?? 'Item no longer sold',
                     'quantity' => (int) $item->quantity,
                     'price' => round((float) ($products->get($item->product_id)->mrp ?? 0), 2),

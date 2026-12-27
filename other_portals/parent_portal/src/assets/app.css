@@ -1413,3 +1413,62 @@ html.pp-touring{overflow:hidden}
   .pp-terms{margin-left:14px; margin-right:14px}
   .pp-terms__sub,.pp-terms__list,.pp-terms__p{margin-left:0}
 }
+
+/* ---- Weekly order: the week board (docs/html_samples/parent-portal-weekly-order-preview.html, B) ----
+   One card per school day with its own meals. Phones stack the days; with room
+   for them (container query, as for the meal picker) they sit side by side. */
+.pp-wk .pp-largetitle__text p{max-width:62ch}
+.pp-wk-status{display:flex; flex-wrap:wrap; gap:8px; padding:0 16px 14px}
+.pp-wk-pill{display:inline-flex; align-items:center; gap:6px; padding:6px 11px; border-radius:99px; background:var(--surface); box-shadow:inset 0 0 0 1px var(--line); color:var(--ink-2); font-size:13px; font-weight:700}
+.pp-wk-pill--pos{background:var(--pos-soft); box-shadow:none; color:var(--pos)}
+.pp-wk-pill--pos .fa-circle{font-size:8px}
+.pp-wk-pill--warn{background:var(--warn-soft); box-shadow:none; color:var(--warn)}
+.pp-wk-pill--amber{background:var(--amber-2); box-shadow:none; color:var(--amber-ink)}
+.pp-wk-quick{display:flex; flex-wrap:wrap; gap:8px; padding:0 16px 4px}
+.pp-wk-quick .pp-chip,.pp-wk-day__menu .pp-chip{display:inline-flex; align-items:center; gap:7px; min-height:38px; padding:0 14px; border-radius:19px; font-size:14px; font-weight:650; text-decoration:none}
+.pp-wk-head{display:flex; align-items:baseline; justify-content:space-between; gap:10px}
+.pp-wk-head span{color:var(--ink-3); font:600 12.5px var(--font); letter-spacing:0; text-transform:none}
+.pp-wk-board{display:grid; gap:12px; padding:0 16px 18px}
+.pp-wk-day{display:flex; flex-direction:column; overflow:hidden; border-radius:var(--radius); background:var(--surface); box-shadow:0 0 0 1px var(--line)}
+.pp-wk-day__head{display:flex; align-items:center; gap:10px; padding:12px 12px 10px 14px}
+.pp-wk-day__badge{display:grid; place-items:center; flex:none; width:44px; height:44px; border-radius:12px; background:var(--amber); color:#5A3A00; line-height:1; text-align:center}
+.pp-wk-day__badge small{display:block; font-size:9.5px; font-weight:800; letter-spacing:.06em; text-transform:uppercase}
+.pp-wk-day__badge b{display:block; margin-top:2px; font-size:16px; font-weight:800}
+.pp-wk-day__title{flex:1; min-width:0}
+.pp-wk-day__title b{display:block; font-size:16px; font-weight:750}
+.pp-wk-day__title span{display:block; color:var(--ink-2); font-size:12.5px; font-variant-numeric:tabular-nums}
+.pp-wk-day__more{display:grid; place-items:center; flex:none; width:34px; height:34px; border:0; border-radius:9px; background:none; color:var(--ink-2); font-size:15px}
+.pp-wk-day__more:hover,.pp-wk-day__more[aria-expanded="true"]{background:var(--fill)}
+.pp-wk-day__menu{display:flex; flex-wrap:wrap; gap:6px; padding:0 14px 12px}
+.pp-wk-day__menu .pp-chip{min-height:34px; padding:0 12px; font-size:13px}
+.pp-wk-day__own,.pp-wk-day__dishes{display:flex; gap:7px; margin:0 14px 8px; font-size:12.5px; line-height:1.35}
+.pp-wk-day__own{color:var(--ink-2)}
+.pp-wk-day__dishes{color:var(--amber-ink)}
+.pp-wk-day__own .fa,.pp-wk-day__dishes .fa{margin-top:2px}
+.pp-wk-day.is-off .pp-wk-day__badge{opacity:.6}
+.pp-wk-line{display:flex; align-items:center; gap:10px; padding:9px 12px 9px 14px; border-top:1px solid var(--line)}
+.pp-wk-line .pp-thumb{width:34px; height:34px; border-radius:10px; font-size:13px}
+.pp-wk-line__main{flex:1; min-width:0}
+.pp-wk-line__name{display:block; overflow:hidden; font-size:15px; font-weight:700; white-space:nowrap; text-overflow:ellipsis}
+.pp-wk-line__sub{display:block; color:var(--ink-2); font-size:12.5px; font-variant-numeric:tabular-nums}
+.pp-wk-day__add{display:flex; align-items:center; justify-content:center; gap:8px; min-height:42px; margin:auto 10px 10px; border:1.5px dashed color-mix(in oklab,var(--accent) 45%,var(--line)); border-radius:10px; background:none; color:var(--accent-ink); font:inherit; font-size:14px; font-weight:750}
+.pp-wk-line + .pp-wk-day__add,.pp-wk-day__head + .pp-wk-day__add{margin-top:8px}
+.pp-wk-day__add:hover{background:var(--accent-soft)}
+.pp-wk-note{padding-top:0}
+.pp-wk-bar .pp-order-sum:disabled{opacity:1; cursor:default}
+.pp-wk-bar__per{color:var(--ink-2); font-size:13px; font-weight:600}
+.pp-wk-bar__hint{grid-column:1 / -1; margin:-2px 2px 0; color:var(--ink-2); font-size:12.5px; line-height:1.35}
+.pp-wk-picker{display:grid; gap:10px; padding:0 16px 8px}
+.pp-wk-picker .pp-group__body{border-radius:14px}
+.pp-wk-picker__total{margin:2px 4px 0; color:var(--ink-2); font-size:14px}
+.pp-wk-picker__total b{color:var(--ink); font-variant-numeric:tabular-nums}
+.pp-wk-sheet{padding:0 16px 8px}
+.pp-wk-sheet__range{margin:0 4px 10px; color:var(--ink-2); font-size:14px; font-weight:600}
+@container (min-width:760px){
+  .pp-wk-board{grid-template-columns:repeat(auto-fit,minmax(0,1fr)); align-items:start}
+  .pp-wk-board:has(> :nth-child(6)){grid-template-columns:repeat(3,minmax(0,1fr))}
+  .pp-wk-line{flex-wrap:wrap; gap:8px}
+  .pp-wk-line .pp-thumb{display:none}
+  .pp-wk-line__main{flex-basis:100%}
+  .pp-wk-bar__hint{display:none}
+}

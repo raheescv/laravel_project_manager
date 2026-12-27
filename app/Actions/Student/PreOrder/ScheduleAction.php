@@ -9,7 +9,8 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 
 /**
- * A student's pre-orders as the parent portal shows them: the weekly order and
+ * A student's pre-orders as the parent portal shows them: the weekly order (its
+ * meals for each school day in `plan`, and the coming week to pay in `week`) and
  * what will happen on each of the next school days.
  *
  * Read-only, so it returns the value directly.
@@ -54,7 +55,10 @@ class ScheduleAction
             'cutoff_label' => $settings->preOrderCutoffLabel(),
             'school_days' => $settings->schoolDays,
             'max_quantity' => StudentPreOrder::MAX_QUANTITY,
-            'weekly' => $weekly ? $this->order($weekly, $products) : null,
+            'weekly' => $weekly ? $this->order($weekly, $products) + [
+                'plan' => $this->plan($weekly, $products, $settings),
+                'week' => $this->week($weekly),
+            ] : null,
             'days' => array_map(function (Carbon $date) use ($resolver, $accountId, $dayOrders, $weekly, $products, $settings) {
                 $resolved = $resolver->execute($accountId, $date, ['day' => $dayOrders->get($date->toDateString()), 'weekly' => $weekly]);
 
@@ -66,27 +70,20 @@ class ScheduleAction
                     // Paid = the day's sale exists (ChargeAction). `collected` is the older name for it.
                     'paid' => (bool) $resolved['collection'],
                     'collected' => (bool) $resolved['collection'],
-                    'order' => $resolved['order'] && $resolved['source'] !== 'skipped' ? $this->order($resolved['order'], $products) : null,
+                    'order' => $resolved['order'] && $resolved['source'] !== 'skipped' ? $this->order($resolved['order'], $products, $date->dayOfWeekIso) : null,
                 ];
             }, $dates),
         ];
     }
 
-    /** @param  Collection<int, Product>  $products */
-    private function order(StudentPreOrder $order, Collection $products): array
+    /**
+     * An order as the portal shows it. [$weekday]: only a weekly order's meals for that day.
+     *
+     * @param  Collection<int, Product>  $products
+     */
+    private function order(StudentPreOrder $order, Collection $products, ?int $weekday = null): array
     {
-        $items = $order->items->map(function ($item) use ($products) {
-            $product = $products->get($item->product_id);
-
-            return [
-                'product_id' => $item->product_id,
-                'quantity' => $item->quantity,
-                'name' => $product->name ?? 'Item no longer sold',
-                'price' => round((float) ($product->mrp ?? 0), 2),
-                'thumbnail' => $product ? MenuAction::product($product)['thumbnail'] : null,
-                'available' => (bool) $product,
-            ];
-        })->values();
+        $items = $this->lines($weekday ? $order->itemsForWeekday($weekday) : $order->items, $products);
 
         return [
             'id' => $order->id,
@@ -98,6 +95,72 @@ class ScheduleAction
             'items_count' => (int) $items->sum('quantity'),
             'total' => round($items->sum(fn ($item) => $item['price'] * $item['quantity']), 2),
         ];
+    }
+
+    /**
+     * The weekly order's meals for each school day; a day without meals has none.
+     *
+     * @param  Collection<int, Product>  $products
+     * @return list<array{weekday: int, items: list<array>, items_count: int, total: float}>
+     */
+    private function plan(StudentPreOrder $weekly, Collection $products, StudentSettings $settings): array
+    {
+        return array_map(function (int $weekday) use ($weekly, $products) {
+            $items = $this->lines($weekly->itemsForWeekday($weekday), $products);
+
+            return [
+                'weekday' => $weekday,
+                'items' => $items->all(),
+                'items_count' => (int) $items->sum('quantity'),
+                'total' => round($items->sum(fn ($item) => $item['price'] * $item['quantity']), 2),
+            ];
+        }, $settings->schoolDays);
+    }
+
+    /**
+     * The coming week of the weekly order (WeekAction): its dates, what each costs,
+     * which are paid, and what is left to pay. Null when no school day is open.
+     *
+     * @return array{from: string, to: string, days: list<array{date: string, amount: float, paid: bool}>, total: float, paid: float, due: float}|null
+     */
+    private function week(StudentPreOrder $weekly): ?array
+    {
+        $window = WeekAction::window();
+        if (! $window) {
+            return null;
+        }
+        $days = collect(WeekAction::days($weekly));
+
+        return [
+            'from' => $window['from']->toDateString(),
+            'to' => $window['to']->toDateString(),
+            'days' => $days->map(fn (array $day) => ['date' => $day['date']->toDateString(), 'amount' => $day['amount'], 'paid' => $day['paid']])->all(),
+            'total' => round($days->sum('amount'), 2),
+            'paid' => round($days->where('paid', true)->sum('amount'), 2),
+            'due' => round($days->where('paid', false)->sum('amount'), 2),
+        ];
+    }
+
+    /**
+     * @param  iterable<\App\Models\StudentPreOrderItem>  $lines
+     * @param  Collection<int, Product>  $products
+     * @return Collection<int, array>
+     */
+    private function lines(iterable $lines, Collection $products): Collection
+    {
+        return collect($lines)->map(function ($item) use ($products) {
+            $product = $products->get($item->product_id);
+
+            return [
+                'product_id' => $item->product_id,
+                'weekday' => (int) $item->weekday,
+                'quantity' => $item->quantity,
+                'name' => $product->name ?? 'Item no longer sold',
+                'price' => round((float) ($product->mrp ?? 0), 2),
+                'thumbnail' => $product ? MenuAction::product($product)['thumbnail'] : null,
+                'available' => (bool) $product,
+            ];
+        })->values();
     }
 
     /** Products still on the menu, keyed by id. */

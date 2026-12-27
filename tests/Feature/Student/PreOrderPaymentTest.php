@@ -146,7 +146,9 @@ it('pays weekly orders day by day when the day closes, and leaves a short card u
     $poor = StudentWorld::enrol($this->world, ['name' => 'Short Card', 'card_uid' => '0A0B0C0D', 'guardians' => []]);
     foreach ([$this->student, $poor] as $child) {
         $order = StudentPreOrder::create(['account_id' => $child->id, 'type' => 'weekly', 'weekdays' => [7, 1], 'status' => 'active']);
-        $order->items()->create(['product_id' => $this->world->product->id, 'quantity' => 2, 'tenant_id' => $order->tenant_id]);
+        foreach ([7, 1] as $weekday) {
+            $order->items()->create(['product_id' => $this->world->product->id, 'weekday' => $weekday, 'quantity' => 2, 'tenant_id' => $order->tenant_id]);
+        }
     }
 
     $this->travelTo(Carbon::parse('2026-09-20 07:30:30'));
@@ -234,7 +236,7 @@ it('keeps taking orders when no pre-order branch was chosen, booking them at the
 it('refunds a paid day that is cancelled by skipping it, so the weekly order does not charge it again', function (): void {
     StudentWorld::topUp($this->world, $this->student, 50);
     $weekly = StudentPreOrder::create(['account_id' => $this->student->id, 'type' => 'weekly', 'weekdays' => [2], 'status' => 'active']);
-    $weekly->items()->create(['product_id' => $this->world->product->id, 'quantity' => 1, 'tenant_id' => $weekly->tenant_id]);
+    $weekly->items()->create(['product_id' => $this->world->product->id, 'weekday' => 2, 'quantity' => 1, 'tenant_id' => $weekly->tenant_id]);
     payDay($this, '2026-09-22', 3)->assertOk();
 
     app('auth')->forgetGuards();

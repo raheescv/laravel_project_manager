@@ -704,6 +704,42 @@ it('charges exactly the pre-order and pays it with that payment, whatever the ca
         ->and(qpayBalance($this))->toBe(-9.0);
 });
 
+it('charges what is left of the weekly order\'s coming week and pays those days with that payment', function (): void {
+    StudentWorld::enablePreOrders($this->world, [(int) $this->world->product->main_category_id], ['school_days' => [1, 2, 3, 4, 5, 6, 7]]);
+    $first = today()->addDay();
+    $second = today()->addDays(2);
+    $saved = (new SaveAction())->execute($this->student, $this->guardian, [
+        'type' => 'weekly', 'pay' => 'bank',
+        'plan' => [
+            ['weekday' => $first->dayOfWeekIso, 'items' => [['product_id' => $this->world->product->id, 'quantity' => 1]]],
+            ['weekday' => $second->dayOfWeekIso, 'items' => [['product_id' => $this->world->product->id, 'quantity' => 1]]],
+        ],
+    ]);
+    expect($saved['success'])->toBeTrue($saved['message']);
+    $due = \App\Actions\Student\PreOrder\WeekAction::due($saved['data']);
+
+    $started = $this->withToken(StudentWorld::parentToken($this->guardian))
+        ->postJson($this->world->url("/api/v1/parent/students/{$this->student->id}/topups"), ['pre_order_week' => true, 'method' => 'debit'])
+        ->assertCreated();
+    $transaction = QpayTransaction::where('pun', $started->json('data.topup.pun'))->sole();
+    expect($due)->toBeGreaterThanOrEqual(100.0)
+        ->and((float) $transaction->amount)->toBe($due)
+        ->and($transaction->student_pre_order_id)->toBe($saved['data']->id);
+
+    qpayPostReturn($this, qpaySigned(qpayPaymentResponse($transaction)));
+
+    $paid = StudentPreOrderCollection::pluck('date')->map(fn ($date) => $date->toDateString());
+    expect($transaction->refresh()->status)->toBe('success')
+        ->and($paid)->toContain($first->toDateString(), $second->toDateString())
+        ->and(\App\Actions\Student\PreOrder\WeekAction::due($saved['data']))->toBe(0.0)
+        ->and(qpayBalance($this))->toBe(0.0);
+
+    $this->withToken(StudentWorld::parentToken($this->guardian))
+        ->postJson($this->world->url("/api/v1/parent/students/{$this->student->id}/topups"), ['pre_order_week' => true, 'method' => 'debit'])
+        ->assertStatus(422)
+        ->assertJsonPath('message', 'This week is already paid.');
+});
+
 it('will not start a payment for a pre-order that is already paid', function (): void {
     StudentWorld::enablePreOrders($this->world, [(int) $this->world->product->main_category_id], ['school_days' => [1, 2, 3, 4, 5, 6, 7]]);
     StudentWorld::topUp($this->world, $this->student, 100);

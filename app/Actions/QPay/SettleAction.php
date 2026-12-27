@@ -5,6 +5,7 @@ namespace App\Actions\QPay;
 use App\Actions\Student\PostTopupJournalAction;
 use App\Actions\Student\PreOrder\ChargeAction;
 use App\Actions\Student\PreOrder\ChargeDueAction;
+use App\Actions\Student\PreOrder\WeekAction;
 use App\Models\Branch;
 use App\Models\QpayTransaction;
 use App\Models\StudentPreOrder;
@@ -103,8 +104,9 @@ class SettleAction
 
     /**
      * A parent who chose "Bank card" for a pre-order saved it first and then paid:
-     * now the money is on the card, pay that order with it, whatever the card owed
-     * before (the payment was its exact total), then any other order still waiting
+     * now the money is on the card, pay that order with it (a weekly order: the days
+     * of its coming week still unpaid), whatever the card owed before (the payment
+     * was its exact total), then any other order still waiting
      * that the balance covers (ChargeDueAction). Never allowed to disturb the
      * top-up itself, which is already credited.
      */
@@ -112,7 +114,14 @@ class SettleAction
     {
         try {
             $order = $transaction->student_pre_order_id ? StudentPreOrder::find($transaction->student_pre_order_id) : null;
-            if ($order?->date && $order->status === StudentPreOrder::STATUS_ACTIVE) {
+            if ($order?->isWeekly() && $order->status === StudentPreOrder::STATUS_ACTIVE) {
+                DB::transaction(function () use ($order): void {
+                    $response = (new WeekAction())->pay($order, funded: true);
+                    if (! $response['success']) {
+                        throw new Exception($response['message']);
+                    }
+                });
+            } elseif ($order?->date && $order->status === StudentPreOrder::STATUS_ACTIVE) {
                 DB::transaction(function () use ($order): void {
                     $response = (new ChargeAction())->execute($order, $order->date, null, funded: true);
                     if (! $response['success']) {
