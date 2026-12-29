@@ -245,7 +245,7 @@ class SyncSaleAction
         $paid = round((float) $sale->payments->sum('amount'), 2);
         $difference = round($grandTotal - (float) $sale->grand_total, 2);
 
-        if (! $payments || $difference == 0 || abs($paid - (float) $sale->grand_total) >= 0.01) {
+        if (! $payments || $difference == 0 || abs($paid - (float) $sale->grand_total - (float) $sale->tip) >= 0.01) {
             return $payments;
         }
 

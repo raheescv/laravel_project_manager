@@ -5,6 +5,7 @@ namespace App\Actions\Sale;
 use App\Actions\Journal\CreateAction;
 use App\Models\Account;
 use App\Models\Sale;
+use App\Support\TipsPayable;
 
 class JournalEntryAction
 {
@@ -80,6 +81,14 @@ class JournalEntryAction
                 $debit = 0;
                 $credit = $sale->freight;
                 $entries[] = $this->makeEntryPair($accounts['freight'], $sale->account_id, $debit, $credit, $remarks, 'Sale', $sale->id);
+            }
+
+            // Tip: owed by the customer on top of the sale and held for staff, so it is a liability and not income
+            if ($sale->tip > 0) {
+                $remarks = 'Tip collected on sale';
+                $debit = 0;
+                $credit = $sale->tip;
+                $entries[] = $this->makeEntryPair(TipsPayable::accountId(), $sale->account_id, $debit, $credit, $remarks, 'Sale', $sale->id);
             }
 
             // Round Off

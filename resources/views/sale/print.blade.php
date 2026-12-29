@@ -776,6 +776,16 @@
                     </td>
                 @endif
             </tr>
+            @if ($sale->tip != 0)
+                <tr>
+                    <td class="text-left" width="39%"><b>Tip ({{ tenant_cache('currency_code') }})</b></td>
+                    <td class="text-right"><b>{{ currency($sale->tip) }}</b></td>
+                    @if ($thermal_printer_style == 'with_arabic')
+                        <td width="39%" class="text-right"> <b>{{ __('lang.tip', [], 'ar') }} ({{ tenant_cache('currency_symbol', '') }})</b>
+                        </td>
+                    @endif
+                </tr>
+            @endif
             <tr>
                 <td class="text-left" width="39%"><b>Paid ({{ tenant_cache('currency_code') }})</b></td>
                 <td class="text-right"><b>{{ currency($sale->paid) }}</b></td>
@@ -784,7 +794,7 @@
                     </td>
                 @endif
             </tr>
-            @if ($sale->balance)
+            @if ($sale->balance != 0)
                 <tr>
                     <td class="text-left" width="39%"><b>Balance ({{ tenant_cache('currency_code') }})</b></td>
                     <td class="text-right"><b>{{ currency($sale->balance) }}</b></td>

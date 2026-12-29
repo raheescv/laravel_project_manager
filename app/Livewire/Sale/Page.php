@@ -525,7 +525,7 @@ class Page extends Component
             'grand_total' => $grand_total,
             'paid' => round($paidAmount, 2),
         ];
-        $data['balance'] = round($data['grand_total'] - $paidAmount, 2);
+        $data['balance'] = round($data['grand_total'] + (float) ($this->sales['tip'] ?? 0) - $paidAmount, 2);
         $this->sales = array_merge($this->sales, $data);
         $this->payment['amount'] = $this->sales['balance'];
     }

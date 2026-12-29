@@ -122,6 +122,7 @@ class SaleController extends Controller
             'customer_mobile' => '',
             'other_discount' => 0,
             'round_off' => 0,
+            'tip' => 0,
             'total' => 0,
             'grand_total' => 0,
             'items' => [],
@@ -185,6 +186,7 @@ class SaleController extends Controller
                     'other_discount' => $sale->other_discount,
                     'freight' => $sale->freight,
                     'round_off' => $sale->round_off,
+                    'tip' => (float) $sale->tip,
                     'total' => $sale->total,
                     'grand_total' => $sale->grand_total,
                     'status' => $sale->status,
@@ -253,7 +255,7 @@ class SaleController extends Controller
                             })
                             ->toArray(),
                         'totalPaid' => (float) $sale->payments->sum('amount'),
-                        'balanceDue' => (float) ($sale->grand_total - $sale->payments->sum('amount')),
+                        'balanceDue' => (float) ($sale->grand_total + $sale->tip - $sale->payments->sum('amount')),
                     ];
                 }
 
@@ -363,6 +365,7 @@ class SaleController extends Controller
             'defaultPaymentMethodId' => $defaultPaymentMethodId,
             'defaultQuantity' => $defaultQuantity,
             'roundOffEnabled' => saleRoundOffEnabled(),
+            'tipEnabled' => (Configuration::where('key', 'enable_tip')->value('value') ?? 'yes') === 'yes',
             'saleItemRowMode' => $saleItemRowMode,
             'canEditItemPrice' => Auth::user()->can('sale.item price edit'),
             'canFeedback' => Auth::user()->can('sale.feedback'),

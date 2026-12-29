@@ -104,7 +104,7 @@ class CustomPayment extends Component
     {
         $payments = collect($this->payments);
         $this->sales['paid'] = round($payments->sum('amount'), 2);
-        $this->sales['balance'] = round($this->sales['grand_total'] - $this->sales['paid'], 2);
+        $this->sales['balance'] = round($this->sales['grand_total'] + (float) ($this->sales['tip'] ?? 0) - $this->sales['paid'], 2);
         $this->payment['amount'] = round($this->sales['balance'], 2);
     }
 

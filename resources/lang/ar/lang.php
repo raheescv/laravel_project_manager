@@ -128,6 +128,7 @@ return [
     'summary' => 'ملخص',
     'taxReport' => 'تقرير الضرائب',
     'tax' => 'ضريبة',
+    'tip' => 'إكرامية',
     'round_off' => 'تقريب',
     'detailedGstReport' => 'تقرير مفصل Gst',
     'cessReport' => 'CessReport',

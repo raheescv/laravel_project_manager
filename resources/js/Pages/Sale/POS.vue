@@ -221,9 +221,16 @@
                                             </span>
                                             <span class="posx-amount-muted">{{ Number(form.round_off).toFixed(2) }}</span>
                                         </div>
+                                        <div class="posx-total-row" v-if="form.tip > 0">
+                                            <span class="flex items-center gap-2">
+                                                <i class="fa fa-heart-o posx-muted"></i>
+                                                <span>Tip</span>
+                                            </span>
+                                            <span class="posx-amount-muted">{{ formatNumber(form.tip) }}</span>
+                                        </div>
                                         <div class="posx-total-row posx-total-grand">
                                             <span>Total</span>
-                                            <span class="posx-amount">{{ formatNumber(form.grand_total) }}</span>
+                                            <span class="posx-amount">{{ formatNumber(payableTotal) }}</span>
                                         </div>
                                     </div>
 
@@ -269,7 +276,7 @@
             @close="showCustomerDetailsModal = false" @customerSaved="handleCustomerEdit" />
 
         <!-- Custom Payment Modal -->
-        <CustomPaymentModal :show="showCustomPaymentModal" :total-amount="form.grand_total"
+        <CustomPaymentModal :show="showCustomPaymentModal" :total-amount="payableTotal"
             :payment-methods="paymentMethods" :initial-payments="customPaymentData.payments"
             @close="closeCustomPaymentModal" @save="handleCustomPaymentSave" />
 
@@ -280,7 +287,8 @@
         <!-- Sale Confirmation Modal -->
         <SaleConfirmationModal :show="showConfirmationModal" :sale-data="confirmationData" :loading="submitting"
             :payment-method="selectedPaymentMethod" :payment-buttons="posPaymentButtons"
-            :send-to-whatsapp="sendToWhatsapp" :notes="form.notes"
+            :send-to-whatsapp="sendToWhatsapp" :notes="form.notes" :tip-enabled="tipEnabled || Number(saleData?.tip) > 0"
+            @update:tip-percent="setTipPercent" @update:tip-amount="setTipAmount"
             @update:paymentMethod="selectPaymentMethod" @update:sendToWhatsapp="val => sendToWhatsapp = val"
             @update:notes="val => form.notes = val"
             @openCustomPayment="showCustomPaymentModal = true" @close="closeConfirmationModal"
@@ -412,6 +420,11 @@ export default {
             type: Boolean,
             default: true
         },
+        // Settings → Sale Configuration → Enable Tip
+        tipEnabled: {
+            type: Boolean,
+            default: true
+        },
         saleItemRowMode: {
             type: String,
             default: 'merge'
@@ -504,6 +517,14 @@ export default {
             document.documentElement.style.setProperty('--vh', `${vh}px`)
             windowWidth.value = window.innerWidth
         }
+        // A percentage tip follows the grand total, as on mobile; a custom amount
+        // (null unless one was typed) stays as entered.
+        const tipPercent = ref(0)
+        const customTip = ref(null)
+        const resetTip = () => {
+            tipPercent.value = 0
+            customTip.value = null
+        }
         const customPaymentData = ref({
             payments: [],
             totalPaid: 0,
@@ -541,6 +562,7 @@ export default {
             customer_mobile: '',
             other_discount: 0,
             round_off: 0,
+            tip: 0,
             total: 0,
             grand_total: 0,
             paid: 0,
@@ -576,6 +598,11 @@ export default {
                 form.round_off = props.saleData.round_off || 0
                 form.total = props.saleData.total || 0
                 form.grand_total = props.saleData.grand_total || 0
+                const savedTip = Number(props.saleData.tip) || 0
+                const savedPercent = [0, 10, 15, 20].find(percent =>
+                    roundToTwoDecimals((Number(form.grand_total) || 0) * percent / 100) === savedTip)
+                tipPercent.value = savedPercent ?? 0
+                customTip.value = savedPercent === undefined ? savedTip : null
                 form.notes = props.saleData.notes || ''
 
                 // Ensure the customer from the sale is included in serverCustomers
@@ -1040,6 +1067,23 @@ export default {
 
             form.round_off = roundToTwoDecimals(roundedTotal - grandTotal)
             form.grand_total = roundedTotal
+            form.tip = customTip.value ?? Math.max(0, roundToTwoDecimals(roundedTotal * tipPercent.value / 100))
+        }
+
+        // What the customer hands over: the tip is paid on top of the grand total.
+        const payableTotal = computed(() => roundToTwoDecimals((Number(form.grand_total) || 0) + (Number(form.tip) || 0)))
+
+        const setTipPercent = (percent) => {
+            tipPercent.value = percent
+            customTip.value = null
+            calculateTotals()
+            updateConfirmationData()
+        }
+
+        const setTipAmount = (amount) => {
+            customTip.value = Math.max(0, roundToTwoDecimals(Number(amount) || 0))
+            calculateTotals()
+            updateConfirmationData()
         }
 
         const updateTotals = (totals) => {
@@ -1049,6 +1093,7 @@ export default {
         const clearCart = () => {
             if (confirm('Are you sure you want to clear the cart?')) {
                 form.items = {}
+                resetTip()
                 calculateTotals()
                 toast.success('Cart cleared')
             }
@@ -1350,6 +1395,7 @@ export default {
                     customer_mobile: form.customer_mobile,
                     other_discount: Number(form.other_discount) || 0,
                     round_off: Number(form.round_off) || 0,
+                    tip: Number(form.tip) || 0,
 
                     gross_amount: Number(form.gross_amount) || 0,
                     item_discount: Number(form.item_discount) || 0,
@@ -1413,6 +1459,7 @@ export default {
                         // Reset form for new sale
                         form.reset();
                         form.items = {};
+                        resetTip();
                         calculateTotals();
                         customPaymentData.value = {
                             payments: [],
@@ -1502,6 +1549,7 @@ export default {
                 customer_mobile: form.customer_mobile,
                 other_discount: form.other_discount,
                 round_off: form.round_off,
+                tip: form.tip,
                 total: form.total,
                 grand_total: form.grand_total,
                 items: form.items,
@@ -1536,6 +1584,7 @@ export default {
             form.customer_mobile = ''
             form.other_discount = 0
             form.round_off = 0
+            resetTip()
             form.total = 0
             form.grand_total = 0
             form.payment_method = props.defaultPaymentMethodId
@@ -1760,6 +1809,7 @@ export default {
             // Computed
             totalQuantity,
             discountPercentage,
+            payableTotal,
             daySessionTitle,
             isBackdated,
             saleDateTitle,
@@ -1786,6 +1836,8 @@ export default {
             increaseQuantity,
             decreaseQuantity,
             selectPaymentMethod,
+            setTipPercent,
+            setTipAmount,
             calculateTotals,
             clearCart,
             viewCartItems,

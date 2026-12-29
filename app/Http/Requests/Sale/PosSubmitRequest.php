@@ -34,6 +34,7 @@ class PosSubmitRequest extends FormRequest
 
         $rules = [
             'status' => ['required', 'string'],
+            'tip' => ['nullable', 'numeric', 'min:0'],
             'payment_method' => ['required_if:status,completed', Rule::when($isAccountTender, [Rule::in($this->paymentMethodIds())])],
             'custom_payment_data.payments' => Rule::when($isCompleted && $isCustom, ['required', 'array', 'min:1']),
             'custom_payment_data.payments.*.payment_method_id' => Rule::when($isCompleted && $isCustom, ['required', Rule::in($this->paymentMethodIds())]),

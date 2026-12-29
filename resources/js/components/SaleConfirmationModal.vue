@@ -60,6 +60,24 @@
                     </div>
                 </div>
 
+                <!-- Tip -->
+                <div v-if="tipEnabled" class="mb-3">
+                    <h6 class="posx-section-title">Add a Tip</h6>
+                    <div class="grid grid-cols-5 gap-1.5">
+                        <button v-for="percent in tipPercents" :key="percent" type="button" class="posx-pay is-mini min-w-0"
+                            :class="{ 'is-active': isTipActive(percent) }" @click="pickTipPercent(percent)">
+                            <span>{{ percent === 0 ? 'None' : `${percent}%` }}</span>
+                        </button>
+                        <button type="button" class="posx-pay is-mini min-w-0" :class="{ 'is-active': customTipOpen }"
+                            @click="openCustomTip">
+                            <span>Custom</span>
+                        </button>
+                    </div>
+                    <input v-if="customTipOpen" ref="customTipInput" v-model="customTipValue" type="number" min="0"
+                        step="0.01" inputmode="decimal" class="posx-field mt-1.5" placeholder="Enter tip amount"
+                        aria-label="Tip amount" @input="$emit('update:tipAmount', customTipValue)">
+                </div>
+
                 <!-- Summary -->
                 <div class="posx-section mb-3">
                     <h6 class="posx-section-title">Transaction Summary</h6>
@@ -67,6 +85,16 @@
                         <span><i class="fa fa-shopping-cart"></i> Grand Total</span>
                         <span class="posx-amount">{{ formatNumber(grandTotal) }}</span>
                     </div>
+                    <template v-if="tipAmount > 0">
+                        <div class="posx-kv">
+                            <span><i class="fa fa-heart-o"></i> Tip</span>
+                            <span class="posx-amount-muted font-bold">{{ formatNumber(tipAmount) }}</span>
+                        </div>
+                        <div class="posx-kv">
+                            <span><i class="fa fa-calculator"></i> Total to Pay</span>
+                            <span class="posx-amount">{{ formatNumber(payableTotal) }}</span>
+                        </div>
+                    </template>
                     <div class="posx-kv">
                         <span><i class="fa fa-credit-card"></i> Paid Amount</span>
                         <span class="posx-amount-muted font-bold">{{ formatNumber(paidAmount) }}</span>
@@ -161,11 +189,15 @@ export default {
             type: String,
             default: ''
         },
+        tipEnabled: {
+            type: Boolean,
+            default: false
+        },
         openCustomPayment: {
             default: () => { }
         }
     },
-    emits: ['close', 'submit', 'update:paymentMethod', 'openCustomPayment', 'update:sendToWhatsapp', 'update:notes'],
+    emits: ['close', 'submit', 'update:paymentMethod', 'openCustomPayment', 'update:sendToWhatsapp', 'update:notes', 'update:tipPercent', 'update:tipAmount'],
     setup(props, { emit }) {
         const customerName = computed(() => {
             if (props.saleData.account_id && props.saleData.customerName) {
@@ -189,6 +221,39 @@ export default {
             return parseFloat(props.saleData.grand_total) || 0
         })
 
+        const round2 = value => Math.round((value + Number.EPSILON) * 100) / 100
+
+        // Same choices as the mobile app's review screen.
+        const tipPercents = [0, 10, 15, 20]
+        const tipAmount = computed(() => parseFloat(props.saleData.tip) || 0)
+        // The tip is collected with the sale but kept out of its grand total.
+        const payableTotal = computed(() => round2(grandTotal.value + tipAmount.value))
+        const customTipOpen = ref(false)
+        const customTipInput = ref(null)
+        const customTipValue = ref('')
+        const isTipActive = percent => !customTipOpen.value && Math.abs(grandTotal.value * percent / 100 - tipAmount.value) < 0.006
+
+        const openCustomTip = async () => {
+            customTipOpen.value = true
+            customTipValue.value = tipAmount.value || ''
+            emit('update:tipAmount', customTipValue.value)
+            await nextTick()
+            customTipInput.value?.focus()
+        }
+
+        const pickTipPercent = (percent) => {
+            customTipOpen.value = false
+            emit('update:tipPercent', percent)
+        }
+
+        // Reopening the modal shows a tip that is not one of the percentages as an amount.
+        watch(() => props.show, (visible) => {
+            if (!visible) return
+            customTipOpen.value = false
+            customTipOpen.value = !tipPercents.some(isTipActive)
+            customTipValue.value = tipAmount.value || ''
+        })
+
         const paidAmount = computed(() => {
             // For credit payment (no payment), the paid amount is 0
             if (props.saleData.payment_method === 'credit' || props.paymentMethod === 'credit') {
@@ -198,12 +263,12 @@ export default {
             if (props.saleData.payment_method === 'custom' && props.saleData.custom_payment_data) {
                 return parseFloat(props.saleData.custom_payment_data.totalPaid) || 0
             }
-            // For cash/card payment, the paid amount equals the grand total
-            return grandTotal.value
+            // For cash/card payment, the paid amount equals the grand total plus any tip
+            return payableTotal.value
         })
 
         const balanceAmount = computed(() => {
-            return grandTotal.value - paidAmount.value
+            return round2(payableTotal.value - paidAmount.value)
         })
 
         const balanceIcon = computed(() => {
@@ -338,6 +403,15 @@ export default {
         return {
             customerName,
             grandTotal,
+            tipPercents,
+            tipAmount,
+            payableTotal,
+            isTipActive,
+            customTipOpen,
+            customTipInput,
+            customTipValue,
+            openCustomTip,
+            pickTipPercent,
             paidAmount,
             balanceAmount,
             balanceIcon,

@@ -188,6 +188,7 @@ return [
     'summary' => 'Summary',
     'taxReport' => 'TaxReport',
     'tax' => 'tax',
+    'tip' => 'Tip',
     'round_off' => 'round off',
     'detailedGstReport' => 'DetailedGstReport',
     'cessReport' => 'CessReport',

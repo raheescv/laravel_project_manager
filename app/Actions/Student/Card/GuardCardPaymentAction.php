@@ -52,7 +52,7 @@ class GuardCardPaymentAction
             if ($isStudent && $sale instanceof Sale && $sale->source !== 'pre_order') {
                 $otherPaid = (float) $payments->sum('amount') - $cardAmount;
                 // What lands on the student's balance: the card payment plus anything left unpaid.
-                $charge = round((float) $sale->grand_total - $otherPaid, 2);
+                $charge = round((float) $sale->grand_total + (float) $sale->tip - $otherPaid, 2);
 
                 if ($charge > 0) {
                     $balance = (new GetBalanceAction())->execute($account->id);

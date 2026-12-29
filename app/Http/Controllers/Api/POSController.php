@@ -125,6 +125,7 @@ class POSController extends Controller
                     $saleData['date'] = $sessionDate;
                 }
             }
+            $saleData['tip'] = round((float) ($saleData['tip'] ?? 0), 2);
             if ($saleData['status'] == 'completed') {
                 if ($table_id) {
                     $response = $this->removePayment($table_id);
@@ -136,10 +137,11 @@ class POSController extends Controller
                     $saleData['payments'] = $saleData['custom_payment_data']['payments'];
                     $saleData['paid'] = array_sum(array_column($saleData['payments'], 'amount'));
                 } elseif ($saleData['payment_method'] && $saleData['payment_method'] != 'credit') {
-                    $saleData['paid'] = $saleData['grand_total'];
+                    // The tip is collected with the sale but stays out of its grand total.
+                    $saleData['paid'] = round((float) $saleData['grand_total'] + $saleData['tip'], 2);
                     $saleData['payments'] = [
                         [
-                            'amount' => $saleData['grand_total'],
+                            'amount' => $saleData['paid'],
                             'payment_method_id' => $saleData['payment_method'],
                         ],
                     ];

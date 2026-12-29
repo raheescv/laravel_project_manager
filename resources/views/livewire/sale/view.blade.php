@@ -596,6 +596,9 @@
                     <div class="s-sr wv"><span class="l"><i class="fa fa-reply"></i> Returned</span><span class="v mono">-{{ currency($totalReturnAmt) }}</span></div>
                 @endif
                 <div class="s-sr tot"><span class="l">Total payable</span><span class="v mono">{{ currency($sale->grand_total) }}</span></div>
+                @if ($sale->tip != 0)
+                    <div class="s-sr"><span class="l">Tip</span><span class="v mono">{{ currency($sale->tip) }}</span></div>
+                @endif
                 <div class="s-sr"><span class="l">Amount paid</span><span class="v mono" style="color:var(--ok)">{{ currency($sale->paid) }}</span></div>
             </div>
         </div>

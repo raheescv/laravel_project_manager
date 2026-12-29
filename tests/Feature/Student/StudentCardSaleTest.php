@@ -236,3 +236,24 @@ it('deletes a student whose only purchases are cancelled, taking those sales wit
         ->and($deletedSale->items()->exists())->toBeFalse()
         ->and($deletedSale->payments()->exists())->toBeFalse();
 });
+
+it('charges a tip to the card and refuses one the balance cannot cover', function (): void {
+    StudentWorld::topUp($this->world, $this->student, 50);
+    $tippedSale = fn (float $amount, float $tip): array => [
+        ...StudentWorld::salePayload($this->world, $this->student->id, $amount, card: $amount + $tip),
+        'tip' => $tip,
+    ];
+
+    $response = (new SaleCreateAction())->execute($tippedSale(30, 5), $this->world->user->id);
+
+    expect($response['success'])->toBeTrue($response['message'])
+        ->and((float) $response['data']->refresh()->balance)->toBe(0.0)
+        ->and(studentBalance($this->student))->toBe(15.0);
+
+    DB::beginTransaction();
+    $refused = (new SaleCreateAction())->execute($tippedSale(12, 5), $this->world->user->id);
+    DB::rollBack();
+
+    expect($refused['success'])->toBeFalse()
+        ->and($refused['message'])->toContain('card cannot cover');
+});
