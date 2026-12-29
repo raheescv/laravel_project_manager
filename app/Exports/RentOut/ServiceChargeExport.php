@@ -16,9 +16,9 @@ use PhpOffice\PhpSpreadsheet\Style\Fill;
 use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
 
 /**
- * The service charge report as the screen shows it: one row per agreement, with
- * charged / paid / balance. Both read from the same action, so the workbook can
- * never drift from the report it was exported from.
+ * The service charge report opened up to its invoices: one row per invoice, with
+ * what was paid on it and what is outstanding. Both read from the same action, so
+ * an agreement's invoices always add up to its row on the screen.
  */
 class ServiceChargeExport implements FromCollection, WithHeadings, WithMapping, WithStrictNullComparison, WithStyles, WithTitle
 {
@@ -38,31 +38,31 @@ class ServiceChargeExport implements FromCollection, WithHeadings, WithMapping, 
 
     public function collection()
     {
-        return (new GetServiceChargeReportRowsAction())->rows($this->filters);
+        return (new GetServiceChargeReportRowsAction())->invoices($this->filters);
     }
 
     public function headings(): array
     {
         return [
             '#',
-            'Last Charged',
+            'Invoice No',
+            'Invoice Date',
             'Customer',
             'Group',
             'Building',
             'Property No',
             'Property Type',
             'Ownership',
-            'Period From',
-            'Period To',
+            'Invoice Period From',
+            'Invoice Period To',
             'Months',
             'Days',
             'Unit Size',
             'Per Sq M Price',
             'Per Day Price',
-            'Charges',
-            'Charged',
-            'Paid',
-            'Balance',
+            'Invoice Amount',
+            'Paid Amount',
+            'Outstanding Balance',
             'Status',
             'Remark',
             'Reason',
@@ -71,29 +71,31 @@ class ServiceChargeExport implements FromCollection, WithHeadings, WithMapping, 
 
     public function map($row): array
     {
+        ['agreement' => $agreement, 'invoice' => $invoice] = $row;
+
         return [
             ++$this->rowNumber,
-            $this->date($row->last_charged_at),
-            $row->customer_name,
-            $row->group_name,
-            $row->building_name,
-            $row->property_number,
-            $row->type_name,
-            $row->ownership ? ucfirst($row->ownership) : '',
-            $this->date($row->period_start),
-            $this->date($row->period_end),
-            (int) $row->no_of_months,
-            (int) $row->no_of_days,
-            $row->unit_size !== null ? (float) $row->unit_size : null,
-            $row->per_square_meter_price !== null ? (float) $row->per_square_meter_price : null,
-            $row->per_day_price !== null ? (float) $row->per_day_price : null,
-            (int) $row->charge_count,
-            (float) $row->amount,
-            (float) $row->paid,
-            (float) $row->balance,
-            ucfirst((string) $row->status),
-            $row->remark,
-            $row->reason,
+            $invoice->invoice_no,
+            $this->date($invoice->invoice_date),
+            $agreement->customer_name,
+            $agreement->group_name,
+            $agreement->building_name,
+            $agreement->property_number,
+            $agreement->type_name,
+            $agreement->ownership ? ucfirst($agreement->ownership) : '',
+            $this->date($invoice->start_date),
+            $this->date($invoice->end_date),
+            (int) $invoice->no_of_months,
+            (int) $invoice->no_of_days,
+            $invoice->unit_size !== null ? (float) $invoice->unit_size : null,
+            $invoice->per_square_meter_price !== null ? (float) $invoice->per_square_meter_price : null,
+            $invoice->per_day_price !== null ? (float) $invoice->per_day_price : null,
+            (float) $invoice->amount,
+            (float) $invoice->paid,
+            (float) $invoice->balance,
+            ucfirst($invoice->status),
+            $invoice->remark ?: $invoice->description,
+            $invoice->reason,
         ];
     }
 
@@ -116,16 +118,15 @@ class ServiceChargeExport implements FromCollection, WithHeadings, WithMapping, 
                 ],
             ]);
 
-            // Unit size / prices, then the money columns — the charge count (P) stays whole.
-            $sheet->getStyle("M2:O{$highest}")->getNumberFormat()->setFormatCode('#,##0.00');
+            // Unit size / prices, then the money columns.
+            $sheet->getStyle("N2:P{$highest}")->getNumberFormat()->setFormatCode('#,##0.00');
             $sheet->getStyle("Q2:S{$highest}")->getNumberFormat()->setFormatCode('#,##0.00');
-            $sheet->getStyle("K2:S{$highest}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_RIGHT);
+            $sheet->getStyle("L2:S{$highest}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_RIGHT);
             $sheet->getStyle("Q2:S{$highest}")->getFont()->setBold(true);
 
             // Totals row, so the workbook reconciles on its own.
             $total = $highest + 1;
             $sheet->setCellValue("A{$total}", 'Total');
-            $sheet->setCellValue("P{$total}", "=SUM(P2:P{$highest})");
             $sheet->setCellValue("Q{$total}", "=SUM(Q2:Q{$highest})");
             $sheet->setCellValue("R{$total}", "=SUM(R2:R{$highest})");
             $sheet->setCellValue("S{$total}", "=SUM(S2:S{$highest})");
@@ -134,7 +135,7 @@ class ServiceChargeExport implements FromCollection, WithHeadings, WithMapping, 
                 'fill' => ['fillType' => Fill::FILL_SOLID, 'startColor' => ['rgb' => 'F1F3F5']],
             ]);
             $sheet->getStyle("Q{$total}:S{$total}")->getNumberFormat()->setFormatCode('#,##0.00');
-            $sheet->getStyle("P{$total}:S{$total}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_RIGHT);
+            $sheet->getStyle("Q{$total}:S{$total}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_RIGHT);
         }
 
         foreach (range('A', $lastCol) as $col) {

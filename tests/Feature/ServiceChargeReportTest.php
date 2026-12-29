@@ -1,8 +1,11 @@
 <?php
 
 use App\Actions\RentOut\Report\GetServiceChargeReportRowsAction;
+use App\Exports\RentOut\ServiceChargeExport;
+use App\Livewire\RentOut\Report\ServiceChargeTable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Livewire\Livewire;
 
 /**
  * The report collapses every service charge line onto its agreement and settles
@@ -205,4 +208,118 @@ it('paginates the grouped rows', function () {
     expect($page->total())->toBe(3)
         ->and($page->count())->toBe(2)
         ->and((float) $page->first()->amount)->toBe(1500.0);
+});
+
+/** A charge with the invoice row the Service Charge modal posts for it. */
+function svcInvoice(int $rentOutId, float $amount, string $start, string $invoiceDate): array
+{
+    svcCharge($rentOutId, $amount, $start);
+    $serviceId = (int) DB::table('rent_out_services')->max('id');
+
+    $invoiceId = DB::table('rent_out_transactions')->insertGetId([
+        'tenant_id' => SVC_TENANT, 'branch_id' => SVC_BRANCH, 'rent_out_id' => $rentOutId, 'account_id' => 1,
+        'date' => $invoiceDate, 'debit' => $amount, 'credit' => 0,
+        'source' => 'ServiceCharge', 'model' => 'RentOutService', 'model_id' => $serviceId,
+    ]);
+
+    return [$serviceId, $invoiceId];
+}
+
+/** A receipt taken on the Services tab under the given category. */
+function svcCategoryReceipt(int $rentOutId, float $amount, string $category): void
+{
+    $accountId = DB::table('accounts')->where('tenant_id', SVC_TENANT)->where('name', $category)->value('id')
+        ?? DB::table('accounts')->insertGetId(['tenant_id' => SVC_TENANT, 'name' => $category, 'account_type' => 'income']);
+
+    DB::table('rent_out_transactions')->insert([
+        'tenant_id' => SVC_TENANT, 'branch_id' => SVC_BRANCH, 'rent_out_id' => $rentOutId, 'account_id' => 1,
+        'date' => '2026-06-01', 'debit' => 0, 'credit' => $amount,
+        'source' => 'Service', 'category' => $accountId,
+    ]);
+}
+
+it('only counts money booked to the service charge category', function () {
+    svcCategoryReceipt($this->unpaid, 15000, 'Maintenance Charge');
+    expect((float) $this->action->rows(($this->filters)())->firstWhere('rent_out_id', $this->unpaid)->paid)->toBe(0.0);
+
+    svcCategoryReceipt($this->unpaid, 300, 'Service Charge');
+    expect((float) $this->action->rows(($this->filters)())->firstWhere('rent_out_id', $this->unpaid)->paid)->toBe(300.0);
+});
+
+it('settles an agreement\'s invoices oldest period first', function () {
+    svcReceipt($this->partial, 300);
+
+    $lines = $this->action->lines(($this->filters)(), [$this->partial])[$this->partial];
+
+    // 1,200 received against 1,000 then 500.
+    expect($lines->map(fn ($line) => [(float) $line->paid, (float) $line->balance, $line->status])->all())->toBe([
+        [1000.0, 0.0, 'paid'],
+        [200.0, 300.0, 'partial'],
+    ]);
+});
+
+it('does not reuse money that settled an invoice outside the window', function () {
+    // The 900 received went to the January invoice, which this window leaves out.
+    $row = $this->action->rows(($this->filters)(['dateFrom' => '2026-07-01']))->firstWhere('rent_out_id', $this->partial);
+
+    expect((float) $row->amount)->toBe(500.0)
+        ->and((float) $row->paid)->toBe(0.0)
+        ->and($row->status)->toBe('unpaid');
+});
+
+it('carries the printed invoice number and date, also for migrated charges', function () {
+    [, $invoiceId] = svcInvoice($this->unpaid, 400, '2026-09-01', '2026-08-15');
+
+    // Migrated rows have no model link; both kept the old journal's id.
+    DB::table('rent_out_services')->insert([
+        'id' => 900001, 'tenant_id' => SVC_TENANT, 'branch_id' => SVC_BRANCH, 'rent_out_id' => $this->unpaid,
+        'name' => 'Service Charge', 'amount' => 100, 'start_date' => '2026-10-01', 'end_date' => '2026-12-31', 'created_at' => now(),
+    ]);
+    DB::table('rent_out_transactions')->insert([
+        'id' => 900001, 'tenant_id' => SVC_TENANT, 'branch_id' => SVC_BRANCH, 'rent_out_id' => $this->unpaid, 'account_id' => 1,
+        'date' => '2026-09-20', 'debit' => 100, 'credit' => 0, 'source' => 'Service', 'voucher_no' => 'V-77',
+    ]);
+
+    $lines = $this->action->lines(($this->filters)(), [$this->unpaid])[$this->unpaid];
+
+    expect($lines)->toHaveCount(3)
+        ->and((string) $lines[1]->invoice_no)->toBe((string) $invoiceId)
+        ->and($lines[1]->invoice_date)->toBe('2026-08-15')
+        ->and($lines[2]->invoice_no)->toBe('V-77')
+        ->and($lines[2]->invoice_date)->toBe('2026-09-20');
+});
+
+it('drops a charge once its invoice is deleted', function () {
+    [, $invoiceId] = svcInvoice($this->unpaid, 400, '2026-09-01', '2026-08-15');
+    DB::table('rent_out_transactions')->where('id', $invoiceId)->update(['deleted_at' => now()]);
+
+    expect((float) $this->action->rows(($this->filters)())->firstWhere('rent_out_id', $this->unpaid)->amount)->toBe(800.0);
+});
+
+it('exports one row per invoice, adding up to the screen', function () {
+    $export = new ServiceChargeExport(($this->filters)());
+    $headings = $export->headings();
+    $rows = $export->collection()->map(fn ($row) => array_combine($headings, $export->map($row)));
+
+    $partial = $rows->where('Property No', '9101')->values();
+
+    expect($rows)->toHaveCount(4)
+        ->and($partial)->toHaveCount(2)
+        ->and($partial[0]['Invoice Period From'])->toBe('01-01-2026')
+        ->and($partial[0]['Outstanding Balance'])->toBe(100.0)
+        ->and($partial[1]['Status'])->toBe('Unpaid')
+        ->and($rows->sum('Paid Amount'))->toBe($this->action->totals(($this->filters)())['paid']);
+
+    $file = $export->raw(Maatwebsite\Excel\Excel::XLSX);
+    expect(substr($file, 0, 2))->toBe('PK');
+});
+
+it('shows each invoice\'s settlement on the report screen', function () {
+    Livewire::test(ServiceChargeTable::class)
+        ->set('filterGroup', $this->groupId)
+        ->set('dateFrom', '2026-01-01')
+        ->set('dateTo', '2026-12-31')
+        ->assertOk()
+        ->assertSee('Invoice No')
+        ->assertSee('First period');
 });

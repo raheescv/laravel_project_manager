@@ -435,8 +435,8 @@
             </div>
             <div class="small text-muted mt-2">
                 <i class="fa fa-info-circle me-1"></i>
-                Charges are matched on the period they cover; receipts are counted up to
-                <strong>Period To</strong> and capped at what was charged.
+                Charges are matched on the period they cover. Payments booked under <strong>Service Charge</strong> are
+                counted up to <strong>Period To</strong> and settle the oldest period first.
             </div>
         </div>
 
@@ -632,7 +632,8 @@
                                         <table class="table table-sm mb-0 bg-white">
                                             <thead class="text-muted">
                                                 <tr class="small">
-                                                    <th class="fw-semibold">Raised</th>
+                                                    <th class="fw-semibold text-nowrap">Invoice No</th>
+                                                    <th class="fw-semibold text-nowrap">Invoice Date</th>
                                                     <th class="fw-semibold">Name</th>
                                                     <th class="fw-semibold text-nowrap">From</th>
                                                     <th class="fw-semibold text-nowrap">To</th>
@@ -642,13 +643,18 @@
                                                     <th class="fw-semibold text-end">Per Sq M</th>
                                                     <th class="fw-semibold text-end">Per Day</th>
                                                     <th class="fw-semibold text-end">Amount</th>
+                                                    <th class="fw-semibold text-end">Paid</th>
+                                                    <th class="fw-semibold text-end">Balance</th>
+                                                    <th class="fw-semibold text-center">Status</th>
                                                     <th class="fw-semibold">Remark</th>
                                                 </tr>
                                             </thead>
                                             <tbody>
                                                 @foreach ($rowLines as $line)
                                                     <tr class="small">
-                                                        <td class="text-nowrap">{{ $line->created_at?->format('d-m-Y') ?? '—' }}
+                                                        <td class="text-nowrap">{{ $line->invoice_no ?? '—' }}</td>
+                                                        <td class="text-nowrap">
+                                                            {{ $line->invoice_date ? \Carbon\Carbon::parse($line->invoice_date)->format('d-m-Y') : '—' }}
                                                         </td>
                                                         <td>{{ $line->name }}</td>
                                                         <td class="text-nowrap">{{ $line->start_date?->format('d-m-Y') ?? '—' }}
@@ -676,6 +682,17 @@
                                                             @endif
                                                         </td>
                                                         <td class="text-end fw-medium">{{ number_format($line->amount, 2) }}</td>
+                                                        <td class="text-end text-success">{{ number_format($line->paid, 2) }}</td>
+                                                        <td class="text-end {{ $line->status === 'paid' ? 'text-muted' : 'text-danger' }}">
+                                                            {{ number_format($line->balance, 2) }}</td>
+                                                        <td class="text-center">
+                                                            @php
+                                                                $lineBadge = ['paid' => 'success', 'partial' => 'warning'][$line->status] ?? 'danger';
+                                                            @endphp
+                                                            <span class="badge bg-{{ $lineBadge }} bg-opacity-10 text-{{ $lineBadge }}">
+                                                                {{ ucfirst($line->status) }}
+                                                            </span>
+                                                        </td>
                                                         <td class="text-muted">{{ $line->remark ?: ($line->description ?: '—') }}
                                                         </td>
                                                     </tr>
@@ -683,9 +700,11 @@
                                             </tbody>
                                             <tfoot class="fw-semibold">
                                                 <tr class="small">
-                                                    <td colspan="9" class="text-end">Charged</td>
+                                                    <td colspan="10" class="text-end">Total</td>
                                                     <td class="text-end">{{ number_format($rowLines->sum('amount'), 2) }}</td>
-                                                    <td></td>
+                                                    <td class="text-end text-success">{{ number_format($rowLines->sum('paid'), 2) }}</td>
+                                                    <td class="text-end">{{ number_format($rowLines->sum('balance'), 2) }}</td>
+                                                    <td colspan="2"></td>
                                                 </tr>
                                             </tfoot>
                                         </table>

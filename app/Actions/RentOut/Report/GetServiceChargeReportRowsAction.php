@@ -2,6 +2,7 @@
 
 namespace App\Actions\RentOut\Report;
 
+use App\Models\Account;
 use App\Models\RentOutService;
 use App\Models\RentOutTransaction;
 use Illuminate\Database\Eloquent\Builder;
@@ -16,10 +17,12 @@ use Illuminate\Support\Facades\DB;
  * A single agreement is usually charged several times - a period per year, a
  * top-up when the unit size is corrected - and the interesting numbers are the
  * agreement's: what was charged over the period, what the customer has actually
- * paid, what is still owed. So the charge lines are aggregated per `rent_out_id`
- * and the receipts are folded in from `rent_out_transactions`.
+ * paid, what is still owed. So the charge lines are aggregated per `rent_out_id`.
  *
- * The same query backs the screen and the Excel export, so both always agree.
+ * Receipts are recorded against the agreement, not against an invoice, so they
+ * are settled onto the invoices oldest period first. An agreement's paid figure
+ * is the sum of its invoices' - the screen (per agreement) and the Excel export
+ * (per invoice) therefore always agree.
  */
 class GetServiceChargeReportRowsAction
 {
@@ -31,15 +34,8 @@ class GetServiceChargeReportRowsAction
 
     private const AMOUNT_SQL = 'COALESCE(SUM(rent_out_services.amount), 0)';
 
-    /** Every service receipt on the agreement, floored at zero so a net refund cannot read as negative paid. */
-    private const RECEIPTS_SQL = 'GREATEST(COALESCE(MAX(sp.receipts), 0), 0)';
-
-    /**
-     * Receipts are agreement-wide while the charges here are period-filtered, so
-     * cap what we call "paid" at what this report actually charged - otherwise a
-     * customer paid up for three years shows a negative balance on a one-year view.
-     */
-    private const PAID_SQL = 'LEAST('.self::AMOUNT_SQL.', '.self::RECEIPTS_SQL.')';
+    /** What the receipts settled of the invoices on this report, see invoicesSubQuery(). */
+    private const PAID_SQL = 'COALESCE(SUM(inv.paid), 0)';
 
     private const BALANCE_SQL = self::AMOUNT_SQL.' - '.self::PAID_SQL;
 
@@ -84,7 +80,7 @@ class GetServiceChargeReportRowsAction
     }
 
     /**
-     * Every agreement row for the current filters - used by the export.
+     * Every agreement row for the current filters.
      */
     public function rows(array $filters): Collection
     {
@@ -106,8 +102,7 @@ class GetServiceChargeReportRowsAction
     }
 
     /**
-     * Report-wide totals, summed over the grouped rows so the capped `paid`
-     * carries through instead of being recomputed on raw receipts.
+     * Report-wide totals, summed over the grouped rows.
      *
      * @return array{agreements:int,lines:int,amount:float,paid:float,balance:float,collection_rate:float}
      */
@@ -175,10 +170,36 @@ class GetServiceChargeReportRowsAction
         return $this->baseQuery($filters)
             ->whereIn('rent_out_services.rent_out_id', $rentOutIds)
             ->select('rent_out_services.*')
+            ->addSelect(['inv.invoice_no', 'inv.invoice_date', 'inv.paid'])
+            ->selectRaw('rent_out_services.amount - inv.paid as balance')
             ->orderBy('rent_out_services.start_date')
             ->orderBy('rent_out_services.id')
             ->get()
+            ->each(function (RentOutService $line) {
+                $line->setAttribute('status', self::status(
+                    (float) $line->amount,
+                    (float) $line->getAttribute('paid'),
+                    (float) $line->getAttribute('balance')
+                ));
+            })
             ->groupBy('rent_out_id');
+    }
+
+    /**
+     * Every invoice behind the agreements on screen, in the same agreement order,
+     * each paired with its agreement row - used by the export.
+     *
+     * @return Collection<int, array{agreement: mixed, invoice: RentOutService}>
+     */
+    public function invoices(array $filters): Collection
+    {
+        $agreements = $this->rows($filters);
+        $lines = $this->lines($filters, $agreements->pluck('rent_out_id')->all());
+
+        return $agreements
+            ->flatMap(fn ($agreement) => $lines->get($agreement->rent_out_id, collect())
+                ->map(fn (RentOutService $invoice) => ['agreement' => $agreement, 'invoice' => $invoice]))
+            ->values();
     }
 
     /**
@@ -187,7 +208,6 @@ class GetServiceChargeReportRowsAction
     public function query(array $filters): Builder
     {
         return $this->baseQuery($filters)
-            ->leftJoinSub($this->receiptsSubQuery($filters), 'sp', 'sp.rent_out_id', '=', 'rent_out_services.rent_out_id')
             ->groupBy('rent_out_services.rent_out_id')
             ->select([
                 DB::raw('rent_out_services.rent_out_id as rent_out_id'),
@@ -201,7 +221,7 @@ class GetServiceChargeReportRowsAction
                 DB::raw('MAX(rent_out_services.per_square_meter_price) as per_square_meter_price'),
                 DB::raw('MAX(rent_out_services.per_day_price) as per_day_price'),
                 DB::raw(self::AMOUNT_SQL.' as amount'),
-                DB::raw(self::RECEIPTS_SQL.' as receipts'),
+                DB::raw('COALESCE(MAX(inv.receipts), 0) as receipts'),
                 DB::raw(self::PAID_SQL.' as paid'),
                 DB::raw(self::BALANCE_SQL.' as balance'),
                 DB::raw($this->collapsed('rent_out_services.remark').' as remark'),
@@ -227,6 +247,7 @@ class GetServiceChargeReportRowsAction
     {
         return RentOutService::query()
             ->whereHas('rentOut', fn ($query) => $query->where('agreement_type', 'lease'))
+            ->joinSub($this->invoicesSubQuery($filters), 'inv', 'inv.service_id', '=', 'rent_out_services.id')
             ->join('rent_outs', 'rent_outs.id', '=', 'rent_out_services.rent_out_id')
             ->leftJoin('accounts', 'accounts.id', '=', 'rent_outs.account_id')
             ->leftJoin('properties', 'properties.id', '=', 'rent_outs.property_id')
@@ -237,17 +258,74 @@ class GetServiceChargeReportRowsAction
     }
 
     /**
-     * Service receipts per agreement.
+     * Each charge with its invoice number / date and how much of it is paid.
+     *
+     * Settled over every charge on the agreement, not just the ones the report's
+     * filters let through: money that paid last year's invoice must not show up
+     * again as paid on this year's.
+     *
+     * The invoice is the charge's debit row in `rent_out_transactions`; its number
+     * is the one printed on the invoice. Charges migrated from the old system carry
+     * no model link - there both rows kept the id of the journal they came from.
+     * A charge whose invoice was deleted on the Services tab is no longer owed.
+     *
+     * @return Builder<RentOutService>
+     */
+    private function invoicesSubQuery(array $filters): Builder
+    {
+        $chargedBefore = 'SUM(rent_out_services.amount) OVER ('
+            .'PARTITION BY rent_out_services.rent_out_id '
+            .'ORDER BY rent_out_services.start_date, rent_out_services.id '
+            .'ROWS UNBOUNDED PRECEDING) - rent_out_services.amount';
+
+        return RentOutService::query()
+            ->leftJoin('rent_out_transactions as tx', function ($join) {
+                $join->on('tx.rent_out_id', '=', 'rent_out_services.rent_out_id')
+                    ->where('tx.debit', '>', 0)
+                    ->where(function ($query) {
+                        $query->where(fn ($q) => $q->where('tx.source', 'ServiceCharge')
+                            ->where('tx.model', 'RentOutService')
+                            ->whereColumn('tx.model_id', 'rent_out_services.id'))
+                            ->orWhere(fn ($q) => $q->where('tx.source', 'Service')
+                                ->whereNull('tx.model')
+                                ->whereColumn('tx.id', 'rent_out_services.id'));
+                    });
+            })
+            ->leftJoinSub($this->receiptsSubQuery($filters), 'sp', 'sp.rent_out_id', '=', 'rent_out_services.rent_out_id')
+            ->whereNull('tx.deleted_at')
+            ->select([
+                'rent_out_services.id as service_id',
+                DB::raw('COALESCE(tx.voucher_no, tx.id) as invoice_no'),
+                DB::raw('COALESCE(tx.date, DATE(rent_out_services.created_at)) as invoice_date'),
+                DB::raw('COALESCE(sp.receipts, 0) as receipts'),
+                DB::raw("LEAST(rent_out_services.amount, GREATEST(COALESCE(sp.receipts, 0) - ({$chargedBefore}), 0)) as paid"),
+            ]);
+    }
+
+    /**
+     * Service charge receipts per agreement.
+     *
+     * The Services tab also collects maintenance, management fees and the like;
+     * only money booked to the Service Charge category pays a service charge.
      *
      * Only the closing date bounds this: a charge raised inside the window is
      * frequently settled later in the same window, and money banked before the
      * window still pays the charge down.
+     *
+     * @return Builder<RentOutTransaction>
      */
     private function receiptsSubQuery(array $filters): Builder
     {
+        $serviceChargeAccounts = Account::query()
+            ->where(fn ($query) => $query->where('name', 'Service Charge')->orWhere('slug', 'service_charge'))
+            ->pluck('id');
+
         return RentOutTransaction::query()
             ->selectRaw('rent_out_transactions.rent_out_id, COALESCE(SUM(rent_out_transactions.credit), 0) as receipts')
             ->whereIn('rent_out_transactions.source', self::SERVICE_SOURCES)
+            ->where(fn ($query) => $query
+                ->where('rent_out_transactions.source', 'ServiceCharge')
+                ->orWhereIn('rent_out_transactions.category', $serviceChargeAccounts->map(fn ($id) => (string) $id)))
             ->when(
                 $filters['dateTo'] ?? null,
                 fn ($query, $value) => $query->whereDate('rent_out_transactions.date', '<=', $value)
@@ -297,8 +375,8 @@ class GetServiceChargeReportRowsAction
     }
 
     /**
-     * Aggregate over the grouped rows - `paid` is capped per agreement, so it can
-     * only be totalled after grouping, never re-derived from the raw receipts.
+     * Aggregate over the grouped rows, so the settlement filter applies to the
+     * totals exactly as it does to the rows.
      */
     private function aggregate(array $filters): QueryBuilder
     {
