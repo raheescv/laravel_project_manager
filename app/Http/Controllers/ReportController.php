@@ -16,6 +16,11 @@ class ReportController extends Controller
         return view('report.sale_category');
     }
 
+    public function daily_sale()
+    {
+        return view('report.daily_sale');
+    }
+
     public function sale_feedback()
     {
         return view('report.sale_feedback');

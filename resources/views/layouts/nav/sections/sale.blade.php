@@ -2,6 +2,7 @@
         auth()->user()->can('sale.create') ||
         auth()->user()->can('report.sale item') ||
         auth()->user()->can('report.sale category') ||
+        auth()->user()->can('report.daily sale') ||
         auth()->user()->can('report.sale feedback') ||
         auth()->user()->can('sale.receipts') ||
         auth()->user()->can('sale.online payments') ||
@@ -22,6 +23,7 @@
                 'sale/view/*',
                 'report/sale_item',
                 'report/sale_category',
+                'report/daily_sale',
                 'report/sale_feedback',
                 'sale/receipts',
                 'sale/online-payments',
@@ -49,6 +51,12 @@
                 <li class="nav-item">
                     <a href="{{ route('sale::index') }}"
                         class="nav-link {{ request()->is(['sale', 'sale/edit/*', 'sale/view/*']) ? 'active' : '' }}">List</a>
+                </li>
+            @endcan
+            @can('report.daily sale')
+                <li class="nav-item">
+                    <a href="{{ route('report::daily_sale') }}"
+                        class="nav-link {{ request()->is(['report/daily_sale']) ? 'active' : '' }}">Daily Sale Report</a>
                 </li>
             @endcan
             @can('report.sale item')

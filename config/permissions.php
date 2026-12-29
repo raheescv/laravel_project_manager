@@ -124,6 +124,7 @@ return [
         'income vs expense dashboard bar chart',
         'sale item',
         'sale category',
+        'daily sale',
         'sale feedback',
         'sale return item',
         'purchase return item',

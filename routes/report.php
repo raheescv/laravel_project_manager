@@ -20,6 +20,7 @@ Route::middleware('auth')->group(function (): void {
         ->controller(ReportController::class)->group(function (): void {
             Route::get('sale_item', 'sale_item')->name('sale_item');
             Route::get('sale_category', 'sale_category')->name('sale_category')->can('report.sale category');
+            Route::get('daily_sale', 'daily_sale')->name('daily_sale')->can('report.daily sale');
             Route::get('sale_feedback', 'sale_feedback')->name('sale_feedback')->can('report.sale feedback');
             Route::get('sale_return_item', 'sale_return_item')->name('sale_return_item');
             Route::get('sale_mixed_items', 'sale_mixed_items')->name('sale_mixed_items');
