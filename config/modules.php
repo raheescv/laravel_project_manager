@@ -459,6 +459,7 @@ return [
                 'complaint',
                 'tenant detail',
                 'property lead',
+                'api client',
             ],
         ],
 

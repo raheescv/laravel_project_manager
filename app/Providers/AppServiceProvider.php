@@ -3,7 +3,9 @@
 namespace App\Providers;
 
 use App\Ai\Providers\FixedOpenAiProvider;
+use App\Http\Middleware\AuthenticateApiClient;
 use App\Http\Middleware\AuthenticateParent;
+use App\Models\ApiClient;
 use App\Models\Guardian;
 use App\Notifications\DatabaseChannel;
 use App\Services\TenantService;
@@ -12,10 +14,12 @@ use App\Support\TenantPresenceVerifier;
 use Dedoc\Scramble\Scramble;
 use Dedoc\Scramble\Support\Generator\OpenApi;
 use Dedoc\Scramble\Support\Generator\SecurityScheme;
+use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Contracts\Events\Dispatcher;
 use Illuminate\Http\Request;
 use Illuminate\Notifications\Channels\DatabaseChannel as BaseDatabaseChannel;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\ServiceProvider;
 use Inertia\Inertia;
@@ -51,11 +55,19 @@ class AppServiceProvider extends ServiceProvider
         // A parent's portal token is valid only on the parent portal API, and only a
         // parent's token is valid there. Sanctum's default guard accepts any model's
         // token, so without this a parent could call staff endpoints (see config/auth.php
-        // for why the guard itself is not pinned to users).
+        // for why the guard itself is not pinned to users). The same holds for a
+        // partner website's token and the partner API.
         Sanctum::authenticateAccessTokensUsing(
             fn ($accessToken, bool $isValid) => $isValid
                 && ($accessToken->tokenable instanceof Guardian) === request()->is(AuthenticateParent::PATH)
+                && ($accessToken->tokenable instanceof ApiClient) === request()->is(AuthenticateApiClient::PATH)
         );
+
+        // Per token, plus a wider cap per address so made-up tokens cannot dodge it.
+        RateLimiter::for('partner-api', fn (Request $request) => [
+            Limit::perMinute(60)->by('partner-token:'.hash('sha256', (string) $request->bearerToken())),
+            Limit::perMinute(120)->by('partner-ip:'.$request->ip()),
+        ]);
 
         // Configure Scramble for Bearer Token Authentication
         Scramble::configure()

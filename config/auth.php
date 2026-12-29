@@ -51,6 +51,12 @@ return [
             'driver' => 'sanctum',
             'provider' => 'guardians',
         ],
+
+        // Partner API (routes/api_v1_partner.php): only an ApiClient's token passes.
+        'partner' => [
+            'driver' => 'sanctum',
+            'provider' => 'api_clients',
+        ],
     ],
 
     /*
@@ -79,6 +85,11 @@ return [
         'guardians' => [
             'driver' => 'eloquent',
             'model' => App\Models\Guardian::class,
+        ],
+
+        'api_clients' => [
+            'driver' => 'eloquent',
+            'model' => App\Models\ApiClient::class,
         ],
 
         // 'users' => [

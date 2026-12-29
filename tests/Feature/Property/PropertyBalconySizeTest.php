@@ -111,3 +111,20 @@ it('imports the balcony size', function (): void {
 
     expect(Property::where('number', 'BS-103')->firstOrFail()->balcony_size)->toBe('7.75');
 });
+
+it('carries the sale price through the form, import and export', function (): void {
+    Livewire::test(Page::class, ['table_id' => $this->property->id])
+        ->set('formData.sale_price', '-1')->call('save')->assertHasErrors('formData.sale_price')
+        ->set('formData.sale_price', '1250000')->call('save')->assertHasNoErrors()->assertDispatched('success');
+
+    $export = new PropertyExport();
+    expect(array_combine($export->headings(), $export->map($this->property->refresh()))['Sale Price'])->toBe('1250000.00');
+
+    Event::fake([FileImportProgress::class, FileImportCompleted::class]);
+    app(TenantService::class)->setCurrentTenant($this->world->tenant);
+    (new PropertyImport($this->world->user->id, 1, $this->world->branch->id, [
+        'number' => 'number', 'property_building_id' => 'building', 'property_type_id' => 'type', 'sale_price' => 'sale_price', 'upload_type' => 'upload_type',
+    ]))->collection(collect([collect(['number' => 'BS-101', 'building' => 'BS Tower', 'type' => 'BS 1 BHK', 'sale_price' => '990000', 'upload_type' => 'update'])]));
+
+    expect($this->property->refresh()->sale_price)->toBe('990000.00');
+});

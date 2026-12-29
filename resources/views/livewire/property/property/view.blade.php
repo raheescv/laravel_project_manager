@@ -329,6 +329,7 @@
                                 @foreach ([
                                     ['fa-arrows-alt', 'Built-up size', $property->size ? currency($property->size) . ' m²' : null],
                                     ['fa-arrows-h', 'Balcony size', (float) $property->balcony_size > 0 ? currency($property->balcony_size) . ' m²' : null],
+                                    ['fa-money', 'Sale price', (float) $property->sale_price > 0 ? currency($property->sale_price) : null],
                                     ['fa-car', 'Parking', $property->parking],
                                     ['fa-bolt', 'Kahramaa', $property->kahramaa],
                                     ['fa-plug', 'Electricity', $property->electricity],

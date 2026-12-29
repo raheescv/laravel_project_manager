@@ -426,7 +426,7 @@
                                         @endif
 
                                         {{-- Organization --}}
-                                        @if(auth()->user()->canAny(['branch.view', 'country.view', 'account category.view', 'document type.view', 'email template.view']))
+                                        @if(auth()->user()->canAny(['branch.view', 'country.view', 'account category.view', 'document type.view', 'email template.view', 'api client.view']))
                                             <div class="header-mega-section">
                                                 <div class="header-mega-title">
                                                     <i class="fa fa-building"></i>
@@ -455,6 +455,11 @@
                                                 @can('email template.view')
                                                     <a href="{{ route('settings::email_template::index') }}" class="list-group-item list-group-item-action header-mega-child">
                                                         <i class="fa fa-envelope-o fs-5 me-2"></i>Email Templates
+                                                    </a>
+                                                @endcan
+                                                @can('api client.view')
+                                                    <a href="{{ route('settings::api_client::index') }}" class="list-group-item list-group-item-action header-mega-child">
+                                                        <i class="fa fa-key fs-5 me-2"></i>API Clients
                                                     </a>
                                                 @endcan
                                             </div>

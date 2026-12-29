@@ -184,6 +184,16 @@
                     </div>
                 </div>
 
+                <div class="col-md-4">
+                    <div class="form-floating">
+                        <input type="number" step="0.01" min="0" class="form-control @error('formData.sale_price') is-invalid @enderror" id="sale_price" placeholder="Enter Sale Price" wire:model="formData.sale_price">
+                        <label for="sale_price">Sale Price</label>
+                        @error('formData.sale_price')
+                            <div class="invalid-feedback">{{ $message }}</div>
+                        @enderror
+                    </div>
+                </div>
+
                 {{-- Row 7: Parking, Kitchen, Toilet --}}
                 <div class="col-md-4">
                     <div class="form-floating">

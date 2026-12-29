@@ -11,6 +11,7 @@ use App\Http\Controllers\ProductOfferController;
 use App\Http\Controllers\RoleController;
 use App\Http\Controllers\ServiceController;
 use App\Http\Controllers\Settings\AccountCategoryController;
+use App\Http\Controllers\Settings\ApiClientController;
 use App\Http\Controllers\Settings\BranchController;
 use App\Http\Controllers\Settings\CategoryController;
 use App\Http\Controllers\Settings\ChecklistItemController;
@@ -99,6 +100,9 @@ Route::middleware('auth')->group(function (): void {
         Route::name('document_type::')->prefix('document-type')->controller(DocumentTypeController::class)->group(function (): void {
             Route::get('', 'index')->name('index')->can('document type.view');
             Route::get('list', 'get')->name('list');
+        });
+        Route::name('api_client::')->prefix('api-client')->controller(ApiClientController::class)->group(function (): void {
+            Route::get('', 'index')->name('index')->can('api client.view');
         });
         Route::name('checklist_item::')->prefix('checklist-item')->controller(ChecklistItemController::class)->group(function (): void {
             Route::get('', 'index')->name('index')->can('rent out checklist item.view');

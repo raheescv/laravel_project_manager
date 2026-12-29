@@ -32,6 +32,7 @@ class Property extends Model implements AuditableContracts
         'size',
         'balcony_size',
         'rent',
+        'sale_price',
         'ownership',
         'electricity',
         'kahramaa',
@@ -55,6 +56,7 @@ class Property extends Model implements AuditableContracts
         'size' => 'decimal:2',
         'balcony_size' => 'decimal:2',
         'rent' => 'decimal:2',
+        'sale_price' => 'decimal:2',
     ];
 
     public static function rules($id = 0): array

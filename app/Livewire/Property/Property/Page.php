@@ -59,6 +59,7 @@ class Page extends Component
                 'size' => '',
                 'electricity' => '',
                 'rent' => '',
+                'sale_price' => '',
                 'rooms' => '',
                 'ownership' => '',
                 'kahramaa' => '',
@@ -86,6 +87,7 @@ class Page extends Component
             'formData.property_building_id' => 'required',
             'formData.property_type_id' => 'required',
             'formData.rent' => 'required|numeric|min:0',
+            'formData.sale_price' => 'nullable|numeric|min:0',
             'formData.balcony_size' => 'nullable|numeric|min:0',
             'formData.flag' => 'required|string',
             'floor_plan' => 'nullable|image|max:2048',
@@ -97,6 +99,8 @@ class Page extends Component
         'formData.property_building_id.required' => 'The building field is required',
         'formData.property_type_id.required' => 'The type field is required',
         'formData.rent.required' => 'The rent field is required',
+        'formData.sale_price.numeric' => 'The sale price must be a number',
+        'formData.sale_price.min' => 'The sale price cannot be negative',
         'formData.balcony_size.numeric' => 'The balcony size must be a number',
         'formData.balcony_size.min' => 'The balcony size cannot be negative',
         'formData.flag.required' => 'The flag field is required',
@@ -108,6 +112,7 @@ class Page extends Component
         $this->validate();
         try {
             $data = $this->formData;
+            $data['sale_price'] = filled($data['sale_price'] ?? null) ? $data['sale_price'] : null;
             $data['balcony_size'] = filled($data['balcony_size'] ?? null) ? $data['balcony_size'] : null;
 
             if ($this->floor_plan) {

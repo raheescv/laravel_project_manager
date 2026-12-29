@@ -60,6 +60,7 @@ class Table extends Component
         'toilet' => 'Toilet',
         'size' => 'Size',
         'balcony_size' => 'Balcony Size',
+        'sale_price' => 'Sale Price',
         'furniture' => 'Furniture',
         'electricity' => 'Electricity',
         'kahramaa' => 'Kahramaa',
@@ -78,7 +79,7 @@ class Table extends Component
      * @var list<string>
      */
     private const OPTIONAL_COLUMNS = [
-        'code', 'unit_no', 'rooms', 'hall', 'kitchen', 'toilet', 'size', 'balcony_size', 'furniture',
+        'code', 'unit_no', 'rooms', 'hall', 'kitchen', 'toilet', 'size', 'balcony_size', 'sale_price', 'furniture',
         'electricity', 'kahramaa', 'gas_meter_number', 'water_number', 'btu_number',
         'flag', 'remark', 'description', 'created_at',
     ];

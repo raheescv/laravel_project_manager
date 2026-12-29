@@ -46,6 +46,7 @@ return Application::configure(basePath: dirname(__DIR__))
             __DIR__.'/../routes/api_v1.php',
             __DIR__.'/../routes/api_v1_technician.php',
             __DIR__.'/../routes/api_v1_parent.php',
+            __DIR__.'/../routes/api_v1_partner.php',
         ],
         commands: __DIR__.'/../routes/console.php',
         channels: __DIR__.'/../routes/channels.php',

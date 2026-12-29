@@ -72,6 +72,7 @@ class PropertyExport implements FromQuery, WithColumnFormatting, WithHeadings, W
             'Size',
             'Balcony Size',
             'Rent',
+            'Sale Price',
             'Ownership',
             'Electricity',
             'Kahramaa',
@@ -115,6 +116,7 @@ class PropertyExport implements FromQuery, WithColumnFormatting, WithHeadings, W
             $row->size,
             $row->balcony_size,
             $row->rent,
+            $row->sale_price,
             $row->ownership,
             $row->electricity,
             $row->kahramaa,
@@ -142,6 +144,7 @@ class PropertyExport implements FromQuery, WithColumnFormatting, WithHeadings, W
             'N' => NumberFormat::FORMAT_NUMBER_00,
             'O' => NumberFormat::FORMAT_NUMBER_00,
             'P' => NumberFormat::FORMAT_NUMBER_00,
+            'Q' => NumberFormat::FORMAT_NUMBER_00,
         ];
     }
 }

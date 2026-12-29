@@ -374,6 +374,7 @@
                                         @switch($key)
                                             @case('size')
                                             @case('balcony_size')
+                                            @case('sale_price')
                                                 @if($item->{$key} !== null){{ number_format($item->{$key}, 2) }}@else<span class="faint">—</span>@endif
                                                 @break
                                             @case('flag')
